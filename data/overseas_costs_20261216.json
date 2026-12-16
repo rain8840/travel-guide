@@ -1,0 +1,127 @@
+{
+  "meta": {
+    "verified_at": "2026-12-16",
+    "fx_source": "XE.com 2026년 12월 중순 미드마켓 기준 (USD 1,340 · JPY 8.23 · TWD 41.5 · HKD 169.34 · SGD 1,022.87 · THB 39.01 · PHP 20.69 · VND 0.052 · CNY 198.55원)",
+    "transit_source": "각 도시 공식 공항철도·버스·지하철·1일권 요금 (대략, 1인 기준)",
+    "stay_source": "일본(오사카·후쿠오카·삿포로)은 라쿠텐 트래블 평점 4.0↑ 수집가, 그 외 도시는 BudgetYourTrip 3성급 평균 시세(추정·참고) — 2인 1실 1박 기준"
+  },
+  "cities": {
+    "TYO": {
+      "stay_krw": 146000,
+      "stay_type": "est",
+      "stay_label": "3성급 평균(추정·$109)",
+      "airport_rt_krw": 42500,
+      "airport_note": "스카이라이너 왕복 ¥5,160 (저가버스 ¥3,000)",
+      "daily_krw": 8200,
+      "daily_note": "도쿄 서브웨이 24h ¥1,000/일"
+    },
+    "OSA": {
+      "stay_krw": 92294,
+      "stay_type": "collected",
+      "stay_label": "라쿠텐 수집(★4.38)",
+      "airport_rt_krw": 24500,
+      "airport_note": "난카이 라피트 왕복 ¥2,980",
+      "daily_krw": 6700,
+      "daily_note": "시내 지하철 대략 ¥820/일"
+    },
+    "FUK": {
+      "stay_krw": 161920,
+      "stay_type": "collected",
+      "stay_label": "라쿠텐 수집(★4.05)",
+      "airport_rt_krw": 4300,
+      "airport_note": "공항선 지하철 왕복 ¥520",
+      "daily_krw": 5300,
+      "daily_note": "지하철 1일권 ¥640/일"
+    },
+    "SPK": {
+      "stay_krw": 157320,
+      "stay_type": "collected",
+      "stay_label": "라쿠텐 수집(★4.14)",
+      "airport_rt_krw": 20200,
+      "airport_note": "JR 쾌속 에어포트 왕복 ¥2,460",
+      "daily_krw": 6800,
+      "daily_note": "시내 지하철·전차 대략 ¥830/일"
+    },
+    "OKA": {
+      "stay_krw": 171500,
+      "stay_type": "est",
+      "stay_label": "3성급 평균(추정·$128)",
+      "airport_rt_krw": 4800,
+      "airport_note": "유이레일 왕복 ¥580",
+      "daily_krw": 6600,
+      "daily_note": "유이레일 일일 상한 ¥800 (렌터카 별도)"
+    },
+    "TPE": {
+      "stay_krw": 87100,
+      "stay_type": "est",
+      "stay_label": "3성급 평균(추정·$65)",
+      "airport_rt_krw": 13300,
+      "airport_note": "타오위안 MRT 왕복 NT$320",
+      "daily_krw": 6200,
+      "daily_note": "타이베이 MRT 대략 NT$150/일"
+    },
+    "DAD": {
+      "stay_krw": 54900,
+      "stay_type": "est",
+      "stay_label": "3성급 평균(추정·$41)",
+      "airport_rt_krw": 2300,
+      "airport_note": "공식 시내버스 왕복 44,000 VND",
+      "daily_krw": 9100,
+      "daily_note": "그랩 단거리 혼합 대략 175,000 VND/일"
+    },
+    "BKK": {
+      "stay_krw": 67000,
+      "stay_type": "est",
+      "stay_label": "3성급 평균(추정·$50)",
+      "airport_rt_krw": 3500,
+      "airport_note": "공항철도 ARL 왕복 90 THB",
+      "daily_krw": 5900,
+      "daily_note": "BTS/MRT 대략 150 THB/일"
+    },
+    "CEB": {
+      "stay_krw": 53600,
+      "stay_type": "est",
+      "stay_label": "3성급 평균(추정·$40)",
+      "airport_rt_krw": 2100,
+      "airport_note": "MyBus 셔틀 왕복 100 PHP",
+      "daily_krw": 3100,
+      "daily_note": "대중교통 대략 150 PHP/일 (택시 별도)"
+    },
+    "HKG": {
+      "stay_krw": 91100,
+      "stay_type": "est",
+      "stay_label": "3성급 평균(추정·$68)",
+      "airport_rt_krw": 40600,
+      "airport_note": "AEL 옥토퍼스 왕복 HK$240",
+      "daily_krw": 7600,
+      "daily_note": "MTR 대략 HK$45/일"
+    },
+    "SIN": {
+      "stay_krw": 142000,
+      "stay_type": "est",
+      "stay_label": "3성급 평균(추정·$106)",
+      "airport_rt_krw": 5100,
+      "airport_note": "창이 MRT 왕복 S$5",
+      "daily_krw": 7700,
+      "daily_note": "MRT·버스 대략 S$7.5/일"
+    },
+    "SHA": {
+      "stay_krw": 80400,
+      "stay_type": "est",
+      "stay_label": "3성급 평균(추정·$60)",
+      "airport_rt_krw": 3200,
+      "airport_note": "지하철 2호선 왕복 ¥16 CNY",
+      "daily_krw": 3000,
+      "daily_note": "시내 지하철 대략 ¥15 CNY/일"
+    },
+    "TAO": {
+      "stay_krw": 53600,
+      "stay_type": "est",
+      "stay_label": "3성급 평균(추정·$40)",
+      "airport_rt_krw": 3200,
+      "airport_note": "지하철 8호선 왕복 ¥16 CNY",
+      "daily_krw": 2400,
+      "daily_note": "시내 지하철 대략 ¥12 CNY/일"
+    }
+  }
+}

@@ -1,0 +1,45 @@
+name: Daily Refresh Global Hotels & FX
+
+on:
+  schedule:
+    # 07:13 KST = 22:13 UTC (previous day)
+    - cron: "13 22 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  refresh-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch live multi-OTA hotel rates & FX
+        run: python scripts/fetch_global_hotels.py
+      - name: Rebuild static PWA bundle
+        run: python build.py && cp dist/index.html dist/travel-guide.html
+      - name: Commit updated data if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/overseas_hotels_live.json dist/
+          git diff --cached --quiet || (git commit -m "chore: daily refresh global hotels & FX" && git push)
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "dist"
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

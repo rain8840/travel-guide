@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#2563eb">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="여행 길잡이">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png">
+  <title>여행 길잡이 — 검증 데이터 기반 스마트 여행 플래너</title>
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <style>/*__INLINE_CSS__*/</style>
+</head>
+<body>
+  <div class="app" id="app">
+    <!-- Top Sticky Bar -->
+    <header class="topbar">
+      <!-- Live FX Ticker Strip (hover/touch pauses, click opens instant converter) -->
+      <div class="fx-bar" id="fxBar" role="button" tabindex="0" aria-label="실시간 환율 보기 및 환율 계산기 열기" title="누르면 간편 환율 계산기가 열립니다">
+        <span class="fx-label"><i class="fx-dot" id="fxDot"></i><span id="fxLabelText">환율</span></span>
+        <div class="fx-viewport">
+          <div class="fx-track" id="fxTrack"></div>
+        </div>
+        <span class="fx-calc-hint">계산기 ↗</span>
+      </div>
+      <div class="topbar-inner">
+        <div class="brand-row">
+          <button class="brand-logo" id="btnHomeLogo" type="button" aria-label="홈으로">
+            <span class="brand-mark">✈</span>
+            <span class="brand-name">여행 길잡이</span>
+          </button>
+          <div class="brand-actions">
+            <button class="icon-btn" id="btnSavedQuick" type="button" title="찜한 여행지" aria-label="찜한 여행지">
+              <span>♥</span>
+              <span class="dot-badge" id="savedBadge" hidden>0</span>
+            </button>
+            <button class="icon-btn" id="btnShareApp" type="button" title="일정·앱 공유" aria-label="공유">
+              <span>⤴</span>
+            </button>
+            <button class="icon-btn" id="btnThemeToggle" type="button" title="다크/라이트 모드" aria-label="테마 전환">
+              <span id="themeIcon">◐</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Airbnb-style Unified Search Pill -->
+        <button class="search-pill" id="btnOpenSearch" type="button">
+          <span class="search-pill-icon">🔍</span>
+          <span class="search-pill-body">
+            <span class="search-pill-title" id="pillTitle">어디로 떠나세요? 도시·숙소·맛집·축제 검색</span>
+            <span class="search-pill-meta" id="pillMeta">날짜·박수·인원을 설정해 최저가와 예약 링크 확인</span>
+          </span>
+          <span class="search-pill-tag" id="pillTag">조건 설정</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Dynamic View -->
+    <main class="main" id="mainView" aria-live="polite"></main>
+
+    <!-- Floating Compare Bar -->
+    <div class="compare-bar" id="compareBar" role="region" aria-label="여행지 비교">
+      <div id="compareBarText" style="font-size:13px;font-weight:700;"></div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn sm" id="btnClearCompare" type="button" style="background:rgba(255,255,255,.15);color:#fff;border:0;">초기화</button>
+        <button class="btn sm primary" id="btnOpenCompare" type="button">나란히 비교</button>
+      </div>
+    </div>
+
+    <!-- Bottom Tab Navigation -->
+    <nav class="tabbar" aria-label="하단 메뉴">
+      <div class="tabbar-inner">
+        <button class="tab-btn active" data-tab="explore" type="button">
+          <span class="tab-ico">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polygon points="15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5 15.5 8.5"/></svg>
+          </span>
+          <span>탐색</span>
+        </button>
+        <button class="tab-btn" data-tab="deals" type="button">
+          <span class="tab-ico">
+            <svg viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>
+          </span>
+          <span>항공·비교</span>
+        </button>
+        <button class="tab-btn" data-tab="plan" type="button">
+          <span class="tab-ico">
+            <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          </span>
+          <span>내 일정</span>
+        </button>
+        <button class="tab-btn" data-tab="tools" type="button">
+          <span class="tab-ico">
+            <svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          </span>
+          <span>여행도구</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- Slide-in Detail View -->
+  <section class="detail-overlay" id="detailOverlay" aria-hidden="true">
+    <div class="detail-hero" id="detailHero"></div>
+    <div class="detail-subtabs">
+      <div class="detail-subtabs-inner" id="detailSubtabs"></div>
+    </div>
+    <div class="detail-body">
+      <div class="detail-body-inner" id="detailBody"></div>
+    </div>
+  </section>
+
+  <!-- Reusable Bottom Sheet / Modal -->
+  <div class="modal-backdrop" id="modalBackdrop" aria-hidden="true">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="sheet-head">
+        <h3 id="modalTitle"></h3>
+        <button class="icon-btn" id="btnCloseModal" type="button" aria-label="닫기">✕</button>
+      </div>
+      <div class="sheet-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Live data override slot (compatible with auto-refresh live.js) -->
+  <script src="live.js" onerror="/* optional */"></script>
+  <!-- Embedded verified dataset -->
+  <script type="application/json" id="data">/*__INLINE_DATA__*/</script>
+  <script>/*__INLINE_JS__*/</script>
+  <script>
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+    }
+  </script>
+</body>
+</html>

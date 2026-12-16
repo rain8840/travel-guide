@@ -1,0 +1,695 @@
+{
+  "meta": {
+    "verified_at": "2026-12-16",
+    "source": "Google Maps 리뷰 평점 범위 · 미슐랭 가이드(스타/빕구르망) · 현지 공신력 가이드 교차 검증",
+    "note": "구글 평점은 지점 및 리뷰 누적에 따라 실시간 변동되므로 확인된 범위와 공인 등급을 함께 표기합니다."
+  },
+  "cities": {
+    "TYO": [
+      {
+        "name": "츠지한 니혼바시 본점",
+        "local": "つじ半 (Tsujihan)",
+        "area": "니혼바시 · 아크힐즈",
+        "cat": "해산물",
+        "rating": "4.4~4.6",
+        "award": "도쿄 대표 카이센동",
+        "menu": "제이타쿠동(참치·연어알·게살 산더미) + 도미 육수 오차즈케 마무리",
+        "tip": "본점 1~2시간 대기 잦음 · 아크힐즈/미드타운 지점이 대기 짧음",
+        "q": "Nihonbashi Kaisen Donburi Tsujihan Tokyo"
+      },
+      {
+        "name": "규카츠 모토무라",
+        "local": "牛かつもと村 (Gyukatsu Motomura)",
+        "area": "신주쿠 · 시부야 · 아키하바라",
+        "cat": "고기·카츠",
+        "rating": "4.5~4.7",
+        "award": "구글 고평점 인기",
+        "menu": "개인 돌판에 구워 먹는 미디엄레어 규카츠 정식",
+        "tip": "오픈 15~20분 전 방문 시 대기 단축 · 와사비간장/마늘소스 조합 추천",
+        "q": "Gyukatsu Motomura Shinjuku Tokyo"
+      },
+      {
+        "name": "톤카츠 마이센 아오야마 본점",
+        "local": "とんかつ まい泉 青山本店",
+        "area": "오모테산도 · 아오야마",
+        "cat": "고기·카츠",
+        "rating": "4.5~4.6",
+        "award": "1965년 노포",
+        "menu": "쿠로부타 흑돼지 히레카츠 · 카츠산도",
+        "tip": "옛 목욕탕 개조 대형 매장 · 좌석이 많아 회전율 우수",
+        "q": "Tonkatsu Maisen Aoyama Main Store Tokyo"
+      },
+      {
+        "name": "스시다이 (토요스 시장)",
+        "local": "寿司大 (Sushi Dai)",
+        "area": "토요스 시장",
+        "cat": "스시·오마카세",
+        "rating": "4.5~4.7",
+        "award": "시장 오마카세 명소",
+        "menu": "제철 에도마에 스시 오마카세 코스",
+        "tip": "새벽 대기 및 현장 접수제 운영 · 방문 전 시장 휴무일 필수 확인",
+        "q": "Sushi Dai Toyosu Market Tokyo"
+      },
+      {
+        "name": "아후리 라멘",
+        "local": "AFURI (阿夫利)",
+        "area": "에비스 · 하라주쿠 · 신주쿠",
+        "cat": "라멘·면",
+        "rating": "4.3~4.5",
+        "award": "유자시오 대표",
+        "menu": "유자 시오(소금) 라멘 · 숯불 차슈 · 비건 라멘",
+        "tip": "느끼하지 않은 깔끔한 닭·유자 육수 · 자판기 주문",
+        "q": "AFURI Ebisu Tokyo"
+      },
+      {
+        "name": "라멘 나기 골든가이 본점",
+        "local": "すごい煮干ラーメン凪",
+        "area": "신주쿠 골든가이",
+        "cat": "라멘·면",
+        "rating": "4.3~4.4",
+        "award": "니보시 라멘 명소",
+        "menu": "진한 멸치(니보시) 육수 라멘 · 넓적면 조합",
+        "tip": "좁은 계단 위 소규모 24시간 매장 · 야식 방문 추천",
+        "q": "Ramen Nagi Shinjuku Golden Gai Tokyo"
+      }
+    ],
+    "OSA": [
+      {
+        "name": "아지노야 난바 본점",
+        "local": "味乃家 (Ajinoya)",
+        "area": "난바 · 도톤보리",
+        "cat": "오코노미야키",
+        "rating": "4.2~4.5",
+        "award": "미슐랭 빕구르망",
+        "menu": "믹스 오코노미야키 · 야키소바 · 네기야키",
+        "tip": "직원이 철판에서 직접 구워 줌 · 피크타임 웨이팅 잦음",
+        "q": "Ajinoya Honten Namba Osaka"
+      },
+      {
+        "name": "미즈노 도톤보리",
+        "local": "美津の (Mizuno)",
+        "area": "도톤보리",
+        "cat": "오코노미야키",
+        "rating": "4.2~4.4",
+        "award": "미슐랭 빕구르망 경력",
+        "menu": "산마이모(마) 100% 야마이모야키 · 미즈노야키",
+        "tip": "밀가루 없이 마 반죽으로 만든 부드러운 식감이 시그니처",
+        "q": "Mizuno Okonomiyaki Dotonbori Osaka"
+      },
+      {
+        "name": "타코야키 도라쿠 와나카 본점",
+        "local": "たこ焼道楽 わなか 千日前本店",
+        "area": "센니치마에 · 난바",
+        "cat": "길거리·간식",
+        "rating": "4.3~4.4",
+        "award": "오사카 대표 타코야키",
+        "menu": "오이리(4가지 맛 세트: 소스·소금·간장·명란 등)",
+        "tip": "겉바속촉 식감 · 1층 테이크아웃 / 2층 취식 공간 이용 가능",
+        "q": "Takoyaki Doraku Wanaka Sennichimae Main Store Osaka"
+      },
+      {
+        "name": "쿠시카츠 다루마",
+        "local": "串かつだるま (Kushikatsu Daruma)",
+        "area": "신세카이 본점 · 도톤보리",
+        "cat": "튀김·꼬치",
+        "rating": "4.1~4.3",
+        "award": "오사카 노포",
+        "menu": "소고기·새우·치즈·연근 쿠시카츠 세트 + 생맥주",
+        "tip": "소스 두 번 찍기 금지 규칙으로 유명 · 도톤보리점 회전 빠름",
+        "q": "Kushikatsu Daruma Dotonbori Osaka"
+      },
+      {
+        "name": "모에요 멘스케",
+        "local": "燃えよ麺助 (Moeyo Mensuke)",
+        "area": "후쿠시마구",
+        "cat": "라멘·면",
+        "rating": "4.3~4.5",
+        "award": "미슐랭 빕구르망",
+        "menu": "키슈 카모(오리) 소바 · 금빛 조개 육수 소바",
+        "tip": "오사카 최상위권 라멘 맛집 · 영업시간·휴무일 확인 필수",
+        "q": "Moeyo Mensuke Fukushima Osaka"
+      }
+    ],
+    "FUK": [
+      {
+        "name": "모츠나베 라쿠텐치",
+        "local": "もつ鍋 楽天地 (Motsunabe Rakutenchi)",
+        "area": "텐진 총본점 · 하카타역",
+        "cat": "나베·향토",
+        "rating": "4.7~4.8",
+        "award": "40년 전통 · 구글 초고평점",
+        "menu": "부추 산더미 간장 모츠나베 + 짬뽕면 사리 추가",
+        "tip": "1인 주문 가능 지점 있음 · 마늘·부추 풍미 진함",
+        "q": "Motsunabe Rakutenchi Tenjin Main Store Fukuoka"
+      },
+      {
+        "name": "하카타 라멘 신신",
+        "local": "博多らーめん Shin-Shin",
+        "area": "텐진 본점 · 하카타 데이토스",
+        "cat": "라멘·면",
+        "rating": "4.3~4.6",
+        "award": "후쿠오카 대표 라멘",
+        "menu": "잡내 적은 순정 하카타 돈코츠 라멘 · 야키라멘 · 한입 교자",
+        "tip": "진하면서도 깔끔해 돈코츠 입문자에게 최적 · 피크 대기 있음",
+        "q": "Hakata Ramen ShinShin Tenjin Main Store Fukuoka"
+      },
+      {
+        "name": "하카타 잇소",
+        "local": "博多一双 (Hakata Issou)",
+        "area": "하카타역 동쪽 · 기온",
+        "cat": "라멘·면",
+        "rating": "4.2~4.4",
+        "award": "카푸치노 돈코츠",
+        "menu": "거품이 올라온 초진한 돼지뼈 돈코츠 라멘",
+        "tip": "진한 돼지 육수 애호가 필수 코스 · 하카타 본점 대기 긺",
+        "q": "Hakata Issou Hakata Station East Main Store Fukuoka"
+      },
+      {
+        "name": "효탄스시",
+        "local": "ひょうたん寿司 (Hyotan Sushi)",
+        "area": "텐진",
+        "cat": "스시·해산물",
+        "rating": "4.2",
+        "award": "텐진 가성비 스시",
+        "menu": "런치 스시 세트 · 제철 활어 초밥 · 게살 크림 고로케",
+        "tip": "가성비 점심 세트 인기 · 2층 매장 계단 대기(현금/카드 확인)",
+        "q": "Hyotan Sushi Tenjin Fukuoka"
+      }
+    ],
+    "SPK": [
+      {
+        "name": "스프카레 가라쿠 본점",
+        "local": "スープカレー GARAKU",
+        "area": "스스키노 · 다누키코지",
+        "cat": "스프카레",
+        "rating": "4.3~4.4",
+        "award": "삿포로 대표 스프카레",
+        "menu": "부드러운 치킨 레그 스프카레 + 치즈 토핑 라이스",
+        "tip": "일식 다시 육수 베이스 · 번호표(대기표) 시스템 활용 추천",
+        "q": "Soup Curry Garaku Sapporo"
+      },
+      {
+        "name": "회전초밥 토리톤",
+        "local": "回転寿し トリトン (Toriton)",
+        "area": "기타8조 · 토요히라",
+        "cat": "스시·해산물",
+        "rating": "4.3~4.4",
+        "award": "홋카이도 최고 회전초밥",
+        "menu": "홋카이도산 가리비·연어알·보탄에비·게살 초밥",
+        "tip": "현지인·여행자 모두 극찬 · 오픈런 또는 비피크 시간대 방문 추천",
+        "q": "Kaiten Sushi Toriton Kita 8-jo Kosei Sapporo"
+      },
+      {
+        "name": "징기스칸 다루마",
+        "local": "成吉思汗 だるま (Daruma)",
+        "area": "스스키노 본점 · 4.4/6.4 지점",
+        "cat": "고기·구이",
+        "rating": "4.0~4.2",
+        "award": "1954년 노포",
+        "menu": "생양고기(징기스칸) 화로구이 · 상등심 · 히레",
+        "tip": "옷에 냄새 배므로 매장 락커 이용 · 본점 대기 길면 인근 분점 추천",
+        "q": "Jingisukan Daruma Main Shop Sapporo"
+      },
+      {
+        "name": "스미레 라멘",
+        "local": "すみれ (Sumire)",
+        "area": "나카노시마 본점 · 스스키노",
+        "cat": "라멘·면",
+        "rating": "4.0~4.2",
+        "award": "삿포로 미소라멘 원조급",
+        "menu": "라드 기름막으로 끝까지 뜨거운 진한 미소(된장) 라멘",
+        "tip": "추운 겨울 삿포로에서 최고 · 매우 뜨거우니 첫 입 주의",
+        "q": "Sumire Sapporo Susukino"
+      }
+    ],
+    "OKA": [
+      {
+        "name": "포타마 (포크 타마고 오니기리)",
+        "local": "ポーたま (Pork Tamago Onigiri)",
+        "area": "마키시 공설시장 본점 · 나하공항",
+        "cat": "로컬·간식",
+        "rating": "4.2~4.4",
+        "award": "오키나와 소울푸드",
+        "menu": "스팸·계란 주먹밥 + 새우튀김·고야·아부라미소 토핑",
+        "tip": "주문 즉시 조리 · 아침 식사나 공항 도착/출발 전 간편식으로 최고",
+        "q": "Pork Tamago Onigiri Makishi Market Okinawa"
+      },
+      {
+        "name": "키시모토 식당 본점",
+        "local": "きしもと食堂 (Kishimoto Shokudo)",
+        "area": "모토부(츄라우미 인근)",
+        "cat": "라멘·면",
+        "rating": "4.0~4.2",
+        "award": "1902년 창업 노포",
+        "menu": "전통 잿물 면발 오키나와 소바 · 쥬시(영양밥)",
+        "tip": "츄라우미 수족관 동선 필수 코스 · 쥬시 밥은 일찍 품절됨",
+        "q": "Kishimoto Shokudo Motobu Okinawa"
+      },
+      {
+        "name": "라멘 단보",
+        "local": "ラーメン暖暮 (Ramen Danbo)",
+        "area": "나하 국제거리 · 나고",
+        "cat": "라멘·면",
+        "rating": "4.1~4.3",
+        "award": "국제거리 인기 라멘",
+        "menu": "커스텀 돈코츠 라멘 · 열화(매운) 라멘 · 파참깨 라멘",
+        "tip": "면 익힘·매운맛·기름 양 맞춤 주문 가능 · 현금 자판기 확인",
+        "q": "Ramen Danbo Naha Makishi Okinawa"
+      },
+      {
+        "name": "스테이크하우스 88",
+        "local": "ステーキハウス88",
+        "area": "국제거리 · 츠지 본점",
+        "cat": "고기·스테이크",
+        "rating": "3.9~4.1",
+        "award": "1970년대 레트로 노포",
+        "menu": "텐더로인 스테이크 · 이시가키 소고기 스테이크",
+        "tip": "미국식 레트로 분위기 · 오키나와 여행 대표 가성비 스테이크",
+        "q": "Steakhouse 88 Kokusai Street Okinawa"
+      }
+    ],
+    "TPE": [
+      {
+        "name": "딘타이펑 (타이베이 101 / 신이)",
+        "local": "鼎泰豐 (Din Tai Fung)",
+        "area": "타이베이 101 · 신이 · 동먼",
+        "cat": "딤섬·만두",
+        "rating": "4.3~4.7",
+        "award": "세계적 샤오롱바오",
+        "menu": "샤오롱바오 · 새우 계란 볶음밥 · 우육면 · 오이김치",
+        "tip": "QR 실시간 대기 확인 가능 · 서비스·위생 최상급",
+        "q": "Din Tai Fung Taipei 101"
+      },
+      {
+        "name": "린동팡 우육면",
+        "local": "林東芳牛肉麵 (Lin Dong Fang)",
+        "area": "중산구",
+        "cat": "면·국물",
+        "rating": "4.4~4.7",
+        "award": "미슐랭 빕구르망 경력",
+        "menu": "은은한 한방 향 우육면 + 수제 소기름 고추다대기",
+        "tip": "심야까지 영업해 야식으로도 인기 · 국물 맛 깔끔",
+        "q": "Lin Dong Fang Beef Noodles Taipei"
+      },
+      {
+        "name": "융캉 우육면",
+        "local": "永康牛肉麵 (Yong Kang Beef Noodle)",
+        "area": "융캉제(동먼역)",
+        "cat": "면·국물",
+        "rating": "4.3~4.5",
+        "award": "융캉제 대표 노포",
+        "menu": "홍샤오(진한 간장) 반근반육 우육면 · 펀정파이구(돼지갈비찜)",
+        "tip": "부드러운 소고기·스지 듬뿍 · 식사시간 웨이팅 필수",
+        "q": "Yong Kang Beef Noodle Taipei"
+      },
+      {
+        "name": "진펑루 / 골든 포모사 (진펑타이)",
+        "local": "金蓬萊遵古台菜 (Golden Formosa)",
+        "area": "톈무(관푸북로)",
+        "cat": "대만 요리",
+        "rating": "4.2",
+        "award": "미슐랭 1스타",
+        "menu": "마늘·후추 향 바삭한 돼지갈비 튀김(파이구수) · 대만 전통 요리",
+        "tip": "가족·단체 여행 추천 · 사전 예약 권장",
+        "q": "Golden Formosa Taipei"
+      },
+      {
+        "name": "르 팔레 (이공)",
+        "local": "頤宮 (Le Palais)",
+        "area": "타이베이 메인역(팔레 드 쉰 호텔)",
+        "cat": "파인다이닝",
+        "rating": "4.3",
+        "award": "미슐랭 3스타",
+        "menu": "크리스피 로스트 덕(예약 필수) · 커스터드 번",
+        "tip": "대만 대표 미슐랭 3스타 · 수 주 전 사전 예약 및 오리 메뉴 선주문 필수",
+        "q": "Le Palais Palais de Chine Hotel Taipei"
+      }
+    ],
+    "DAD": [
+      {
+        "name": "마담 란",
+        "local": "Madame Lân",
+        "area": "한강변(바흐당)",
+        "cat": "베트남 정통",
+        "rating": "4.5~4.8",
+        "award": "미슐랭 셀렉트 · 고평점",
+        "menu": "분짜 · 반쎄오 · 모닝글로리 · 베트남 중부 요리 풀코스",
+        "tip": "넓고 쾌적한 정원 분위기 · 부모님·가족 동반 다낭 1순위",
+        "q": "Madame Lan Da Nang"
+      },
+      {
+        "name": "바즈엉 반쎄오",
+        "local": "Bánh Xèo Bà Dưỡng",
+        "area": "다낭 시내 골목",
+        "cat": "로컬·가성비",
+        "rating": "4.3~4.5",
+        "award": "미슐랭 빕구르망",
+        "menu": "바삭한 강황 반쎄오 + 땅콩소스 · 넴루이(돼지고기 꼬치)",
+        "tip": "골목 끝 노포 · 특제 땅콩 소스가 핵심",
+        "q": "Banh Xeo Ba Duong Da Nang"
+      },
+      {
+        "name": "반미 프엉 (호이안)",
+        "local": "Bánh Mì Phượng",
+        "area": "호이안 올드타운",
+        "cat": "로컬·가성비",
+        "rating": "4.3~4.5",
+        "award": "호이안 전설 반미",
+        "menu": "믹스 반미(No.3) · 바비큐 포크 반미",
+        "tip": "다낭-호이안 당일치기 필수 코스 · 바삭한 바게트와 풍부한 속재료",
+        "q": "Banh Mi Phuong Hoi An"
+      },
+      {
+        "name": "분짜까 혼",
+        "local": "Bún Chả Cá Hờn",
+        "area": "응우옌찌탄 거리",
+        "cat": "면·국물",
+        "rating": "미슐랭 검증",
+        "award": "미슐랭 빕구르망",
+        "menu": "다낭 명물 어묵 쌀국수(분짜까)",
+        "tip": "아침·점심 로컬 식사로 최고 · 깔끔하고 개운한 국물",
+        "q": "Bun Cha Ca Hon Da Nang"
+      },
+      {
+        "name": "미꽝 쓰어 홍번",
+        "local": "Mỳ Quảng Sứa Hồng Vân",
+        "area": "레홍퐁 거리",
+        "cat": "면·국물",
+        "rating": "미슐랭 검증",
+        "award": "미슐랭 빕구르망",
+        "menu": "해파리·새우·메추리알을 올린 중부식 비빔국수 미꽝",
+        "tip": "다낭 현지인들이 찾는 진짜 로컬 아침 맛집",
+        "q": "My Quang Sua Hong Van Da Nang"
+      }
+    ],
+    "BKK": [
+      {
+        "name": "쏨분 씨푸드",
+        "local": "Somboon Seafood",
+        "area": "시암스퀘어 · 센트럴월드 · 수라웡",
+        "cat": "해산물",
+        "rating": "4.3~4.6",
+        "award": "푸팟퐁커리 원조급",
+        "menu": "푸팟퐁커리(순살 추천) · 모닝글로리 볶음 · 땡모반",
+        "tip": "쇼핑몰 지점 이용 시 쾌적 · 껍질 없는 순살(Fried Curry Crab Meat) 먹기 편함",
+        "q": "Somboon Seafood Siam Square One Bangkok"
+      },
+      {
+        "name": "히어 하이",
+        "local": "Here Hai (เฮียให้)",
+        "area": "에까마이",
+        "cat": "해산물·볶음밥",
+        "rating": "미슐랭 검증",
+        "award": "미슐랭 빕구르망",
+        "menu": "통통한 게살 산더미 볶음밥 · 갯가재 마늘 볶음",
+        "tip": "오픈 전 웨이팅 잦음 · 게살 양이 압도적",
+        "q": "Here Hai Ekkamai Bangkok"
+      },
+      {
+        "name": "와타나 파닛",
+        "local": "Wattana Panich (วัฒนาพานิช)",
+        "area": "에까마이 소이 63",
+        "cat": "면·국물",
+        "rating": "미슐랭 검증",
+        "award": "미슐랭 빕구르망",
+        "menu": "수십 년 끓인 진한 소고기 쌀국수(느어뚠)",
+        "tip": "입구 대형 솥이 시그니처 · 갈비탕처럼 진한 감칠맛",
+        "q": "Wattana Panich Bangkok"
+      },
+      {
+        "name": "팁싸마이 팟타이",
+        "local": "Thipsamai Padthai",
+        "area": "마하차이 본점 · 아이콘시암",
+        "cat": "면·로컬",
+        "rating": "4.0~4.3",
+        "award": "1939년 노포 · 빕구르망",
+        "menu": "계란 지단으로 감싼 팟타이 · 생과일 오렌지주스",
+        "tip": "본점 대기 길면 아이콘시암 지점 이용 편리",
+        "q": "Thipsamai Padthai Bangkok"
+      },
+      {
+        "name": "쩨파이 (란 쩨파이)",
+        "local": "Raan Jay Fai (ร้านเจ๊ไฝ)",
+        "area": "마하차이 로드",
+        "cat": "미슐랭 길거리",
+        "rating": "4.3~4.6",
+        "award": "미슐랭 1스타",
+        "menu": "전설의 게살 오믈렛(카이찌여우 뿌) · 톰얌꿍",
+        "tip": "고글 쓴 셰프의 시그니처 매장 · 가격대 높고 현장 대기 매우 김",
+        "q": "Raan Jay Fai Bangkok"
+      }
+    ],
+    "CEB": [
+      {
+        "name": "하우스 오브 레촌",
+        "local": "House of Lechon",
+        "area": "아카시아 거리 · 아얄라몰",
+        "cat": "고기·향토",
+        "rating": "세부 대표 레촌",
+        "award": "세부 필수 맛집",
+        "menu": "바삭한 껍질의 세부식 통돼지 바비큐(스파이시 레촌 추천) · 갈릭라이스",
+        "tip": "세부 여행 1순위 · 시식 시 스파이시(Spicy) 맛이 잡내 없고 인기",
+        "q": "House of Lechon Acacia Street Cebu"
+      },
+      {
+        "name": "란타우 플로팅 레스토랑",
+        "local": "Lantaw Floating Native Restaurant",
+        "area": "코르도바(막탄 인근)",
+        "cat": "해산물·뷰맛집",
+        "rating": "4.0~4.2",
+        "award": "미슐랭 셀렉트 · 선셋 명소",
+        "menu": "바다 위에서 즐기는 필리핀 전통 해산물·바비큐 · 코르도바 선셋",
+        "tip": "해 질 녘(17시 전후) 방문 시 바다 노을 야경 최고 · 사전 예약 권장",
+        "q": "Lantaw Floating Native Restaurant Cordova Cebu"
+      },
+      {
+        "name": "타탕스 본리스 레촌",
+        "local": "Tatang's Extra Crispy Boneless Lechon",
+        "area": "세부 시티 각 지점",
+        "cat": "고기·가성비",
+        "rating": "로컬 인기",
+        "award": "뼈 없는 레촌 벨리",
+        "menu": "뼈 없이 겉바속촉 삼겹살 통구이(본리스 레촌)",
+        "tip": "바삭한 껍질과 살코기 비율이 좋아 먹기 편함 · 가성비 우수",
+        "q": "Tatang's Extra Crispy Boneless Lechon Cebu"
+      },
+      {
+        "name": "AA BBQ",
+        "local": "AA BBQ Grill & Restaurant",
+        "area": "세부 시티 · 막탄",
+        "cat": "바비큐·로컬",
+        "rating": "로컬 인기",
+        "award": "필리핀식 숯불 BBQ",
+        "menu": "돼지고기 꼬치구이 · 오징어 그릴 · 푸소(코코넛 잎 밥)",
+        "tip": "원하는 꼬치·해산물을 직접 고르면 숯불에 구워 주는 로컬 그릴",
+        "q": "AA BBQ Cebu"
+      }
+    ],
+    "HKG": [
+      {
+        "name": "팀호완",
+        "local": "添好運 (Tim Ho Wan)",
+        "area": "삼수이포 · 센트럴(홍콩역)",
+        "cat": "딤섬",
+        "rating": "4.0~4.5",
+        "award": "미슐랭 가성비 딤섬",
+        "menu": "바삭한 차슈바오(소보로 돼지고기 번) · 하가우 · 샤오마이",
+        "tip": "합리적 가격의 홍콩 딤섬 입문 성지 · 홍콩역 지점 접근성 우수",
+        "q": "Tim Ho Wan Sham Shui Po Hong Kong"
+      },
+      {
+        "name": "얏록 (일락소랍)",
+        "local": "一樂燒鵝 (Yat Lok)",
+        "area": "센트럴",
+        "cat": "고기·구이",
+        "rating": "3.8~4.1",
+        "award": "미슐랭 1스타",
+        "menu": "바삭한 껍질의 광둥식 거위 구이(로스트 구스) 라이스·국수",
+        "tip": "홍콩 특유의 빠른 합석·회전 문화로 서비스 평점은 낮으나 맛은 미슐랭급",
+        "q": "Yat Lok Restaurant Central Hong Kong"
+      },
+      {
+        "name": "막안키 누들 (맥안기)",
+        "local": "麥奀記忠記麵家 (Mak An Kee)",
+        "area": "센트럴 · 웰링턴 스트리트",
+        "cat": "면·국물",
+        "rating": "4.0",
+        "award": "미슐랭 빕구르망",
+        "menu": "탱글한 통새우 완탕면 · 쇠고기 양지 국수",
+        "tip": "양이 아담해 간식이나 2차 식사로 딱 좋음 · 에그누들 특유의 꼬들한 식감",
+        "q": "Mak An Kee Noodle Central Hong Kong"
+      },
+      {
+        "name": "더 체어맨 (대반루)",
+        "local": "大班樓 (The Chairman)",
+        "area": "센트럴",
+        "cat": "파인다이닝",
+        "rating": "4.6",
+        "award": "미슐랭 스타 · 아시아 50 베스트",
+        "menu": "화디아오 소흥주 꽃게찜 + 납작 쌀국수",
+        "tip": "MSG 없이 현지 유기농 재료로 낸 광둥요리 정점 · 수개월 전 예약 필수",
+        "q": "The Chairman Restaurant Hong Kong"
+      },
+      {
+        "name": "룽킹힌 (포시즌스)",
+        "local": "龍景軒 (Lung King Heen)",
+        "area": "센트럴 포시즌스 호텔",
+        "cat": "파인다이닝",
+        "rating": "4.5",
+        "award": "미슐랭 스타",
+        "menu": "빅토리아 하버 뷰 딤섬 런치 · 파인애플 차슈 번",
+        "tip": "기념일·특별한 런치에 추천 · 드레스코드 및 사전 예약 필요",
+        "q": "Lung King Heen Four Seasons Hotel Hong Kong"
+      }
+    ],
+    "SIN": [
+      {
+        "name": "점보 씨푸드",
+        "local": "JUMBO Seafood",
+        "area": "클락키 리버사이드 · 이스트코스트",
+        "cat": "해산물",
+        "rating": "4.3~4.6",
+        "award": "칠리크랩 대표",
+        "menu": "싱가포르 칠리크랩 + 튀긴 만터우(빵) · 시리얼 새우",
+        "tip": "리버사이드 야외석 야경 최고 · 온라인 사전 예약 필수",
+        "q": "JUMBO Seafood Riverside Point Singapore"
+      },
+      {
+        "name": "송파 바쿠테",
+        "local": "Song Fa Bak Kut Teh",
+        "area": "클락키(뉴브릿지 로드) · 주얼창이",
+        "cat": "면·국물",
+        "rating": "4.3",
+        "award": "미슐랭 빕구르망",
+        "menu": "후추 향 진한 돼지갈비탕(바쿠테) · 국물 무한 리필 · 유탸오",
+        "tip": "한국인 입맛에 딱 맞는 갈비탕 스타일 · 대기 회전 빠름",
+        "q": "Song Fa Bak Kut Teh 11 New Bridge Road Singapore"
+      },
+      {
+        "name": "티안티안 하이난 치킨라이스",
+        "local": "Tian Tian Hainanese Chicken Rice",
+        "area": "맥스웰 푸드센터(차이나타운)",
+        "cat": "로컬·호커",
+        "rating": "4.0",
+        "award": "미슐랭 빕구르망(2026 유지)",
+        "menu": "부드러운 수란식 하이난 치킨 + 닭육수 밥 + 칠리·생강 소스",
+        "tip": "호커센터 대표 가성비 맛집 · 점심 피크 피해 방문 추천",
+        "q": "Tian Tian Hainanese Chicken Rice Maxwell Food Centre Singapore"
+      },
+      {
+        "name": "야쿤 카야 토스트",
+        "local": "Ya Kun Kaya Toast",
+        "area": "파 이스트 스퀘어 본점 · 창이공항",
+        "cat": "카페·조식",
+        "rating": "4.0~4.4",
+        "award": "싱가포르 국민 조식",
+        "menu": "바삭한 카야잼+차가운 버터 토스트 · 수란 · 코피(연유커피)",
+        "tip": "아침 식사 필수 코스 · 세트 A(카야토스트+수란+커피) 인기",
+        "q": "Ya Kun Kaya Toast Far East Square Singapore"
+      },
+      {
+        "name": "오데트 (내셔널 갤러리)",
+        "local": "Odette",
+        "area": "내셔널 갤러리 싱가포르",
+        "cat": "파인다이닝",
+        "rating": "4.7",
+        "award": "미슐랭 3스타",
+        "menu": "모던 프렌치 테이스팅 코스 · 홋카이도 성게 전채",
+        "tip": "아시아 최정상급 파인다이닝 · 공식 홈페이지 사전 예약 필수",
+        "q": "Odette National Gallery Singapore"
+      }
+    ],
+    "SHA": [
+      {
+        "name": "소양생전 (양스 덤플링)",
+        "local": "小杨生煎 (Yang's Dumplings)",
+        "area": "난징동루 · 인민광장 등 시내 다수",
+        "cat": "딤섬·만두",
+        "rating": "4.5~4.7",
+        "award": "상하이 국민 성젠바오",
+        "menu": "바닥은 바삭하고 육즙 가득한 군만두(성젠바오) · 새우/게살 만두",
+        "tip": "첫 입에 뜨거운 육즙이 터지므로 살짝 찢어 식혀 먹기",
+        "q": "Yang's Dumplings Nanjing Road Shanghai"
+      },
+      {
+        "name": "우요우셴 (옥유선)",
+        "local": "屋有鲜 (Wu You Xian)",
+        "area": "상하이 중심가",
+        "cat": "딤섬·만두",
+        "rating": "미슐랭 1스타",
+        "award": "미슐랭 1스타 승격",
+        "menu": "게알 샤오롱바오(蟹粉小笼包) · 전복·해삼 탕바오",
+        "tip": "디앤핑 극찬 샤오롱바오 성지 · 점심 피크 대기 길어 이른 방문 추천",
+        "q": "Wu You Xian Shanghai"
+      },
+      {
+        "name": "푸허후이 (복화혜)",
+        "local": "福和慧 (Fu He Hui)",
+        "area": "위위안루(장닝구)",
+        "cat": "파인다이닝",
+        "rating": "미슐랭 2스타",
+        "award": "미슐랭 2스타 채식",
+        "menu": "송이버섯·트러플·차(茶)를 활용한 고급 중식 채식 코스",
+        "tip": "조용하고 격조 높은 분위기 · 사전 예약 필수",
+        "q": "Fu He Hui Shanghai"
+      },
+      {
+        "name": "타이안 테이블 (태안문)",
+        "local": "泰安门 (Tai'an Table)",
+        "area": "전닝루",
+        "cat": "파인다이닝",
+        "rating": "미슐랭 3스타",
+        "award": "미슐랭 3스타",
+        "menu": "제철 유러피언-아시안 퓨전 카운터 테이스팅 코스",
+        "tip": "상하이 최정상급 카운터 다이닝 · 수 주~한 달 전 예약 필수",
+        "q": "Tai'an Table Shanghai"
+      }
+    ],
+    "TAO": [
+      {
+        "name": "솬거 위수이자오 (선가어수교)",
+        "local": "船歌鱼水饺 (Chuan Ge Fish Dumplings)",
+        "area": "5.4광장 · 믹스몰(완샹청)",
+        "cat": "만두·해산물",
+        "rating": "4.6~4.9",
+        "award": "칭다오 대표 해산물 만두",
+        "menu": "오징어 먹물 만두 · 삼치/황어/성게알 해산물 물만두 4색 세트",
+        "tip": "칭다오 필수 코스 · 깔끔한 쇼핑몰 지점이 주문·위생 모두 편리",
+        "q": "Chuan Ge Fish Dumplings Qingdao"
+      },
+      {
+        "name": "전위 피지우우 (진우 맥주옥)",
+        "local": "振宇啤酒屋 (Zhenyu Beer House)",
+        "area": "잉커우루(영구로) 해산물 시장",
+        "cat": "해산물·맥주",
+        "rating": "디앤핑 로컬 명소",
+        "award": "잉커우루 시장 대표",
+        "menu": "시장에서 직접 고른 랍스터·바지락 볶음 + 칭다오 원장 생맥주",
+        "tip": "인근 수산시장에서 해산물을 사서 조리비만 내고 바로 먹는 현지 체험",
+        "q": "Yingkou Road Beer Street Qingdao"
+      },
+      {
+        "name": "33호 라오칭다오차이",
+        "local": "三十三号老青岛菜 (No. 33 Courtyard)",
+        "area": "연아도(옌얼다오) 인근",
+        "cat": "산둥 요리",
+        "rating": "디앤핑 인기",
+        "award": "현지 정통 칭다오 가정식",
+        "menu": "해삼덮밥(海参饭) · 성게알 계란찜 · 미역 돼지고기 조림",
+        "tip": "정원 분위기의 합리적 가격 로컬 맛집 · 가족 식사 추천",
+        "q": "No 33 Old Qingdao Cuisine Yaner Island Qingdao"
+      },
+      {
+        "name": "이칭후이 (혁청회)",
+        "local": "弈青荟 (Yi Qing Hui)",
+        "area": "5.4광장 · 올림픽 요트센터",
+        "cat": "파인다이닝",
+        "rating": "디앤핑 상위권",
+        "award": "고급 산둥(루) 요리",
+        "menu": "모던 산둥식 해산물 연회 요리",
+        "tip": "격식 있는 저녁이나 접대·기념일에 적합 · 사전 예약 권장",
+        "q": "Yi Qing Hui Qingdao"
+      }
+    ]
+  }
+}

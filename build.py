@@ -1,0 +1,133 @@
+import json
+import math
+import shutil
+import struct
+import zlib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+DATA_DIR = ROOT / "data"
+SRC_DIR = ROOT / "src"
+DIST_DIR = ROOT / "dist"
+
+
+def make_png_icon(path: Path, size: int):
+    """Generate a crisp rounded-square gradient app icon PNG without external dependencies."""
+    raw = bytearray()
+    r_corner = size * 0.22
+    cx = cy = size / 2.0
+
+    for y in range(size):
+        raw.append(0)  # filter type 0
+        for x in range(size):
+            # Rounded square alpha mask
+            dx = max(0.0, abs(x + 0.5 - cx) - (size / 2.0 - r_corner))
+            dy = max(0.0, abs(y + 0.5 - cy) - (size / 2.0 - r_corner))
+            dist = math.hypot(dx, dy)
+            if dist > r_corner + 0.8:
+                raw.extend((0, 0, 0, 0))
+                continue
+            alpha = 255 if dist <= r_corner - 0.8 else int(max(0, min(255, (r_corner + 0.8 - dist) / 1.6 * 255)))
+
+            # Diagonal blue-to-cyan gradient (#2563eb -> #06b6d4)
+            t = (x + y) / (2.0 * size)
+            r = int(37 + (6 - 37) * t)
+            g = int(99 + (182 - 99) * t)
+            b = int(235 + (212 - 235) * t)
+
+            # White compass/plane emblem in center (normalized -1..1)
+            nx = (x + 0.5 - cx) / (size * 0.34)
+            ny = (y + 0.5 - cy) / (size * 0.34)
+            # Rotate 45 deg for sleek airplane/compass needle shape
+            rx = (nx + ny) * 0.7071
+            ry = (-nx + ny) * 0.7071
+            in_diamond = (abs(rx) * 1.15 + abs(ry) * 2.2 <= 1.0) or (abs(ry) * 1.15 + abs(rx) * 2.2 <= 1.0)
+            in_ring = 0.78 <= math.hypot(nx, ny) <= 0.94
+            if in_diamond or in_ring:
+                r, g, b = 255, 255, 255
+
+            raw.extend((r, g, b, alpha))
+
+    def chunk(tag: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+
+    ihdr = struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0)
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b"")
+    path.write_bytes(png)
+
+
+def build():
+    DIST_DIR.mkdir(parents=True, exist_ok=True)
+
+    seed = json.loads((DATA_DIR / "seed_20261204.json").read_text(encoding="utf-8"))
+    climate_raw = json.loads((DATA_DIR / "climate_1991_2020.json").read_text(encoding="utf-8"))
+    ovs_food_raw = json.loads((DATA_DIR / "overseas_food_20261216.json").read_text(encoding="utf-8"))
+    dom_curated = json.loads((DATA_DIR / "domestic_curated_20261216.json").read_text(encoding="utf-8"))
+    ovs_costs = json.loads((DATA_DIR / "overseas_costs_20261216.json").read_text(encoding="utf-8"))
+
+    hotels_path = DATA_DIR / "overseas_hotels_live.json"
+    ovs_hotels = json.loads(hotels_path.read_text(encoding="utf-8")) if hotels_path.exists() else {"meta": {}, "cities": {}}
+
+    seed["climate"] = climate_raw["cities"]
+    seed["climate_meta"] = climate_raw["meta"]
+    seed["ovs_food"] = ovs_food_raw["cities"]
+    seed["ovs_food_meta"] = ovs_food_raw["meta"]
+    seed["ovs_costs"] = ovs_costs["cities"]
+    seed["ovs_costs_meta"] = ovs_costs["meta"]
+    seed["ovs_hotels"] = ovs_hotels.get("cities", {})
+    seed["ovs_hotels_meta"] = ovs_hotels.get("meta", {})
+    seed["dom_curated"] = dom_curated
+
+    # Expand each domestic winter theme from 3 -> 5 regions (including wellness/healing spots)
+    extra_regs = dom_curated.get("extra_regions", {})
+    additions = dom_curated.get("theme_additions", {})
+    for th in seed.get("themes", []):
+        tid = th.get("id")
+        if tid == "relax":
+            th["sub"] = "온천·바다·심신휴양지에서 온전히 쉬어가기"
+        existing_r = {r.get("r") for r in th.get("regions", [])}
+        for add in additions.get(tid, []):
+            if add["r"] not in existing_r:
+                item = dict(add)
+                if add["r"] in extra_regs:
+                    item.setdefault("act", extra_regs[add["r"]].get("act", []))
+                    item.setdefault("park", extra_regs[add["r"]].get("park", []))
+                th["regions"].append(item)
+
+    template = (SRC_DIR / "template.html").read_text(encoding="utf-8")
+    css = (SRC_DIR / "styles.css").read_text(encoding="utf-8")
+    js = (SRC_DIR / "app.js").read_text(encoding="utf-8")
+
+    data_json = json.dumps(seed, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+
+    html = (
+        template
+        .replace("/*__INLINE_CSS__*/", css)
+        .replace("/*__INLINE_DATA__*/", data_json)
+        .replace("/*__INLINE_JS__*/", js)
+    )
+
+    out_html = DIST_DIR / "index.html"
+    out_html.write_text(html, encoding="utf-8")
+
+    # Copy PWA assets & generate PNG icons
+    for fname in ("manifest.webmanifest", "sw.js", "icon.svg"):
+        shutil.copy2(SRC_DIR / fname, DIST_DIR / fname)
+    make_png_icon(DIST_DIR / "icon-192.png", 192)
+    make_png_icon(DIST_DIR / "icon-512.png", 512)
+
+    live_js = DIST_DIR / "live.js"
+    if not live_js.exists():
+        live_js.write_text(
+            "// Auto-refresh override slot (window.__LIVE = {meta:{at,months}, fares, wk:{p,meta}})\n"
+            "// Leave undefined to use embedded verified dataset.\n",
+            encoding="utf-8",
+        )
+
+    print(f"Built PWA bundle in {DIST_DIR}:")
+    for p in sorted(DIST_DIR.iterdir()):
+        print(f"  - {p.name} ({p.stat().st_size:,} bytes)")
+
+
+if __name__ == "__main__":
+    build()
