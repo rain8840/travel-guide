@@ -3247,6 +3247,8 @@ a { color: inherit; text-decoration: none; }
     domValShowAll: false,
     activeDomTheme: 'relax',     // relax | act | fest
     domSeason: null,             // null (follow S.month) | winter | spring | summer | autumn
+    activeOvsTheme: 'relax',     // relax | act | fest
+    ovsSeason: null,             // null (follow S.month) | winter | spring | summer | autumn
     domFilter: 'all',            // all | theme
     domShowMore: false,          // collapse extra 19 domestic regions by default
     domStayTier: 'all',          // all | luxury | value | unique
@@ -4775,7 +4777,193 @@ a { color: inherit; text-decoration: none; }
       pill: `${cities.length}도시`,
       body: popSection + allCitiesSection,
     });
-    return no1Section + quickBar + ttTeaser + valueFold + recFold + allFold;
+    const OVS_SEASONS_LIST = [
+      { k: 'winter', ico: '❄️', label: '겨울', range: '12~2월' },
+      { k: 'spring', ico: '🌸', label: '봄', range: '3~5월' },
+      { k: 'summer', ico: '🌊', label: '여름', range: '6~8월' },
+      { k: 'autumn', ico: '🍁', label: '가을', range: '9~11월' },
+    ];
+    const ovsMoNum = Number(S.month.split('-')[1]);
+    const ovsMoSeason = (ovsMoNum >= 3 && ovsMoNum <= 5) ? 'spring' : (ovsMoNum >= 6 && ovsMoNum <= 8) ? 'summer' : (ovsMoNum >= 9 && ovsMoNum <= 11) ? 'autumn' : 'winter';
+    const actOvsSeason = S.ovsSeason || ovsMoSeason;
+    const curOvsSInfo = OVS_SEASONS_LIST.find((x) => x.k === actOvsSeason) || OVS_SEASONS_LIST[0];
+    const OVS_THEMES_MAP = {
+      winter: {
+        tabs: { relax: '🌿 Relax', act: '🎿 액티비티', fest: '🎇 축제' },
+        sub: '온천·따뜻한 건기 휴양·설국·겨울 야경·축제 (예년 시즌 기준)',
+        themes: [
+          { id: 'relax', name: '한적하게 Relax', sub: '겨울 온천 · 따뜻한 건기 휴양지', items: [
+            { c: 'OKA', t: '오키나와 겨울 휴양', w: '패딩 없이 즐기는 아열대 바다 · 드라이브' },
+            { c: 'FUK', t: '후쿠오카 · 규슈 온천', w: '유후인·벳푸 당일치기 온천 힐링' },
+            { c: 'BKK', t: '방콕 건기 호캉스', w: '비 적은 최적 시즌 · 리버사이드 스파·마사지' },
+            { c: 'DAD', t: '다낭 리조트 · 스파', w: '미케비치 산책 · 가성비 오션뷰 리조트' },
+            { c: 'CEB', t: '세부 남국 힐링', w: '에메랄드빛 막탄 해변 · 따뜻한 겨울 피한' },
+          ]},
+          { id: 'act', name: '액티비티', sub: '설국 체험 · 테마파크 · 해양 투어', items: [
+            { c: 'SPK', t: '삿포로 · 홋카이도 설국', w: '니세코·테이네 스키 & 눈꽃 풍경' },
+            { c: 'OSA', t: '오사카 USJ · 먹방 투어', w: '유니버설 스튜디오 · 도톤보리 시티워크' },
+            { c: 'TYO', t: '도쿄 디즈니 · 쇼핑', w: '디즈니랜드·씨 · 시부야·아자부다이' },
+            { c: 'CEB', t: '세부 호핑 · 스노클링', w: '따뜻한 바다 스노클링 · 오슬롭 투어' },
+            { c: 'SIN', t: '싱가포르 센토사 · 야외', w: '유니버설 스튜디오 · 가든스 바이 더 베이' },
+          ]},
+          { id: 'fest', name: '왁자지껄 축제', sub: '눈축제 · 빛축제 · 야시장 · 야경', items: [
+            { c: 'SPK', t: '삿포로 눈축제 · 일루미네이션', w: '오도리 공원 대형 설상 · 화이트 일루미네이션' },
+            { c: 'TPE', t: '타이베이 야시장 · 등불', w: '스린·라오허제 야시장 · 겨울 핑시 천등' },
+            { c: 'HKG', t: '홍콩 심포니 오브 라이츠', w: '빅토리아 하버 야경 · 겨울 윈터페스트' },
+            { c: 'BKK', t: '방콕 야시장 · 카오산', w: '아시아티크·쩟페어 야시장 · 루프탑' },
+            { c: 'SHA', t: '상하이 와이탄 · 예원 등불', w: '황푸강 스카이라인 · 예원 야간 조명' },
+          ]},
+        ],
+      },
+      spring: {
+        tabs: { relax: '🌿 힐링', act: '🚴 액티비티', fest: '🌸 축제' },
+        sub: '벚꽃·선선한 봄바람·도심 산책·야시장 (예년 시즌 기준)',
+        themes: [
+          { id: 'relax', name: '한적하게 힐링', sub: '선선한 봄 휴양 · 온천 · 카페', items: [
+            { c: 'TPE', t: '타이베이 베이터우 · 찻집', w: '마오콩·지우펀 찻집 · 베이터우 온천' },
+            { c: 'DAD', t: '다낭 건기 비치 리조트', w: '화창한 봄 바다 · 호이안 올드타운 산책' },
+            { c: 'FUK', t: '후쿠오카 · 오호리공원', w: '도심 호수 산책 · 카페 · 근교 온천' },
+            { c: 'OKA', t: '오키나와 이른 바다', w: '쾌적한 기온 · 해안 드라이브' },
+          ]},
+          { id: 'act', name: '액티비티', sub: '해양 레저 · 테마파크 · 투어', items: [
+            { c: 'CEB', t: '세부 건기 호핑투어', w: '맑은 시야 · 다이빙·스노클링 최적기' },
+            { c: 'DAD', t: '다낭 바나힐 · 미케비치', w: '골든브릿지 케이블카 · 해변 액티비티' },
+            { c: 'OSA', t: '오사카 · 교토 근교', w: 'USJ · 교토 아라시야마 산책' },
+            { c: 'SIN', t: '싱가포르 주롱 · 센토사', w: '나이트 사파리 · 루지 · 어드벤처 코브' },
+          ]},
+          { id: 'fest', name: '봄꽃 · 왁자지껄 축제', sub: '벚꽃 · 송크란 · 야시장', items: [
+            { c: 'TYO', t: '도쿄 벚꽃 시즌', w: '우에노·메구로강·신주쿠교엔 벚꽃길' },
+            { c: 'OSA', t: '오사카성 · 조폐국 벚꽃', w: '오사카성 공원 · 교토 철학의 길' },
+            { c: 'BKK', t: '방콕 송크란 물축제', w: '태국 새해 대표 물축제 (예년 4월 중순)' },
+            { c: 'FUK', t: '후쿠오카 마이즈루 벚꽃', w: '후쿠오카성 벚꽃 · 나카스 포장마차' },
+          ]},
+        ],
+      },
+      summer: {
+        tabs: { relax: '🌿 피서·힐링', act: '🏄 액티비티', fest: '🎆 축제' },
+        sub: '시원한 북해도 피서·바다 휴양·여름 야경 (예년 시즌 기준)',
+        themes: [
+          { id: 'relax', name: '한적하게 피서·힐링', sub: '선선한 피서지 · 라벤더 · 호캉스', items: [
+            { c: 'SPK', t: '삿포로 · 비에이 피서', w: '장마 적은 시원한 여름 · 후라노 라벤더' },
+            { c: 'TAO', t: '칭다오 해변 피서', w: '90분 거리 · 잔교·팔대관 시원한 산책' },
+            { c: 'DAD', t: '다낭 리조트 풀캉스', w: '한낮 호캉스 · 밤 호이안·야시장' },
+            { c: 'SIN', t: '싱가포르 실내·가든', w: '클라우드 포레스트 · 마리나베이 호캉스' },
+          ]},
+          { id: 'act', name: '액티비티', sub: '스노클링 · 서핑 · 테마파크', items: [
+            { c: 'OKA', t: '오키나와 푸른동굴 · 해수욕', w: '본격 바다 시즌 · 다이빙·스노클링' },
+            { c: 'CEB', t: '세부 아일랜드 호핑', w: '모알보알·말라파스쿠아 해양 액티비티' },
+            { c: 'SPK', t: '홋카이도 드라이브 투어', w: '비에이·오타루·샤코탄 절경 코스' },
+            { c: 'SHA', t: '상하이 디즈니랜드', w: '아시아 최대 규모 디즈니 · 주토피아존' },
+          ]},
+          { id: 'fest', name: '여름 야경 · 축제', sub: '맥주축제 · 불꽃놀이 · 야시장', items: [
+            { c: 'TAO', t: '칭다오 국제맥주축제', w: '예년 여름 대표 맥주 페스티벌' },
+            { c: 'SPK', t: '삿포로 오도리 비어가든', w: '선선한 밤 공원 대형 야외 맥주 축제' },
+            { c: 'OSA', t: '오사카 여름 불꽃·마쓰리', w: '유카타 산책 · 텐진마쓰리(예년 7월)' },
+            { c: 'TPE', t: '타이베이 여름 야시장', w: '망고빙수 · 밤거리 먹방 투어' },
+          ]},
+        ],
+      },
+      autumn: {
+        tabs: { relax: '🌿 힐링', act: '🥾 액티비티', fest: '🍁 축제' },
+        sub: '단풍·걷기 좋은 황금 계절·미식·야경 (예년 시즌 기준)',
+        themes: [
+          { id: 'relax', name: '한적하게 힐링', sub: '단풍 산책 · 온천 · 쾌적한 도시', items: [
+            { c: 'FUK', t: '후쿠오카 · 유후인 단풍', w: '선선한 가을바람 · 노천온천 최적기' },
+            { c: 'SHA', t: '상하이 플라타너스 산책', w: '프랑스조계지 · 티엔즈팡 감성 카페' },
+            { c: 'TAO', t: '칭다오 팔대관 가을길', w: '유럽풍 거리 · 해산물·양꼬치 미식' },
+            { c: 'TPE', t: '타이베이 선선한 찻집', w: '습도 빠진 쾌적한 도보 여행 시즌' },
+          ]},
+          { id: 'act', name: '액티비티', sub: '도심 투어 · 테마파크 · 드라이브', items: [
+            { c: 'HKG', t: '홍콩 피크트램 · 트레킹', w: '드래곤스백 · 디즈니랜드 쾌적 시즌' },
+            { c: 'TYO', t: '도쿄 근교 · 가마쿠라', w: '맑은 하늘 · 하코네·닛코 당일치기' },
+            { c: 'OKA', t: '오키나와 늦여름 바다', w: '한여름보다 덜 덥고 한산한 드라이브' },
+            { c: 'BKK', t: '방콕 · 아유타야 투어', w: '우기 끝무렵 · 왕궁·사원·수상시장' },
+          ]},
+          { id: 'fest', name: '가을 단풍 · 축제', sub: '단풍 · 야경 · 미식 페스티벌', items: [
+            { c: 'OSA', t: '오사카 · 교토 단풍', w: '기요미즈데라·아라시야마 가을 단풍' },
+            { c: 'TYO', t: '도쿄 은행나무 · 단풍', w: '메이지진구 가이엔 · 가을 야간 개장' },
+            { c: 'HKG', t: '홍콩 와인 & 다인 · 야경', w: '하버프론트 미식 시즌 · 소호 밤거리' },
+            { c: 'SIN', t: '싱가포르 디파발리 빛거리', w: '리틀인디아 화려한 조명 · 야경' },
+          ]},
+        ],
+      },
+    };
+    const ovsThData = OVS_THEMES_MAP[actOvsSeason] || OVS_THEMES_MAP.winter;
+    const ovsThemesHtml = `
+      <div class="sec-head" style="margin-top:4px;">
+        <div>
+          <h2 class="sec-title">${curOvsSInfo.ico} 해외 ${curOvsSInfo.label} 테마 여행</h2>
+          <p class="sec-sub">${esc(ovsThData.sub)}</p>
+        </div>
+      </div>
+      <div class="season-bar" role="tablist" aria-label="해외 계절 선택">
+        ${OVS_SEASONS_LIST.map((sn) => `
+          <button class="season-btn s-${sn.k} ${actOvsSeason === sn.k ? 'active' : ''}" data-ovsseason="${sn.k}" type="button" role="tab" aria-selected="${actOvsSeason === sn.k}">
+            <span>${sn.ico} ${sn.label}</span>
+            <small>${sn.range}</small>
+          </button>
+        `).join('')}
+      </div>
+      <div class="theme-tabs-mobile" role="tablist" aria-label="해외 테마 대주제 선택">
+        <button class="theme-tab-btn t-relax ${S.activeOvsTheme === 'relax' ? 'active' : ''}" data-ovstheme="relax" type="button">${esc(ovsThData.tabs.relax)}</button>
+        <button class="theme-tab-btn t-act ${S.activeOvsTheme === 'act' ? 'active' : ''}" data-ovstheme="act" type="button">${esc(ovsThData.tabs.act)}</button>
+        <button class="theme-tab-btn t-fest ${S.activeOvsTheme === 'fest' ? 'active' : ''}" data-ovstheme="fest" type="button">${esc(ovsThData.tabs.fest)}</button>
+      </div>
+      <div class="theme-grid s-${esc(actOvsSeason)}">
+        ${ovsThData.themes.map((th) => {
+          const tid = th.id;
+          const dm = tid === 'relax'
+            ? { ico: '🌿', kicker: 'THEME 01 · HEALING', wm: 'RELAX' }
+            : tid === 'act'
+            ? { ico: '🎢', kicker: 'THEME 02 · ACTIVITY', wm: 'ACTIVE' }
+            : { ico: '🎇', kicker: 'THEME 03 · FESTIVAL', wm: 'FEST' };
+          const isHiddenM = S.activeOvsTheme !== tid;
+          return `
+            <div class="theme-card ${isHiddenM ? 'm-hidden' : ''}">
+              <div class="theme-banner t-${tid}">
+                <span class="theme-banner-wm">${dm.wm}</span>
+                <div class="theme-banner-left">
+                  <div class="theme-kicker">${dm.kicker}</div>
+                  <div class="theme-title">${dm.ico} ${esc(th.name)}</div>
+                  <div class="theme-sub">${esc(th.sub)}</div>
+                </div>
+                <span class="theme-count-pill">${th.items.length}곳</span>
+              </div>
+              <div class="theme-regions">
+                ${th.items.map((it, idx) => {
+                  const ct = CLIMATE[it.c];
+                  if (!ct) return '';
+                  const fSum = getCityFareSummary(it.c, S.month);
+                  return `
+                    <button class="theme-reg-btn t-${tid}" type="button" data-open-ovs="${it.c}">
+                      <span class="theme-reg-num">${idx + 1}</span>
+                      <div style="min-width:0;">
+                        <div style="font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ct.flag} ${esc(it.t)}</div>
+                        <div style="font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(it.w)}</div>
+                      </div>
+                      <div style="text-align:right;flex:none;">
+                        <div style="font-size:12.5px;font-weight:800;color:var(--brand);white-space:nowrap;">${fSum.picked ? fmtWon(fSum.picked) : '상세'}</div>
+                        <div style="font-size:10px;color:var(--muted);">항공 왕복</div>
+                      </div>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+      <p class="sec-sub" style="margin-top:8px;font-size:10.5px;">※ 예년 대표 시즌 기준 큐레이션이며, 항공 운임은 ${fmtMonthKo(S.month)} 아비아세일즈 캐시(ICN 직항 1인 왕복) 기준입니다.</p>
+    `;
+    const ovsThemeFold = foldBanner('ovsTheme', {
+      color: '#0ea5e9',
+      icon: curOvsSInfo.ico,
+      title: `해외 ${curOvsSInfo.label} 테마 여행 큐레이션`,
+      sub: `${ovsThData.tabs.relax} · ${ovsThData.tabs.act} · ${ovsThData.tabs.fest}`,
+      pill: '3테마',
+      body: ovsThemesHtml,
+    });
+    return no1Section + quickBar + ttTeaser + valueFold + ovsThemeFold + recFold + allFold;
   }
 
   function getDomValueBundle(key, nights = S.nights, pax = S.pax) {
@@ -8110,6 +8298,7 @@ a { color: inherit; text-decoration: none; }
         S.month = b.dataset.month;
         if (S.date && !S.date.startsWith(S.month)) S.date = '';
         S.domSeason = null;
+        S.ovsSeason = null;
         persist();
         updateSearchPill();
         renderMain();
@@ -8123,6 +8312,12 @@ a { color: inherit; text-decoration: none; }
     });
     main.querySelectorAll('[data-domtheme]').forEach((b) => {
       b.onclick = () => { S.activeDomTheme = b.dataset.domtheme; renderMain(); };
+    });
+    main.querySelectorAll('[data-ovsseason]').forEach((b) => {
+      b.onclick = () => { S.ovsSeason = b.dataset.ovsseason; renderMain(); };
+    });
+    main.querySelectorAll('[data-ovstheme]').forEach((b) => {
+      b.onclick = () => { S.activeOvsTheme = b.dataset.ovstheme; renderMain(); };
     });
     main.querySelectorAll('[data-no1-plan]').forEach((b) => {
       b.onclick = (e) => {
