@@ -109,6 +109,7 @@ def build():
 
     out_html = DIST_DIR / "index.html"
     out_html.write_text(html, encoding="utf-8")
+    shutil.copy2(out_html, DIST_DIR / "travel-guide.html")
 
     # Copy PWA assets & generate PNG icons
     for fname in ("manifest.webmanifest", "sw.js", "icon.svg"):

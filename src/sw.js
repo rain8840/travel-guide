@@ -1,4 +1,4 @@
-const CACHE_NAME = 'travel-guide-v5';
+const CACHE_NAME = 'travel-guide-v6';
 const ASSETS = ['./', './index.html', './live.js', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {

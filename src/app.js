@@ -59,6 +59,53 @@
   const OVS_HOTELS = D.ovs_hotels || {};
   const OVS_HOTELS_META = D.ovs_hotels_meta || {};
 
+  // Witty editorial one-liners for all 35 destinations (13 overseas + 22 domestic)
+  const WIT = {
+    // Overseas (13)
+    TYO: '지갑은 가벼워지고 캐리어는 무거워지는, 실패 없는 취향 정복',
+    OSA: '다이어트는 귀국편 수하물에. 여긴 먹다 쓰러지는 동네',
+    FUK: '부산 갈 시간에 여권 도장 하나. 주말이 두 배로 길어집니다',
+    SPK: '입김마저 낭만이 되는 곳. 눈 위에서 먹는 스프카레는 반칙',
+    OKA: '패딩 꺼낼 때 반팔 챙기는, 겨울만의 소소한 승리감',
+    TPE: '우육면 한 그릇에 야시장 세 바퀴. 맛 가성비 가장 성실한 도시',
+    DAD: '1박 값으로 누리는 5성급 여유. 월차 효율 끝판왕 휴양지',
+    BKK: '낮엔 마사지, 밤엔 루프탑. 겨울 건기 방콕은 반박 불가 정답',
+    CEB: '아무 생각 안 하러 가서 진짜 아무 생각 없이 행복해지는 바다',
+    HKG: '네온사인 아래 딤섬 한 점. 짧은 연차로 영화 한 편 찍고 옵니다',
+    SIN: '깔끔·안전·화려함 삼박자. 누구와 가도 불만 없는 만능 코스',
+    SHA: '비행 2시간이면 유럽풍 와이탄 야경. 가장 가까운 초현실 도시',
+    TAO: '생맥주 한 잔 마시러 가볍게 넘는 서해. 내일 출근해도 될 거리',
+    // Domestic (22)
+    제주: '언제 가도 새로워서 문제. 결국 항공권 앱을 다시 켜게 되는 곳',
+    부산: '바다와 야경과 돼지국밥을 한 번에. 도시와 휴양의 황금 밸런스',
+    강릉: '파도 소리와 모닝커피 한 잔. 월요병을 사흘쯤 미뤄 줍니다',
+    서울: '늘 지나치던 동네도 체크인하는 순간 낯선 여행지가 됩니다',
+    속초: '오전엔 설악산, 오후엔 동해. 산과 바다 중 고르기 싫을 때',
+    경주: '천년 고도에서 마시는 가장 힙한 라떼. 어제와 오늘의 기묘한 공존',
+    전주: '한옥 처마 아래 걷다 보면 어느새 양손에 먹거리가 가득한 마법',
+    여수: '그 노래가 괜히 1등 한 게 아닙니다. 밤바다 앞에서 무장해제',
+    통영: '루지로 스트레스 날리고, 바다 보며 충무김밥으로 완벽 마무리',
+    춘천: '가볍게 도망치기 딱 좋은 거리. 숯불 닭갈비는 거들 뿐',
+    대구: '막창과 골목 야경이 열일하는 곳. 은근히 중독성 강한 주말 코스',
+    인천: '공항만 들르기엔 아까운 개항장 감성과 영종도 바다 뷰 호캉스',
+    아산: '전철 타고 가는 1,300년 온천. 퇴근 후에도 가능한 현실 쉼표',
+    충주: '왕들이 먼저 찜한 온천과 호수. 시끄러운 일상에 잠시 음소거',
+    남해: '길 자체가 목적지. 창문 열고 달리다 보면 한숨이 스르르 풀림',
+    양양: '겨울 파도에도 식지 않는 서퍼 감성. 잠깐 발리 다녀온 기분',
+    평창: '하얀 슬로프 위를 가르는 짜릿함. 겨울을 즐기는 가장 확실한 법',
+    가평: '장비 없이도 완벽한 캠핑 낭만. 서울 한 시간 거리 별빛 충전소',
+    화천: '얼음 구멍에 낚싯대 하나. 어른도 동심으로 돌아가는 진짜 겨울',
+    정선: '폰은 잠시 비행기 모드. 깊은 숲과 명상이 방전된 마음을 채웁니다',
+    담양: '바람에 흔들리는 대나무 소리만으로도 충분한 초록빛 마음 정화',
+    무주: '곤돌라 15분 만에 만나는 설국. 등산 없이 훔쳐 보는 겨울 왕국',
+  };
+
+  function getOvsHeroPhoto(code) {
+    const list = OVS_HOTELS[code] || [];
+    const hit = list.find((h) => h.image && !/default|placeholder/i.test(h.image));
+    return hit ? hit.image : '';
+  }
+
   // Live FX state (seeded from verified 2026-12-16 XE/Open-ER data, auto-refreshed on load)
   const embeddedFx = (OVS_HOTELS_META.fx && OVS_HOTELS_META.fx.rates) || {};
   const FX = {
@@ -894,54 +941,41 @@
 
     const valueSection = `
       <section class="value-panel" aria-label="선택 날짜 가성비 여행지 추천">
-        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-          <div>
-            <h2 class="sec-title" style="margin:0;font-size:17.5px;">💎 선택 날짜 최고 가성비 여행지 (항공+숙소+교통)</h2>
-            <p class="sec-sub" style="margin:2px 0 0;">${fmtDateShort(valD1)} ~ ${fmtDateShort(valD2)} · <strong>${S.nights}박 ${S.nights + 1}일</strong> · 성인 ${S.pax}명 (객실 ${Math.ceil(S.pax / 2)}실 분담)</p>
-          </div>
-          <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;cursor:pointer;background:var(--surface);padding:5px 10px;border-radius:999px;border:1px solid var(--line);">
-            <input type="checkbox" id="chkValWeather" ${S.valueWeatherOnly ? 'checked' : ''} style="accent-color:var(--good);">
-            ☀ 날씨 좋은 곳만
+        <div class="value-head">
+          <h2 class="value-title">💎 ${S.nights}박 ${S.nights + 1}일 최고 가성비 TOP 3</h2>
+          <label class="value-weather-toggle">
+            <input type="checkbox" id="chkValWeather" ${S.valueWeatherOnly ? 'checked' : ''} style="accent-color:#34d399;margin:0;width:12px;height:12px;">
+            ☀ 날씨좋은곳만
           </label>
         </div>
 
         <div class="value-inputs">
-          <div class="field">
-            <label>출발일</label>
-            <input class="input" id="valDateInp" type="date" value="${esc(S.date || valD1)}" style="min-height:38px;">
-          </div>
-          <div class="field">
-            <label>몇 박 몇 일</label>
-            <select class="select" id="valNightsSel" style="min-height:38px;">
-              ${[1, 2, 3, 4, 5, 6, 7].map((n) => `<option value="${n}" ${S.nights === n ? 'selected' : ''}>${n}박 ${n + 1}일</option>`).join('')}
-            </select>
-          </div>
-          <div class="field">
-            <label>인원</label>
-            <select class="select" id="valPaxSel" style="min-height:38px;">
-              ${[1, 2, 3, 4, 5, 6].map((p) => `<option value="${p}" ${S.pax === p ? 'selected' : ''}>${p}명</option>`).join('')}
-            </select>
-          </div>
-          <button class="btn sm primary" id="btnValApply" type="button" style="min-height:38px;">다시 계산</button>
+          <input class="v-inp" id="valDateInp" type="date" aria-label="출발일" value="${esc(S.date || valD1)}">
+          <select class="v-inp" id="valNightsSel" aria-label="몇 박 몇 일">
+            ${[1, 2, 3, 4, 5, 6, 7].map((n) => `<option value="${n}" ${S.nights === n ? 'selected' : ''}>${n}박 ${n + 1}일</option>`).join('')}
+          </select>
+          <select class="v-inp" id="valPaxSel" aria-label="인원">
+            ${[1, 2, 3, 4, 5, 6].map((p) => `<option value="${p}" ${S.pax === p ? 'selected' : ''}>${p}명</option>`).join('')}
+          </select>
         </div>
 
         ${shownBundles.length ? `
-          <div class="grid-3">
+          <div class="value-list">
             ${shownBundles.map((b, i) => {
               const pF = Math.round((b.flightPerPax / b.totalPerPax) * 100);
               const pS = Math.round((b.stayPerPax / b.totalPerPax) * 100);
               const pT = Math.max(2, 100 - pF - pS);
               return `
                 <article class="value-card ${i === 0 ? 'rank-1' : ''}" data-open-ovs="${b.code}">
-                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                    <span class="badge ${i === 0 ? 'good' : 'brand'}">${i === 0 ? '👑 가성비 1위' : `가성비 ${i + 1}위`}</span>
-                    <span style="font-size:11px;color:var(--muted);">${b.climate.ideal ? '☀ 최적' : `${b.climate.tmax}°C`}</span>
-                  </div>
-                  <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;">
-                    <div style="font-size:17px;font-weight:900;">${b.city.flag} ${esc(b.city.name)}</div>
-                    <div style="text-align:right;">
-                      <div style="font-size:17px;font-weight:900;color:${i === 0 ? 'var(--good)' : 'var(--brand)'};">${fmtWon(b.totalPerPax)}</div>
-                      <div style="font-size:10.5px;color:var(--muted);">1인 · ${b.pax}명 ${fmtWon(b.totalAll)}</div>
+                  <div class="vc-top">
+                    <div class="vc-city">
+                      <span class="vc-rank">${i + 1}</span>
+                      <span class="vc-name">${b.city.flag} ${esc(b.city.name)}</span>
+                      <span style="font-size:10.5px;color:var(--muted);white-space:nowrap;">${b.climate.ideal ? '☀' : ''}${b.climate.tmax}°</span>
+                    </div>
+                    <div class="vc-price">
+                      <strong>${fmtWon(b.totalPerPax)}</strong>
+                      <small>/1인</small>
                     </div>
                   </div>
                   <div class="cost-bar" title="항공 ${pF}% / 숙소 ${pS}% / 교통 ${pT}%">
@@ -949,29 +983,29 @@
                     <span class="seg-s" style="width:${pS}%"></span>
                     <span class="seg-t" style="width:${pT}%"></span>
                   </div>
-                  <div class="cost-break">
-                    <span>✈ ${fmtWon(b.flightPerPax)}</span>
-                    <span>🏨 ${fmtWon(b.stayPerPax)} <small style="color:var(--muted);">(${b.nights}박)</small></span>
-                    <span>🚇 ${fmtWon(b.transitPerPax)} <small style="color:var(--muted);">(대략)</small></span>
-                  </div>
-                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:4px;border-top:1px dashed var(--line);">
-                    <span style="font-size:10.5px;color:var(--muted);">${b.stayType === 'collected' ? '✓ ' + esc(b.stayLabel) : '참고 시세(추정)'}</span>
-                    <button class="mini-btn" data-load-bundle="${b.code}" type="button">예산에 담기</button>
+                  <div class="vc-foot">
+                    <div class="cost-break">
+                      <span>✈${fmtMan(b.flightPerPax)}</span>
+                      <span>🏨${fmtMan(b.stayPerPax)}</span>
+                      <span>🚇${fmtMan(b.transitPerPax)}</span>
+                      <span style="opacity:.75;">· ${b.pax}명 ${fmtMan(b.totalAll)}원</span>
+                    </div>
+                    <button class="mini-btn" data-load-bundle="${b.code}" type="button">예산+</button>
                   </div>
                 </article>
               `;
             }).join('')}
           </div>
           ${rankedBundles.length > 3 ? `
-            <button class="btn sm full" id="btnToggleValAll" type="button" style="margin-top:10px;">
-              ${S.valueShowAll ? '가성비 TOP 3만 접기 ▲' : `전체 ${rankedBundles.length}개 도시 가성비 순위 모두 보기 ▼`}
+            <button class="value-more-btn" id="btnToggleValAll" type="button">
+              ${S.valueShowAll ? 'TOP 3만 접기 ▲' : `전체 ${rankedBundles.length}개 도시 가성비 순위 보기 ▼`}
             </button>
           ` : ''}
-        ` : `<div class="notice">조건에 맞는 운임 수집 도시가 없습니다. '날씨 좋은 곳만' 체크를 해제해 보세요.</div>`}
+        ` : `<div style="font-size:12px;color:#e2e8f0;padding:8px 0;">조건에 맞는 운임 수집 도시가 없습니다. '날씨좋은곳만'을 해제해 보세요.</div>`}
 
-        <div style="margin-top:8px;font-size:11px;color:var(--muted);line-height:1.45;">
-          • <strong>산출식(1인):</strong> 항공(아비아세일즈 캐시) + 숙소(Xotelo 다중 OTA 최저가 ${esc(OVS_HOTELS_META.chk_in || '1/15')} 표본×${S.nights}박÷인원) + 교통(공식 공항 왕복+시내 1일×${S.nights + 1}일 대략).
-          ${missingFareBundles.length ? ` <em>(${missingFareBundles.map((x) => x.city.name).join('·')}은 운임 미수집으로 순위 제외)</em>` : ''}
+        <div class="value-foot-note">
+          항공(수집) + 숙소(OTA최저×${S.nights}박÷${S.pax}명) + 교통(공항·시내 대략)
+          ${missingFareBundles.length ? ` · ${missingFareBundles.map((x) => x.city.name).join('·')} 운임미수집 제외` : ''}
         </div>
       </section>
     `;
@@ -1005,12 +1039,15 @@
           ${recs.map((r, i) => {
             const pr = getPopularRank(r.country);
             const [c1, c2] = r.city.theme;
+            const photo = getOvsHeroPhoto(r.code);
             return `
               <article class="rec-card" data-open-ovs="${r.code}">
                 <div class="rec-banner" style="background:linear-gradient(135deg,${c1},${c2});">
+                  ${photo ? `<img class="rec-banner-photo" src="${esc(photo)}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="rec-watermark">${r.city.airport}</span>`}
+                  <div class="rec-banner-scrim"></div>
                   <div class="rec-banner-top">
-                    <span class="rank-pill ${pr ? 'gold' : ''}">${pr ? `★ 추천 ${i + 1}위 + 인기 ${pr}위` : `추천 TOP ${i + 1}`}</span>
-                    <span class="rank-pill">☀ ${r.climate.tmax}°C · ${r.climate.rain}mm</span>
+                    <span class="rank-pill ${pr ? 'gold' : ''}">${pr ? `★ 추천 ${i + 1} + 인기 ${pr}` : `추천 TOP ${i + 1}`}</span>
+                    <span class="rank-pill">☀ ${r.climate.tmax}° · ${Math.round(r.climate.rain)}mm</span>
                   </div>
                   <div class="rec-city-row">
                     <div>
@@ -1024,7 +1061,7 @@
                   </div>
                 </div>
                 <div class="rec-body">
-                  <p class="rec-tagline">${esc(r.city.tagline)}</p>
+                  <p class="rec-tagline">“${esc(WIT[r.code] || r.city.tagline)}”</p>
                   <div class="meta-row">
                     <span class="badge good">여행 최적 날씨</span>
                     <span class="badge">${esc(r.climate.tip.split('·')[0].trim())}</span>
@@ -1088,27 +1125,29 @@
           const savedFlag = isCitySaved('ovs', code);
           const cmpFlag = S.compare.includes(code);
           const [c1, c2] = city.theme;
+          const photo = getOvsHeroPhoto(code);
           return `
             <div class="city-card" data-open-ovs="${code}">
               <div class="city-thumb" style="background:linear-gradient(145deg,${c1},${c2});">
+                ${photo ? `<img src="${esc(photo)}" alt="" loading="lazy" onerror="this.remove()"><span class="thumb-scrim"></span>` : ''}
                 <span class="flag">${city.flag}</span>
                 <span class="code">${city.airport}</span>
               </div>
               <div class="city-info">
                 <div class="city-title-line">
                   <b>${esc(city.name)}</b>
-                  <small>${esc(city.country)}</small>
-                  ${climate.ideal ? `<span class="badge good" style="padding:1px 6px;font-size:10.5px;">날씨최적</span>` : ''}
+                  <small>${esc(city.country)} · ${climate.tmax}°</small>
+                  ${climate.ideal ? `<span class="badge good" style="padding:1px 5px;font-size:10px;">최적</span>` : ''}
                 </div>
-                <div class="city-sub">☀ ${climate.tmax}°C · 💧 ${climate.rain}mm · ${esc(city.tagline)}</div>
-                <div class="mini-actions" style="margin-top:6px;">
+                <div class="city-sub">“${esc(WIT[code] || city.tagline)}”</div>
+                <div class="mini-actions" style="margin-top:4px;">
                   <button class="mini-btn ${savedFlag ? 'active-heart' : ''}" data-save-city="ovs:${code}:${esc(city.name)}" type="button">${savedFlag ? '♥ 찜됨' : '♡ 찜'}</button>
                   <button class="mini-btn ${cmpFlag ? 'active-cmp' : ''}" data-cmp="${code}" type="button">${cmpFlag ? '✓ 비교중' : '+ 비교'}</button>
                 </div>
               </div>
               <div class="city-right">
-                <div class="price-main ${fare.picked ? 'brand' : 'muted'}">${fare.picked ? fmtWon(fare.picked) : '운임 미수집'}</div>
-                <div style="font-size:11px;color:var(--muted);">${fare.pickedDate ? fmtDateShort(fare.pickedDate) : '실시간 링크'}</div>
+                <div class="price-main ${fare.picked ? 'brand' : 'muted'}">${fare.picked ? fmtWon(fare.picked) : '미수집'}</div>
+                <div style="font-size:10.5px;color:var(--muted);">${fare.pickedDate ? fmtDateShort(fare.pickedDate) : '실시간 검색'}</div>
               </div>
             </div>
           `;
@@ -1132,12 +1171,14 @@
         </div>
       </div>
       ${isWinter ? `
-        <div class="grid-3">
-          ${(D.themes || []).map((th) => `
+        <div class="theme-scroll">
+          ${(D.themes || []).map((th) => {
+            const thIco = th.id === 'relax' ? '🌿' : th.id === 'act' ? '🎿' : '🎇';
+            return `
             <div class="theme-card">
               <div class="theme-head">
                 <div>
-                  <div class="theme-title">${esc(th.name)}</div>
+                  <div class="theme-title">${thIco} ${esc(th.name)}</div>
                   <div class="theme-sub">${esc(th.sub)}</div>
                 </div>
               </div>
@@ -1148,21 +1189,22 @@
                   return `
                     <button class="theme-reg-btn" type="button" data-open-dom="${esc(reg.r)}">
                       <div style="min-width:0;">
-                        <div style="font-size:14px;font-weight:800;">${esc(reg.title)}</div>
-                        <div style="font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(reg.why)}</div>
+                        <div style="font-size:13.5px;font-weight:800;">${esc(reg.title)}</div>
+                        <div style="font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(WIT[reg.r] || reg.why)}</div>
                       </div>
                       <div style="text-align:right;flex:none;">
-                        <div style="font-size:13px;font-weight:800;color:var(--coral);">${minStay && minStay < 9e9 ? fmtWon(minStay) + '~' : '상세'}</div>
-                        <div style="font-size:10.5px;color:var(--muted);">할것 ${(reg.act || []).length}</div>
+                        <div style="font-size:12.5px;font-weight:800;color:var(--coral);">${minStay && minStay < 9e9 ? fmtWon(minStay) + '~' : '상세'}</div>
+                        <div style="font-size:10px;color:var(--muted);">숙소 3종</div>
                       </div>
                     </button>
                   `;
                 }).join('')}
               </div>
             </div>
-          `).join('')}
+          `;
+          }).join('')}
         </div>
-      ` : `<div class="notice"><strong>안내:</strong> 현재 12~2월 겨울 테마만 수집되어 있습니다. 아래 국내 19개 지역 전체 목록에서 숙소·맛집·축제 정보를 확인하실 수 있습니다.</div>`}
+      ` : `<div class="notice"><strong>안내:</strong> 현재 12~2월 겨울 테마만 수집되어 있습니다. 아래 국내 여행지 목록에서 숙소·맛집·축제 정보를 확인하실 수 있습니다.</div>`}
     `;
 
     const allDom = getAllDomesticKeys();
@@ -1189,7 +1231,7 @@
               <b>${esc(k)}</b>
               ${fests.length ? `<span class="badge gold" style="padding:1px 6px;font-size:10.5px;">축제 ${fests.length}</span>` : ''}
             </div>
-            <div class="city-sub">${esc(meta.tag)}</div>
+            <div class="city-sub">“${esc(WIT[k] || meta.tag)}”</div>
             <div class="mini-actions" style="margin-top:6px;">
               <span class="badge" style="font-size:11px;">숙소 ${stays.length + (curSt.luxury?.length || 0) + (curSt.unique?.length || 0)} · 맛집 ${foodsCnt}</span>
               <button class="mini-btn ${savedFlag ? 'active-heart' : ''}" data-save-city="dom:${esc(k)}:${esc(k)}" type="button">${savedFlag ? '♥' : '♡'}</button>
@@ -1213,6 +1255,7 @@
       return `
         <article class="rec-card" data-open-dom="${esc(k)}">
           <div class="rec-banner" style="background:linear-gradient(135deg,${meta.theme[0]},${meta.theme[1]});">
+            <span class="rec-watermark">${esc(k)}</span>
             <div class="rec-banner-top">
               <span class="rank-pill gold">🏆 인기 TOP ${idx + 1}</span>
               <span class="rank-pill">${esc(meta.badge)}${fests.length ? ` · 축제 ${fests.length}` : ''}</span>
@@ -1229,7 +1272,7 @@
             </div>
           </div>
           <div class="rec-body">
-            <p class="rec-tagline">${esc(meta.tag)}</p>
+            <p class="rec-tagline">“${esc(WIT[k] || meta.tag)}”</p>
             <div class="meta-row">
               <span class="badge coral">숙소 ${stays.length + (curSt.luxury?.length || 0) + (curSt.unique?.length || 0)}곳</span>
               <span class="badge brand">숨은·추천 맛집 ${foodsCnt}곳</span>
@@ -1705,7 +1748,10 @@
       const savedFlag = isCitySaved('ovs', id);
       const cmpFlag = S.compare.includes(id);
 
-      heroEl.style.background = `linear-gradient(145deg,${c.theme[0]},${c.theme[1]})`;
+      const photo = getOvsHeroPhoto(id);
+      heroEl.style.background = photo
+        ? `linear-gradient(180deg,rgba(15,23,42,.38) 0%,rgba(15,23,42,.82) 100%), url("${photo}") center/cover no-repeat`
+        : `linear-gradient(145deg,${c.theme[0]},${c.theme[1]})`;
       heroEl.innerHTML = `
         <div class="detail-hero-inner">
           <div class="detail-nav">
@@ -1717,12 +1763,12 @@
           </div>
           <div class="detail-hero-title">
             <div>
-              <h1>${c.flag} ${esc(c.name)} <span style="font-size:15px;font-weight:600;opacity:.85;">${esc(c.country)} · ${c.airport}</span></h1>
-              <p>${esc(c.tagline)}</p>
+              <h1>${c.flag} ${esc(c.name)} <span style="font-size:13.5px;font-weight:600;opacity:.85;">${esc(c.country)} · ${c.airport}</span></h1>
+              <p>“${esc(WIT[id] || c.tagline)}”</p>
             </div>
             <div style="text-align:right;flex:none;">
-              <div style="font-size:12px;opacity:.85;">${fmtMonthKo(S.month)} 평년</div>
-              <div style="font-size:19px;font-weight:900;">${cl.tmax}°C · ${cl.rain}mm</div>
+              <div style="font-size:11px;opacity:.85;">${fmtMonthKo(S.month)} 평년</div>
+              <div style="font-size:17px;font-weight:900;">${cl.tmax}° · ${Math.round(cl.rain)}mm</div>
             </div>
           </div>
         </div>
@@ -1762,7 +1808,7 @@
           <div class="detail-hero-title">
             <div>
               <h1>${esc(thInfo ? thInfo.region.title : id)}</h1>
-              <p>${esc(thInfo ? thInfo.region.why : meta.tag)}</p>
+              <p>“${esc(WIT[id] || (thInfo ? thInfo.region.why : meta.tag))}”</p>
             </div>
           </div>
         </div>
@@ -2493,7 +2539,9 @@
 
   function applyTheme() {
     document.documentElement.setAttribute('data-theme', S.themeMode);
-    $('#themeIcon').textContent = S.themeMode === 'dark' ? '☀' : '☾';
+    $('#themeIcon').innerHTML = S.themeMode === 'dark'
+      ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>'
+      : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
   }
 
   /* =========================================================================
