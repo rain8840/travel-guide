@@ -65,6 +65,8 @@ def build():
     ovs_spots_raw = json.loads((DATA_DIR / "overseas_spots_20261216.json").read_text(encoding="utf-8"))
     dom_curated = json.loads((DATA_DIR / "domestic_curated_20261216.json").read_text(encoding="utf-8"))
     dom_seasons = json.loads((DATA_DIR / "domestic_seasons_20261216.json").read_text(encoding="utf-8"))
+    dom_spots_path = DATA_DIR / "domestic_spots_20261216.json"
+    dom_spots = json.loads(dom_spots_path.read_text(encoding="utf-8")) if dom_spots_path.exists() else {"meta": {}, "cities": {}}
     jeju_rental_path = DATA_DIR / "jeju_rental_20261216.json"
     jeju_rental = json.loads(jeju_rental_path.read_text(encoding="utf-8")) if jeju_rental_path.exists() else {}
     ovs_costs = json.loads((DATA_DIR / "overseas_costs_20261216.json").read_text(encoding="utf-8"))
@@ -93,6 +95,8 @@ def build():
     seed["ttang_flights"] = ttang_flights
     seed["dom_curated"] = dom_curated
     seed["dom_seasons"] = dom_seasons
+    seed["dom_spots"] = dom_spots.get("cities", {})
+    seed["dom_spots_meta"] = dom_spots.get("meta", {})
     seed["jeju_rental"] = jeju_rental
 
     # Expand each domestic winter theme from 3 -> 5 regions (including wellness/healing spots)
