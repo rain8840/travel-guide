@@ -53,6 +53,8 @@
     무주: { tag: '덕유산 스키·곤돌라 설경 · 구천동 계곡', theme: ['#1d4ed8', '#38bdf8'], badge: '스키·설경' },
   };
   const DOM_CUR = D.dom_curated || {};
+  const DOM_SEASONS = D.dom_seasons || {};
+  const JEJU_RENTAL = D.jeju_rental || {};
   const DOM_TOP3 = DOM_CUR.popular_top3 || ['제주', '부산', '강릉'];
   const FEST_2050_LIST = DOM_CUR.fest_2050_titles || [];
   const FEST_2050_SET = new Set(FEST_2050_LIST);
@@ -221,10 +223,12 @@
     domValFestOnly: false,
     domValShowAll: false,
     activeDomTheme: 'relax',     // relax | act | fest
+    domSeason: null,             // null (follow S.month) | winter | spring | summer | autumn
     domFilter: 'all',            // all | theme
     domShowMore: false,          // collapse extra 19 domestic regions by default
     domStayTier: 'all',          // all | luxury | value | unique
     domFoodTier: 'all',          // all | hidden | pick | review
+    jejuRentalClass: 'small',    // small | mid | large | luxury
     festMode: '2050',            // 2050 | all
     festShowMore: false,         // show TOP 3 festivals by default
     staySort: 'value',           // value | price | rating
@@ -240,6 +244,12 @@
       items: [], // [{id, day, time, cat, name, note, cost, mapUrl}]
     },
     activePlanDay: 1,
+    toolsSub: saved.toolsSub || 'budget', // budget | split | check | saved
+    split: (saved.split && Array.isArray(saved.split.members) && Array.isArray(saved.split.items)) ? saved.split : {
+      members: ['나', '친구1'],
+      defaultCurr: 'KRW',
+      items: [], // [{ id, title, payer, amount, curr, participants, at }]
+    },
     checklistMode: saved.checklistMode || 'ovs',
     checklists: saved.checklists || JSON.parse(JSON.stringify(DEFAULT_CHECKLIST)),
     budget: saved.budget || {
@@ -268,6 +278,8 @@
         savedPlaces: S.savedPlaces,
         compare: S.compare,
         plan: S.plan,
+        toolsSub: S.toolsSub,
+        split: S.split,
         checklistMode: S.checklistMode,
         checklists: S.checklists,
         budget: S.budget,
@@ -1232,8 +1244,18 @@
 
   function renderExploreDomestic() {
     const moNum = Number(S.month.split('-')[1]);
-    const seasonName = (moNum >= 3 && moNum <= 5) ? '봄' : (moNum >= 6 && moNum <= 8) ? '여름' : (moNum >= 9 && moNum <= 11) ? '가을' : '겨울';
-    const isWinter = seasonName === '겨울';
+    const monthSeason = (moNum >= 3 && moNum <= 5) ? 'spring' : (moNum >= 6 && moNum <= 8) ? 'summer' : (moNum >= 9 && moNum <= 11) ? 'autumn' : 'winter';
+    const activeSeason = S.domSeason || monthSeason;
+    const isWinter = activeSeason === 'winter';
+    const seasonData = isWinter ? null : (DOM_SEASONS[activeSeason] || null);
+    const SEASON_LIST = [
+      { k: 'winter', ico: '❄️', label: '겨울', range: '12~2월' },
+      { k: 'spring', ico: '🌸', label: '봄', range: '3~5월' },
+      { k: 'summer', ico: '🌊', label: '여름', range: '6~8월' },
+      { k: 'autumn', ico: '🍁', label: '가을', range: '9~11월' },
+    ];
+    const curSInfo = SEASON_LIST.find((x) => x.k === activeSeason) || SEASON_LIST[0];
+    const seasonName = curSInfo.label;
 
     const { d1: valD1 } = defaultDatesForMonth(S.month);
     const allDomKeysForVal = getAllDomesticKeys();
@@ -1251,7 +1273,7 @@
     const domNo1Section = domNo1 ? (() => {
       const meta = DOM_META[domNo1.key] || { theme: ['#be123c', '#f59e0b'], badge: '국내' };
       const line = NO1_COPY[domNo1.key] || WIT[domNo1.key] || meta.tag;
-      const basis = domNo1.festCount > 0 ? `2050 축제 ${domNo1.festCount}건 × 가성비 1위` : '여기어때 가성비 1위';
+      const basis = domNo1.festCount > 0 ? `추천 축제 ${domNo1.festCount}건 × 가성비 1위` : '여기어때 가성비 1위';
       return `
         <section class="no1-banner dom" data-open-dom="${esc(domNo1.key)}" style="background:linear-gradient(135deg,${meta.theme[0]},${meta.theme[1]});" aria-label="AI 추천 Number 1 국내 여행지">
           <div class="no1-scrim"></div>
@@ -1351,64 +1373,85 @@
       </section>
     `;
 
+    const activeThemes = isWinter ? (D.themes || []) : ((seasonData && seasonData.themes) || []);
+    const tabLabels = isWinter
+      ? { relax: '🌿 Relax', act: '🎿 액티비티', fest: '🎇 축제' }
+      : ((seasonData && seasonData.tabs) || { relax: '🌿 힐링', act: '🚴 액티비티', fest: '🎉 축제' });
+    const seasonSubText = isWinter
+      ? '온천·제주동백·스키·빛축제 검증 지역별 숙소·맛집·주차 안내'
+      : ((seasonData && seasonData.sub) || '계절별 대표 국내 테마 코스');
+
     const themesSection = `
       <div class="sec-head">
         <div>
-          <h2 class="sec-title">❄️ ${seasonName} 테마 여행 큐레이션</h2>
-          <p class="sec-sub">${isWinter ? '온천·스키·빛축제 검증 지역별 숙소·맛집·주차 안내' : '현재 겨울 테마만 수집되어 있습니다(봄·여름·가을 데이터 준비 예정)'}</p>
+          <h2 class="sec-title">${curSInfo.ico} ${seasonName} 테마 여행 큐레이션</h2>
+          <p class="sec-sub">${esc(seasonSubText)}</p>
         </div>
       </div>
-      ${isWinter ? `
-        <div class="theme-tabs-mobile" role="tablist" aria-label="겨울 테마 대주제 선택">
-          <button class="theme-tab-btn t-relax ${S.activeDomTheme === 'relax' ? 'active' : ''}" data-domtheme="relax" type="button">🌿 Relax</button>
-          <button class="theme-tab-btn t-act ${S.activeDomTheme === 'act' ? 'active' : ''}" data-domtheme="act" type="button">🎿 액티비티</button>
-          <button class="theme-tab-btn t-fest ${S.activeDomTheme === 'fest' ? 'active' : ''}" data-domtheme="fest" type="button">🎇 축제</button>
-        </div>
-        <div class="theme-grid">
-          ${(D.themes || []).map((th) => {
-            const tid = th.id || 'relax';
-            const metaT = tid === 'relax'
-              ? { ico: '🌿', kicker: 'THEME 01 · HEALING', wm: 'RELAX' }
-              : tid === 'act'
-              ? { ico: '🎿', kicker: 'THEME 02 · ACTIVITY', wm: 'ACTIVE' }
-              : { ico: '🎇', kicker: 'THEME 03 · FESTIVAL', wm: 'FEST' };
-            const isHiddenM = S.activeDomTheme !== tid;
-            const regs = th.regions || [];
-            return `
-            <div class="theme-card ${isHiddenM ? 'm-hidden' : ''}">
-              <div class="theme-banner t-${esc(tid)}">
-                <span class="theme-banner-wm">${metaT.wm}</span>
-                <div class="theme-banner-left">
-                  <div class="theme-kicker">${metaT.kicker}</div>
-                  <div class="theme-title">${metaT.ico} ${esc(th.name)}</div>
-                  <div class="theme-sub">${esc(th.sub)}</div>
-                </div>
-                <span class="theme-count-pill">${regs.length}곳</span>
+      <div class="season-bar" role="tablist" aria-label="계절 선택">
+        ${SEASON_LIST.map((sn) => `
+          <button class="season-btn s-${sn.k} ${activeSeason === sn.k ? 'active' : ''}" data-domseason="${sn.k}" type="button" role="tab" aria-selected="${activeSeason === sn.k}">
+            <span>${sn.ico} ${sn.label}</span>
+            <small>${sn.range}</small>
+          </button>
+        `).join('')}
+      </div>
+      <div class="theme-tabs-mobile" role="tablist" aria-label="${seasonName} 테마 대주제 선택">
+        <button class="theme-tab-btn t-relax ${S.activeDomTheme === 'relax' ? 'active' : ''}" data-domtheme="relax" type="button">${esc(tabLabels.relax)}</button>
+        <button class="theme-tab-btn t-act ${S.activeDomTheme === 'act' ? 'active' : ''}" data-domtheme="act" type="button">${esc(tabLabels.act)}</button>
+        <button class="theme-tab-btn t-fest ${S.activeDomTheme === 'fest' ? 'active' : ''}" data-domtheme="fest" type="button">${esc(tabLabels.fest)}</button>
+      </div>
+      <div class="theme-grid s-${esc(activeSeason)}">
+        ${activeThemes.map((th) => {
+          const tid = th.id || 'relax';
+          const defaultMeta = tid === 'relax'
+            ? { ico: '🌿', kicker: 'THEME 01 · HEALING', wm: 'RELAX' }
+            : tid === 'act'
+            ? { ico: '🎿', kicker: 'THEME 02 · ACTIVITY', wm: 'ACTIVE' }
+            : { ico: '🎇', kicker: 'THEME 03 · FESTIVAL', wm: 'FEST' };
+          const metaT = {
+            ico: th.ico || defaultMeta.ico,
+            kicker: th.kicker || defaultMeta.kicker,
+            wm: th.wm || defaultMeta.wm,
+          };
+          const isHiddenM = S.activeDomTheme !== tid;
+          const regs = th.regions || [];
+          return `
+          <div class="theme-card ${isHiddenM ? 'm-hidden' : ''}">
+            <div class="theme-banner t-${esc(tid)}">
+              <span class="theme-banner-wm">${esc(metaT.wm)}</span>
+              <div class="theme-banner-left">
+                <div class="theme-kicker">${esc(metaT.kicker)}</div>
+                <div class="theme-title">${metaT.ico} ${esc(th.name)}</div>
+                <div class="theme-sub">${esc(th.sub)}</div>
               </div>
-              <div class="theme-regions">
-                ${regs.map((reg, rIdx) => {
-                  const stays = getDomesticStays(reg.r);
-                  const minStay = stays.length ? Math.min(...stays.map((x) => x.price || 9e9)) : null;
-                  return `
-                    <button class="theme-reg-btn t-${esc(tid)}" type="button" data-open-dom="${esc(reg.r)}">
-                      <span class="theme-reg-num">${rIdx + 1}</span>
-                      <div style="min-width:0;">
-                        <div style="font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(reg.title)}</div>
-                        <div style="font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(WIT[reg.r] || reg.why)}</div>
-                      </div>
-                      <div style="text-align:right;flex:none;">
-                        <div style="font-size:12.5px;font-weight:800;color:var(--coral);white-space:nowrap;">${minStay && minStay < 9e9 ? fmtWon(minStay) + '~' : '상세'}</div>
-                        <div style="font-size:10px;color:var(--muted);">숙소 3종</div>
-                      </div>
-                    </button>
-                  `;
-                }).join('')}
-              </div>
+              <span class="theme-count-pill">${regs.length}곳</span>
             </div>
-          `;
-          }).join('')}
-        </div>
-      ` : `<div class="notice"><strong>안내:</strong> 현재 12~2월 겨울 테마만 수집되어 있습니다. 아래 국내 여행지 목록에서 숙소·맛집·축제 정보를 확인하실 수 있습니다.</div>`}
+            <div class="theme-regions">
+              ${regs.map((reg, rIdx) => {
+                const stays = getDomesticStays(reg.r);
+                const minStay = stays.length ? Math.min(...stays.map((x) => x.price || 9e9)) : null;
+                const lineTxt = (!isWinter || reg.r === '제주') ? (reg.why || WIT[reg.r] || '') : (WIT[reg.r] || reg.why || '');
+                return `
+                  <button class="theme-reg-btn t-${esc(tid)}" type="button" data-open-dom="${esc(reg.r)}">
+                    <span class="theme-reg-num">${rIdx + 1}</span>
+                    <div style="min-width:0;">
+                      <div style="font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(reg.title)}</div>
+                      <div style="font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(lineTxt)}</div>
+                    </div>
+                    <div style="text-align:right;flex:none;">
+                      <div style="font-size:12.5px;font-weight:800;color:var(--coral);white-space:nowrap;">${minStay && minStay < 9e9 ? fmtWon(minStay) + '~' : '상세'}</div>
+                      <div style="font-size:10px;color:var(--muted);">${reg.r === '제주' ? '숙소·렌터카' : '숙소 3종'}</div>
+                    </div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+        }).join('')}
+      </div>
+      ${!isWinter ? `<p class="sec-sub" style="margin-top:8px;font-size:11px;">※ ${esc((DOM_SEASONS.meta && DOM_SEASONS.meta.note) || '예년 개최 시기(추정) 기준이며, 숙소 요금은 현재 수집가 기준입니다.')}</p>` : ''}
     `;
 
     const allDom = getAllDomesticKeys();
@@ -1529,14 +1572,28 @@
     const restFestCnt = Math.max(0, filteredFests.length - 3);
     window.__SHOWN_FESTS = filteredFests;
 
+    const festWit = moNum === 12
+      ? '“패딩 챙기세요, 이불 밖이 의외로 화려합니다. 연말 인증샷 맛집만 쏙!”'
+      : moNum === 1
+      ? '“새해 첫 주말, 침대에 반납할 순 없죠. 지금 안 가면 1년 기다리는 축제!”'
+      : moNum === 2
+      ? '“겨울 끝나기 전 마지막 불태우기. 춥다고 미루면 내년엔 더 춥습니다!”'
+      : '“이불 밖이 의외로 즐겁습니다. 지금 가장 핫한 축제만 골라 담았어요!”';
+
     const festSection = `
-      <div class="sec-head">
-        <div>
-          <h2 class="sec-title">🎉 ${fmtMonthKo(S.month)} ${S.festMode === '2050' ? '20~50대 추천 축제 TOP 3' : '전국 전체 축제'} (${filteredFests.length}건)</h2>
-          <p class="sec-sub">축제를 누르면 <strong>주변 맛집 · 숙소 3종 · 관광 스팟</strong>이 바로 열립니다 (출처: KoreaEvents)</p>
+      <div class="fest-banner" role="region" aria-label="축제 추천">
+        <span class="fest-banner-wm">FEST</span>
+        <div class="fest-banner-top">
+          <span class="fest-banner-kicker">✨ FESTIVAL PICK · ${fmtMonthKo(S.month)}</span>
+          <span class="fest-banner-pill">${filteredFests.length}건</span>
         </div>
+        <h2 class="fest-banner-title">🎉 ${fmtMonthKo(S.month)} ${S.festMode === '2050' ? '축제 추천 TOP 3' : '전국 축제 전체'}</h2>
+        <p class="fest-banner-wit">${festWit}</p>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <p class="sec-sub" style="margin:0;font-size:11px;">카드 클릭 → <strong>주변 맛집·숙소·스팟</strong> 바로 열림 (KoreaEvents)</p>
         <div class="chip-strip">
-          <button class="chip coral ${S.festMode === '2050' ? 'active' : ''}" data-festmode="2050" type="button">🔥 2050 추천 (${fests2050.length})</button>
+          <button class="chip coral ${S.festMode === '2050' ? 'active' : ''}" data-festmode="2050" type="button">🔥 추천 (${fests2050.length})</button>
           <button class="chip ${S.festMode === 'all' ? 'active' : ''}" data-festmode="all" type="button">전체 (${allFestsRaw.length})</button>
         </div>
       </div>
@@ -1549,7 +1606,7 @@
             <div class="place-top">
               <div style="min-width:0;">
                 <div class="place-name">
-                  ${i < 3 ? `<span class="badge ${i === 0 ? 'gold' : 'coral'}" style="margin-right:5px;">TOP ${i + 1}</span>` : (FEST_2050_SET.has(f.t) ? `<span class="badge coral" style="margin-right:5px;">2050 추천</span>` : '')}${esc(f.t)}
+                  ${i < 3 ? `<span class="badge ${i === 0 ? 'gold' : 'coral'}" style="margin-right:5px;">TOP ${i + 1}</span>` : (FEST_2050_SET.has(f.t) ? `<span class="badge coral" style="margin-right:5px;">추천</span>` : '')}${esc(f.t)}
                 </div>
                 <div class="place-loc">📍 ${esc(f.a || '위치 정보 없음')}</div>
                 <div class="meta-row" style="margin-top:4px;">
@@ -1786,8 +1843,236 @@
   }
 
   /* =========================================================================
-     10. TAB 4: TOOLS VIEW (Budget + Checklist + Saved + Data Provenance)
+     10. TAB 4: TOOLS VIEW (Budget + Dutch-Pay Split + Checklist + Saved/Info)
      ========================================================================= */
+  function splitToKrw(amount, curr) {
+    const v = Number(amount) || 0;
+    if (v <= 0) return 0;
+    if (!curr || curr === 'KRW') return Math.round(v);
+    return Math.round(v * krwPerUnit(curr, 1));
+  }
+
+  function fmtOrigCurr(amount, curr) {
+    const v = Number(amount) || 0;
+    const s = v.toLocaleString('ko-KR', { maximumFractionDigits: 2 });
+    return (!curr || curr === 'KRW') ? `${Math.round(v).toLocaleString('ko-KR')}원` : `${curr} ${s}`;
+  }
+
+  function computeSplitSettlement(sp) {
+    const members = (sp && Array.isArray(sp.members) && sp.members.length) ? sp.members : ['나', '친구1'];
+    const items = (sp && Array.isArray(sp.items)) ? sp.items : [];
+    const paid = {};
+    const owed = {};
+    members.forEach((m) => { paid[m] = 0; owed[m] = 0; });
+
+    let totalKrw = 0;
+    const enriched = items.map((it) => {
+      const krw = splitToKrw(it.amount, it.curr);
+      totalKrw += krw;
+      const payer = it.payer || members[0];
+      if (paid[payer] == null) { paid[payer] = 0; owed[payer] = 0; }
+      paid[payer] += krw;
+      const parts = (Array.isArray(it.participants) && it.participants.length) ? it.participants : members;
+      const base = Math.floor(krw / parts.length);
+      const rem = krw - base * parts.length;
+      parts.forEach((m, idx) => {
+        if (paid[m] == null) { paid[m] = 0; owed[m] = 0; }
+        owed[m] += base + (idx < rem ? 1 : 0);
+      });
+      return { ...it, krw, parts };
+    });
+
+    const balances = Object.keys(paid).map((name) => ({
+      name,
+      paid: paid[name],
+      owed: owed[name],
+      diff: paid[name] - owed[name],
+    }));
+
+    const debtors = balances.filter((x) => x.diff < 0).map((x) => ({ name: x.name, amt: -x.diff })).sort((a, b) => b.amt - a.amt);
+    const creditors = balances.filter((x) => x.diff > 0).map((x) => ({ name: x.name, amt: x.diff })).sort((a, b) => b.amt - a.amt);
+    const transfers = [];
+    let i = 0;
+    let j = 0;
+    while (i < debtors.length && j < creditors.length) {
+      const amt = Math.min(debtors[i].amt, creditors[j].amt);
+      if (amt > 0) transfers.push({ from: debtors[i].name, to: creditors[j].name, amount: amt });
+      debtors[i].amt -= amt;
+      creditors[j].amt -= amt;
+      if (debtors[i].amt === 0) i++;
+      if (creditors[j].amt === 0) j++;
+    }
+
+    return { members, enriched, totalKrw, avgKrw: members.length ? Math.round(totalKrw / members.length) : 0, balances, transfers };
+  }
+
+  function buildSplitKakaoText(sp) {
+    const res = computeSplitSettlement(sp);
+    const title = (S.plan && S.plan.title) ? S.plan.title : '여행';
+    const hasFx = res.enriched.some((it) => it.curr && it.curr !== 'KRW');
+    const lines = [
+      `🧾 [${title}] 더치페이 정산`,
+      `• 참여(${res.members.length}명): ${res.members.join(', ')}`,
+      `• 총 지출: ${res.totalKrw.toLocaleString('ko-KR')}원 (1인 평균 약 ${res.avgKrw.toLocaleString('ko-KR')}원)`,
+    ];
+    if (hasFx) {
+      lines.push(`• 환율 기준: ExchangeRate-API (${FX.isLive ? '실시간' : '기준환율'} · 원 단위 반올림)`);
+    }
+    lines.push('');
+    lines.push('💸 보낼 금액 (최소 송금)');
+    if (res.transfers.length) {
+      res.transfers.forEach((t) => {
+        lines.push(`• ${t.from} → ${t.to} : ${t.amount.toLocaleString('ko-KR')}원`);
+      });
+    } else {
+      lines.push('• 정산할 차액이 없습니다.');
+    }
+    if (res.enriched.length) {
+      lines.push('');
+      lines.push(`📋 지출 내역 (${res.enriched.length}건)`);
+      res.enriched.forEach((it, idx) => {
+        const fxTag = (it.curr && it.curr !== 'KRW') ? ` (${fmtOrigCurr(it.amount, it.curr)})` : '';
+        const pTag = it.parts.length === res.members.length ? '전원' : it.parts.join(',');
+        lines.push(`${idx + 1}. ${it.title} — ${it.krw.toLocaleString('ko-KR')}원${fxTag} [${it.payer} 결제 / ${pTag}]`);
+      });
+    }
+    return lines.join('\n');
+  }
+
+  function renderSplitTool() {
+    const sp = S.split;
+    const res = computeSplitSettlement(sp);
+    const defCurr = sp.defaultCurr || 'KRW';
+    const currOpts = [{ code: 'KRW', flag: '🇰🇷', name: '원' }, ...FX_LIST];
+    const hasFx = res.enriched.some((it) => it.curr && it.curr !== 'KRW');
+
+    return `
+      <div class="sec-head" style="margin-top:0;">
+        <div>
+          <h2 class="sec-title">🧾 N분의 1 더치페이 · 실지출 정산</h2>
+          <p class="sec-sub">외화 입력 시 실시간 환율 자동 환산 · 기기 내에만 저장됩니다</p>
+        </div>
+      </div>
+
+      <!-- Members -->
+      <div class="card" style="margin-bottom:10px;">
+        <div style="font-size:12px;font-weight:800;color:var(--muted);margin-bottom:8px;">👥 참여자 (${res.members.length}명)</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
+          ${res.members.map((m) => `
+            <span class="split-member-chip">
+              <span>${esc(m)}</span>
+              ${res.members.length > 2 ? `<button type="button" data-del-member="${esc(m)}" aria-label="${esc(m)} 삭제">×</button>` : ''}
+            </span>
+          `).join('')}
+        </div>
+        <form id="splitAddMemberForm" style="display:flex;gap:6px;">
+          <input class="input" id="splitNewMember" type="text" maxlength="10" placeholder="참여자 이름 추가 (예: 친구2)" style="min-width:0;flex:1;">
+          <button class="btn sm soft" type="submit">+ 추가</button>
+        </form>
+      </div>
+
+      <!-- Add Expense -->
+      <div class="card" style="margin-bottom:10px;">
+        <div style="font-size:12px;font-weight:800;color:var(--muted);margin-bottom:8px;">➕ 지출 추가</div>
+        <form id="splitAddExpForm" style="display:flex;flex-direction:column;gap:9px;">
+          <input class="input" id="splitExpTitle" type="text" maxlength="30" placeholder="항목명 (예: 라멘, 택시, 숙소)" required>
+          <div style="display:grid;grid-template-columns:minmax(0,1fr) 108px;gap:6px;">
+            <input class="input" id="splitExpAmt" type="number" inputmode="decimal" min="0.01" step="any" placeholder="금액 입력" required>
+            <select class="select" id="splitExpCurr" aria-label="통화">
+              ${currOpts.map((c) => `<option value="${c.code}" ${defCurr === c.code ? 'selected' : ''}>${c.flag} ${c.code}</option>`).join('')}
+            </select>
+          </div>
+          <div id="splitFxPreview" style="font-size:11.5px;color:var(--brand);font-weight:700;display:none;"></div>
+          <div style="display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;">
+            <label for="splitExpPayer" style="font-size:12px;font-weight:800;color:var(--muted);white-space:nowrap;">결제자</label>
+            <select class="select" id="splitExpPayer">
+              ${res.members.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <div style="font-size:12px;font-weight:800;color:var(--muted);margin-bottom:5px;">나눌 사람 (클릭해 제외 가능)</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;">
+              ${res.members.map((m) => `
+                <button class="chip brand active" type="button" data-split-part="${esc(m)}" aria-pressed="true">${esc(m)}</button>
+              `).join('')}
+            </div>
+          </div>
+          <button class="btn primary full" type="submit" style="margin-top:2px;">+ 지출 기록 추가</button>
+        </form>
+      </div>
+
+      <!-- Settlement Result -->
+      <div class="card" style="margin-bottom:10px;">
+        <div class="split-summary">
+          <div class="split-stat">
+            <small>총 지출 (${res.enriched.length}건)</small>
+            <strong>${res.totalKrw.toLocaleString('ko-KR')}원</strong>
+          </div>
+          <div class="split-stat alt">
+            <small>1인 평균 (참고)</small>
+            <strong>${res.avgKrw.toLocaleString('ko-KR')}원</strong>
+          </div>
+        </div>
+
+        ${res.enriched.length ? `
+          <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px;">
+            ${res.balances.map((b) => {
+              const cls = b.diff > 0 ? 'good' : b.diff < 0 ? 'coral' : '';
+              const sign = b.diff > 0 ? '+' : '';
+              return `<span class="badge ${cls}" style="font-size:11px;">${esc(b.name)}: ${sign}${b.diff.toLocaleString('ko-KR')}원</span>`;
+            }).join('')}
+          </div>
+          <div style="font-size:12px;font-weight:800;color:var(--ink);margin-bottom:6px;">💸 최소 송금 정산 (${res.transfers.length}건)</div>
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            ${res.transfers.length ? res.transfers.map((t) => `
+              <div class="split-transfer">
+                <div style="font-size:13px;font-weight:800;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                  ${esc(t.from)} <span style="color:var(--muted);">→</span> ${esc(t.to)}
+                </div>
+                <strong style="font-size:14.5px;font-weight:900;color:#10b981;white-space:nowrap;">${t.amount.toLocaleString('ko-KR')}원</strong>
+              </div>
+            `).join('') : `<div style="font-size:12.5px;color:var(--muted);padding:4px 0;">모두 딱 맞아 보낼 금액이 없습니다.</div>`}
+          </div>
+          <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:12px;">
+            <button class="btn primary sm" id="btnCopySplitKakao" type="button">💬 카톡 정산 복사</button>
+            <button class="btn sm" id="btnResetSplit" type="button">초기화</button>
+          </div>
+          <div style="font-size:10.5px;color:var(--muted);margin-top:8px;">
+            1원 단위 정산${hasFx ? ` · 외화 환산: ExchangeRate-API (${FX.isLive ? '실시간' : '기준환율'})` : ''}
+          </div>
+        ` : `
+          <div style="font-size:12.5px;color:var(--muted);text-align:center;padding:8px 0;">
+            위에서 지출을 추가하면 최소 송금 횟수로 자동 정산됩니다.
+          </div>
+        `}
+      </div>
+
+      <!-- Expense History -->
+      ${res.enriched.length ? `
+        <div class="card">
+          <div style="font-size:12px;font-weight:800;color:var(--muted);margin-bottom:4px;">📋 지출 내역 (최신순)</div>
+          ${[...res.enriched].reverse().map((it) => {
+            const pTag = it.parts.length === res.members.length ? '전원' : it.parts.join(', ');
+            const fxSub = (it.curr && it.curr !== 'KRW') ? `<div style="font-size:10.5px;color:var(--muted);">${esc(fmtOrigCurr(it.amount, it.curr))}</div>` : '';
+            return `
+              <div class="split-row">
+                <div style="min-width:0;">
+                  <div style="font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(it.title)}</div>
+                  <div style="font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(it.payer)} 결제 · ${esc(pTag)}</div>
+                </div>
+                <div style="text-align:right;white-space:nowrap;">
+                  <div style="font-size:13.5px;font-weight:900;">${it.krw.toLocaleString('ko-KR')}원</div>
+                  ${fxSub}
+                </div>
+                <button class="mini-btn" type="button" data-del-exp="${esc(it.id)}" aria-label="삭제">✕</button>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      ` : ''}
+    `;
+  }
+
   function renderTools() {
     // Budget calculation
     const b = S.budget;
@@ -1804,8 +2089,21 @@
     const doneCnt = list.filter((x) => x.done).length;
     const pct = list.length ? Math.round((doneCnt / list.length) * 100) : 0;
 
-    return `
-      <!-- 1. Smart Budget Calculator -->
+    const allDomCnt = getAllDomesticKeys().length;
+    const splitCnt = (S.split && S.split.items) ? S.split.items.length : 0;
+    const savedCnt = S.savedCities.length + S.savedPlaces.length;
+    const sub = ['budget', 'split', 'check', 'saved'].includes(S.toolsSub) ? S.toolsSub : 'budget';
+
+    const subBar = `
+      <div class="tools-tabs" role="tablist" aria-label="여행도구 메뉴">
+        <button class="tools-tab-btn ${sub === 'budget' ? 'active' : ''}" data-toolssub="budget" type="button">💰 예산</button>
+        <button class="tools-tab-btn ${sub === 'split' ? 'active' : ''}" data-toolssub="split" type="button">🧾 정산${splitCnt ? ` ${splitCnt}` : ''}</button>
+        <button class="tools-tab-btn ${sub === 'check' ? 'active' : ''}" data-toolssub="check" type="button">✅ 준비물</button>
+        <button class="tools-tab-btn ${sub === 'saved' ? 'active' : ''}" data-toolssub="saved" type="button">♥ 찜·정보</button>
+      </div>
+    `;
+
+    const budgetHtml = `
       <div class="sec-head" style="margin-top:0;">
         <div>
           <h2 class="sec-title">💰 여행 예산 계산기</h2>
@@ -1817,10 +2115,10 @@
           <div class="field" style="flex:1;min-width:170px;">
             <label>도시 선택 (수집 데이터 자동 연동)</label>
             <select class="select" id="budgetCitySelect">
-              <optgroup label="해외 13개 도시">
+              <optgroup label="해외 ${OVS_CODES.length}개 도시">
                 ${OVS_CODES.map((cd) => `<option value="ovs:${cd}" ${b.cityKey === 'ovs:' + cd || b.cityKey === cd ? 'selected' : ''}>${CLIMATE[cd].flag} ${CLIMATE[cd].name} (${fmtMonthKo(S.month)})</option>`).join('')}
               </optgroup>
-              <optgroup label="국내 19개 지역">
+              <optgroup label="국내 ${allDomCnt}개 지역">
                 ${getAllDomesticKeys().map((dk) => `<option value="dom:${esc(dk)}" ${b.cityKey === 'dom:' + dk ? 'selected' : ''}>📍 ${esc(dk)}</option>`).join('')}
               </optgroup>
             </select>
@@ -1862,9 +2160,10 @@
           </div>
         </div>
       </div>
+    `;
 
-      <!-- 2. Smart Packing Checklist -->
-      <div class="sec-head">
+    const checkHtml = `
+      <div class="sec-head" style="margin-top:0;">
         <div>
           <h2 class="sec-title">✅ 준비물 체크리스트</h2>
           <p class="sec-sub">${doneCnt}/${list.length} 완료 (${pct}%)</p>
@@ -1890,15 +2189,16 @@
           <button class="btn primary" type="submit">추가</button>
         </form>
       </div>
+    `;
 
-      <!-- 3. Saved Favorites -->
-      <div class="sec-head">
+    const savedHtml = `
+      <div class="sec-head" style="margin-top:0;">
         <div>
-          <h2 class="sec-title">♥ 찜한 여행지 · 장소 (${S.savedCities.length + S.savedPlaces.length})</h2>
+          <h2 class="sec-title">♥ 찜한 여행지 · 장소 (${savedCnt})</h2>
         </div>
       </div>
       <div class="card">
-        ${(S.savedCities.length || S.savedPlaces.length) ? `
+        ${savedCnt ? `
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
             ${S.savedCities.map((c) => `
               <button class="btn sm soft" type="button" data-open-saved="${c.type}:${esc(c.id)}">♥ ${esc(c.name)}</button>
@@ -1910,26 +2210,29 @@
         ` : `<div style="font-size:13px;color:var(--muted);">아직 찜한 여행지나 숙소·맛집이 없습니다.</div>`}
       </div>
 
-      <!-- 4. Data Provenance & Transparency -->
       <div class="sec-head">
         <h2 class="sec-title">📊 데이터 출처 및 수집 시각</h2>
       </div>
       <div class="notice">
-        <div><strong>앱 버전:</strong> v4.0 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
+        <div><strong>앱 버전:</strong> v4.1 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
         <div style="margin-top:4px;"><strong>원칙:</strong> 검증·수집된 가격과 공시 통계만 표시하며, 미수집 항목은 추정·보간하지 않고 '미수집'으로 표기합니다.</div>
         <div style="margin-top:6px;">
           • <strong>데이터 수집 시각:</strong> ${esc(D.meta?.at || '확인 불가')} ${liveApplied ? '(live.js 최신 자동갱신 적용됨)' : '(내장 검증 데이터 기준)'}<br>
           • <strong>해외 운임:</strong> 아비아세일즈 캐시 (ICN 출발 직항 1인 왕복 최저가, 실제 예약가와 차이 가능)<br>
           • <strong>해외 숙소(13개 도시):</strong> ${esc(OVS_HOTELS_META.source || 'Xotelo API')} (${esc(OVS_HOTELS_META.collected_at || '')}, ${esc(OVS_HOTELS_META.chk_in || '')}~${esc(OVS_HOTELS_META.chk_out || '')} 표본)<br>
+          • <strong>해외 즐길거리(78곳):</strong> 13개 도시×6곳 (${esc(D.ovs_spots_meta?.verified_at || '2026-12-16')}, 입장료·운영시간은 구글맵·클룩 실시간 확인)<br>
           • <strong>해외 교통비(대략):</strong> ${esc(D.ovs_costs_meta?.transit_source || '각 도시 공식 공항철도·지하철·1일권 요금')}<br>
           • <strong>실시간 환율 · 일기예보:</strong> ExchangeRate-API (open.er-api.com) · Open-Meteo (api.open-meteo.com) — API 키 불필요 공식 무료 공개 API<br>
           • <strong>평년 날씨:</strong> WMO 세계기상정보서비스 · 일본 JMA · 홍콩 HKO · 대만 CWA · 필리핀 PAGASA 1991–2020 평년값<br>
           • <strong>인기 나라:</strong> BC카드 해외 소비 통계 (2025.1~2026.6)<br>
           • <strong>해외 맛집:</strong> Google Maps 리뷰 평점 범위 · 미슐랭 가이드(스타/빕구르망) · 디앤핑 교차 검증 (${esc(D.ovs_food_meta?.verified_at || '2026-12-16')})<br>
-          • <strong>국내 숙소/맛집/축제:</strong> 여기어때 · 카카오/로컬 리뷰 · KoreaEvents / 일본 숙소: 라쿠텐 트래블
+          • <strong>국내 숙소/맛집/축제/사계절 테마:</strong> 여기어때 · 카카오/로컬 리뷰 · KoreaEvents · 봄/여름/가을 대표 명소 큐레이션(${esc(DOM_SEASONS.meta?.verified_at || '2026-12-16')}) / 일본 숙소: 라쿠텐 트래블<br>
+          • <strong>제주 렌터카:</strong> 돌하루팡 (${esc(JEJU_RENTAL.meta?.collected_at || '2026-12-16')} 수집, ${esc(JEJU_RENTAL.meta?.range_label || '72시간')} · ${esc(JEJU_RENTAL.meta?.insurance || '고급/완전자차')} 표본, 실시간 변동 가능)
         </div>
       </div>
     `;
+
+    return subBar + (sub === 'split' ? renderSplitTool() : sub === 'check' ? checkHtml : sub === 'saved' ? savedHtml : budgetHtml);
   }
 
   /* =========================================================================
@@ -2044,7 +2347,7 @@
               <p>“${esc(WIT[id] || (thInfo ? thInfo.region.why : meta.tag))}”</p>
             </div>
           </div>
-          <button class="ai-plan-cta" id="btnDetailAutoPlan" type="button">✨ ${esc(id)} ${S.nights}박 ${S.nights + 1}일 자동 일정 짜기 (숙소·맛집·갈곳·축제)</button>
+          <button class="ai-plan-cta" id="btnDetailAutoPlan" type="button">✨ ${esc(id)} ${S.nights}박 ${S.nights + 1}일 자동 일정 짜기 (${id === '제주' ? '숙소·렌터카·맛집·갈곳' : '숙소·맛집·갈곳·축제'})</button>
         </div>
       `;
 
@@ -2054,7 +2357,7 @@
       const tabs = [
         { k: 'stay', l: `🏨 숙소 3종 (${totalStayCnt})` },
         { k: 'food', l: `🍽 맛집 (${totalFoodCnt})` },
-        { k: 'act', l: `⭐ 즐길거리·주차` },
+        { k: 'act', l: id === '제주' ? `🚗 렌터카·즐길` : `⭐ 즐길거리·주차` },
         { k: 'fest', l: `🎉 축제 (${fests.length})` },
       ];
       tabsEl.innerHTML = tabs.map((t) => `<button class="subtab ${subtab === t.k ? 'active' : ''}" data-subtab="${t.k}" type="button">${t.l}</button>`).join('');
@@ -2653,12 +2956,96 @@
     return filterBar + `<div class="item-list">${(curHtml || revHtml) ? (curHtml + revHtml) : `<div class="notice">해당 분류의 맛집 데이터가 없습니다. <a href="${linkKakaoMap(key + ' 숨은 맛집')}" target="_blank" style="color:var(--brand);font-weight:700;">카카오맵에서 검색 ↗</a></div>`}</div>`;
   }
 
-  function renderDomActTab(key, thInfo) {
-    const acts = (thInfo && thInfo.region && thInfo.region.act) || [];
-    const parks = (thInfo && thInfo.region && thInfo.region.park) || [];
+  function renderJejuRentalSection() {
+    const meta = JEJU_RENTAL.meta || {};
+    const classes = JEJU_RENTAL.classes || {};
+    const clsOrder = [
+      { k: 'small', label: '소형', isLux: false },
+      { k: 'mid', label: '중형', isLux: false },
+      { k: 'large', label: '대형', isLux: false },
+      { k: 'luxury', label: '💎 고오오급', isLux: true },
+    ];
+    const activeK = classes[S.jejuRentalClass] ? S.jejuRentalClass : 'small';
+    const clsObj = classes[activeK] || { label: '소형', sub: '', tags: '', items: [] };
+    const { d1, d2 } = defaultDatesForMonth(S.month);
+    const startD = S.date || d1;
+    const endD = S.date ? addDays(S.date, S.nights) : d2;
+    const qBase = `startDate=${encodeURIComponent(startD + 'T10:00:00')}&endDate=${encodeURIComponent(endD + 'T10:00:00')}&insuranceType=${encodeURIComponent('complete,super')}`;
+    const listUrl = `https://www.dolharupang.com/cars?${qBase}${clsObj.tags ? '&tags=' + encodeURIComponent(clsObj.tags) : ''}`;
+    const items = Array.isArray(clsObj.items) ? clsObj.items : [];
+    const daysRef = Math.max(1, Math.round((meta.hours || 72) / 24));
 
     return `
       <div class="sec-head" style="margin-top:0;">
+        <div>
+          <h3 style="margin:0;font-size:16px;font-weight:800;">🚗 제주 렌터카 차종별 최저가</h3>
+          <p class="sec-sub">${esc(meta.source || '돌하루팡')} · ${esc(meta.range_label || '72시간 표본')} · ${esc(meta.insurance || '고급/완전자차')} (${esc(meta.collected_at || '2026-12-16')} 수집)</p>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:14px;">
+        <div class="rental-tabs" role="tablist" aria-label="렌터카 등급 선택">
+          ${clsOrder.map((c) => `
+            <button class="rental-tab-btn ${c.isLux ? 'r-lux' : ''} ${activeK === c.k ? 'active' : ''}" data-rentalcls="${c.k}" type="button" role="tab" aria-selected="${activeK === c.k}">${c.label}</button>
+          `).join('')}
+        </div>
+        ${clsObj.sub ? `<div style="font-size:11px;color:var(--muted);margin-bottom:8px;font-weight:700;">${esc(clsObj.label)} (${esc(clsObj.sub)}) · 차종별 가장 저렴한 렌터카 업체</div>` : ''}
+        ${items.length ? `
+          <div style="display:flex;flex-direction:column;gap:7px;margin-bottom:10px;">
+            ${items.map((it, idx) => {
+              const carUrl = it.path ? `https://www.dolharupang.com${it.path}?${qBase}` : listUrl;
+              const perDay = it.price > 0 ? Math.round(it.price / daysRef) : 0;
+              const secondTxt = it.second && it.second.vendor ? `차순위: ${it.second.vendor} ${Number(it.second.price).toLocaleString('ko-KR')}원` : '';
+              return `
+                <div class="rental-row ${idx === 0 ? 'best' : ''}">
+                  <div style="min-width:0;">
+                    <div style="font-size:13px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                      ${idx === 0 ? '<span style="color:#10b981;margin-right:3px;">최저</span>' : ''}${esc(it.model)} <span style="font-size:11px;font-weight:600;color:var(--muted);">${esc(it.year || '')}${it.fuel ? '·' + esc(it.fuel) : ''}</span>
+                    </div>
+                    <div style="font-size:11.5px;font-weight:800;color:var(--brand);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                      🏆 ${esc(it.vendor || '업체 미확인')} <span style="font-weight:600;color:var(--muted);font-size:10.5px;">· ${esc(it.ins || '자차')}${it.age ? ' · ' + esc(it.age) : ''}</span>
+                    </div>
+                    ${(it.kind || it.seats || secondTxt) ? `<div style="font-size:10.5px;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc([it.kind, it.seats, secondTxt].filter(Boolean).join(' · '))}</div>` : ''}
+                  </div>
+                  <div style="text-align:right;flex:none;">
+                    <div style="font-size:13.5px;font-weight:900;color:${idx === 0 ? '#10b981' : 'var(--ink)'};white-space:nowrap;">${it.price > 0 ? Number(it.price).toLocaleString('ko-KR') + '원' : '미수집'}</div>
+                    ${perDay > 0 ? `<div style="font-size:10px;color:var(--muted);white-space:nowrap;">약 ${perDay.toLocaleString('ko-KR')}원/일</div>` : ''}
+                    <a class="mini-btn" href="${carUrl}" target="_blank" rel="noopener" style="margin-top:3px;display:inline-flex;">비교 ↗</a>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : `<div class="notice" style="margin-bottom:10px;">해당 등급의 수집 표본이 없습니다. 아래 실시간 비교 링크에서 확인하세요.</div>`}
+
+        <a class="btn sm primary full" href="${listUrl}" target="_blank" rel="noopener" style="margin-bottom:8px;">
+          🔍 ${esc(fmtDateShort(startD))}~${esc(fmtDateShort(endD))} ${esc(clsObj.label)} 실시간 전체 비교 ↗
+        </a>
+        <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-bottom:8px;">
+          <a class="btn sm" href="https://www.jejupass.com" target="_blank" rel="noopener" style="font-size:11px;padding:0 4px;">제주패스↗</a>
+          <a class="btn sm" href="https://carmore.kr" target="_blank" rel="noopener" style="font-size:11px;padding:0 4px;">카모아↗</a>
+          <a class="btn sm" href="https://www.lotterentacar.net" target="_blank" rel="noopener" style="font-size:11px;padding:0 4px;">롯데↗</a>
+          <a class="btn sm" href="https://www.skcarrental.com" target="_blank" rel="noopener" style="font-size:11px;padding:0 4px;">SK↗</a>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:8px;">
+          <a class="btn sm soft" href="${linkKakaoMap('제주국제공항 렌터카 하우스')}" target="_blank" rel="noopener">🗺 렌터카 하우스</a>
+          <button class="btn sm soft" type="button" data-add-plan="${esc(JSON.stringify({ cat: 'flight', name: '제주공항 렌터카 인수', note: '렌터카 하우스 셔틀 이동 · 고급/완전자차 확인 · 외관 사진 촬영', mapUrl: linkKakaoMap('제주국제공항 렌터카 하우스') }))}">+ 일정 담기</button>
+        </div>
+        <div style="font-size:10.5px;color:var(--muted);line-height:1.48;border-top:1px solid var(--line);padding-top:7px;">
+          • <strong>안내:</strong> 표본 72시간 기준이며 실제 요금은 날짜·잔여 차량·보험에 따라 변동됩니다.<br>
+          • <strong>체크:</strong> 고급·완전자차 면책금/한도 확인 · 공항 렌터카 하우스 셔틀(5~15분) · 실물 면허증 · 인수 시 외관 촬영
+        </div>
+      </div>
+    `;
+  }
+
+  function renderDomActTab(key, thInfo) {
+    const acts = (thInfo && thInfo.region && thInfo.region.act) || [];
+    const parks = (thInfo && thInfo.region && thInfo.region.park) || [];
+    const jejuRentalHtml = key === '제주' ? renderJejuRentalSection() : '';
+
+    return `
+      ${jejuRentalHtml}
+      <div class="sec-head" style="${key === '제주' ? '' : 'margin-top:0;'}">
         <h3 style="margin:0;font-size:16px;font-weight:800;">⭐ 꼭 해볼 것</h3>
       </div>
       ${acts.length ? `
@@ -2943,6 +3330,12 @@
         renderDetail();
       };
     });
+    body.querySelectorAll('[data-rentalcls]').forEach((btn) => {
+      btn.onclick = () => {
+        S.jejuRentalClass = btn.dataset.rentalcls;
+        renderDetail();
+      };
+    });
     body.querySelectorAll('[data-ovsfoodcat]').forEach((btn) => {
       btn.onclick = () => {
         S.ovsFoodCat = btn.dataset.ovsfoodcat;
@@ -3048,7 +3441,10 @@
       b.onclick = () => { S.scope = b.dataset.scope; persist(); renderMain(); };
     });
     main.querySelectorAll('[data-month]').forEach((b) => {
-      b.onclick = () => { S.month = b.dataset.month; persist(); updateSearchPill(); renderMain(); };
+      b.onclick = () => { S.month = b.dataset.month; S.domSeason = null; persist(); updateSearchPill(); renderMain(); };
+    });
+    main.querySelectorAll('[data-domseason]').forEach((b) => {
+      b.onclick = () => { S.domSeason = b.dataset.domseason; renderMain(); };
     });
     main.querySelectorAll('[data-ovssort]').forEach((b) => {
       b.onclick = () => { S.ovsSort = b.dataset.ovssort; renderMain(); };
@@ -3123,6 +3519,7 @@
         S.budget.stayTotal = bun.totalAll;
         S.budget.staySource = `여기어때 최저(${bun.best.name})`;
         S.tab = 'tools';
+        S.toolsSub = 'budget';
         persist();
         renderAll();
         showToast(`${k} ${S.nights}박 ${S.nights + 1}일 숙소 견적을 예산 계산기에 담았습니다`);
@@ -3140,6 +3537,7 @@
         S.budget.staySource = bun.stayLabel;
         S.budget.transportTotal = bun.transitPerPax * S.pax;
         S.tab = 'tools';
+        S.toolsSub = 'budget';
         persist();
         renderAll();
         showToast(`${bun.city.name} ${S.nights}박 ${S.nights + 1}일 견적을 예산 계산기에 담았습니다`);
@@ -3234,6 +3632,100 @@
     }
 
     // Tools tab events
+    main.querySelectorAll('[data-toolssub]').forEach((b) => {
+      b.onclick = () => { S.toolsSub = b.dataset.toolssub; persist(); renderMain(); };
+    });
+
+    // Dutch-pay split calculator events
+    const addMemForm = $('#splitAddMemberForm');
+    if (addMemForm) {
+      addMemForm.onsubmit = (e) => {
+        e.preventDefault();
+        const inp = $('#splitNewMember');
+        const name = (inp.value || '').trim();
+        if (!name) return;
+        if (S.split.members.includes(name)) { showToast('이미 등록된 이름입니다'); return; }
+        S.split.members.push(name);
+        persist();
+        renderMain();
+      };
+    }
+    main.querySelectorAll('[data-del-member]').forEach((b) => {
+      b.onclick = () => {
+        const m = b.dataset.delMember;
+        if (S.split.members.length <= 2) { showToast('최소 2명 이상 필요합니다'); return; }
+        const used = S.split.items.some((it) => it.payer === m || (Array.isArray(it.participants) && it.participants.includes(m)));
+        if (used) { showToast('지출 내역에 포함된 참여자는 내역 삭제 후 제거하세요'); return; }
+        S.split.members = S.split.members.filter((x) => x !== m);
+        persist();
+        renderMain();
+      };
+    });
+    main.querySelectorAll('[data-split-part]').forEach((b) => {
+      b.onclick = () => {
+        const next = !b.classList.contains('active');
+        b.classList.toggle('active', next);
+        b.setAttribute('aria-pressed', String(next));
+      };
+    });
+    const amtInp = $('#splitExpAmt');
+    const currSel = $('#splitExpCurr');
+    const fxPrev = $('#splitFxPreview');
+    const updateSplitFxPrev = () => {
+      if (!amtInp || !currSel || !fxPrev) return;
+      const v = Number(amtInp.value) || 0;
+      const c = currSel.value || 'KRW';
+      if (v > 0 && c !== 'KRW') {
+        fxPrev.style.display = 'block';
+        fxPrev.textContent = `≈ ${splitToKrw(v, c).toLocaleString('ko-KR')}원 (${FX.isLive ? '실시간' : '기준'} 환율)`;
+      } else {
+        fxPrev.style.display = 'none';
+      }
+    };
+    if (amtInp) amtInp.oninput = updateSplitFxPrev;
+    if (currSel) currSel.onchange = () => { S.split.defaultCurr = currSel.value; persist(); updateSplitFxPrev(); };
+
+    const addExpForm = $('#splitAddExpForm');
+    if (addExpForm) {
+      addExpForm.onsubmit = (e) => {
+        e.preventDefault();
+        const title = ($('#splitExpTitle').value || '').trim();
+        const amount = Number($('#splitExpAmt').value);
+        const curr = $('#splitExpCurr').value || 'KRW';
+        const payer = $('#splitExpPayer').value || S.split.members[0];
+        const parts = Array.from(addExpForm.querySelectorAll('[data-split-part].active')).map((b) => b.dataset.splitPart);
+        if (!title || !(amount > 0)) { showToast('항목명과 금액을 입력하세요'); return; }
+        if (!parts.length) { showToast('나눌 사람을 1명 이상 선택하세요'); return; }
+        S.split.items.push({ id: 'sp_' + Date.now() + '_' + Math.floor(Math.random() * 1000), title, payer, amount, curr, participants: parts, at: Date.now() });
+        S.split.defaultCurr = curr;
+        persist();
+        renderMain();
+        showToast('지출을 추가했습니다');
+      };
+    }
+    main.querySelectorAll('[data-del-exp]').forEach((b) => {
+      b.onclick = () => {
+        S.split.items = S.split.items.filter((it) => it.id !== b.dataset.delExp);
+        persist();
+        renderMain();
+        showToast('지출 내역을 삭제했습니다');
+      };
+    });
+    const copySplitBtn = $('#btnCopySplitKakao');
+    if (copySplitBtn) {
+      copySplitBtn.onclick = () => copyText(buildSplitKakaoText(S.split), '카카오톡용 정산 내역을 복사했습니다');
+    }
+    const resetSplitBtn = $('#btnResetSplit');
+    if (resetSplitBtn) {
+      resetSplitBtn.onclick = () => {
+        if (!confirm('입력한 지출 내역을 모두 초기화할까요?')) return;
+        S.split.items = [];
+        persist();
+        renderMain();
+        showToast('지출 내역을 초기화했습니다');
+      };
+    }
+
     const loadCostBtn = $('#btnLoadCollectedCost');
     if (loadCostBtn) {
       loadCostBtn.onclick = () => {
@@ -3560,7 +4052,11 @@
 
       for (let d = 1; d <= days; d++) {
         if (d === 1) {
-          push(d, '10:30', 'flight', `${id} 도착 & 주차`, parks[0] ? `🅿 ${parks[0].n || parks[0].t || parks[0].name || '주차장'} (${parks[0].fee || parks[0].d || '공영주차'}) · 자차/KTX 이동` : '자차 또는 KTX/시외버스 이동 (교통비 별도)', 0, linkKakaoMap(parks[0] ? `${id} ${parks[0].n || parks[0].t || parks[0].name || '주차장'}` : `${id} 공영주차장`));
+          if (id === '제주') {
+            push(d, '10:30', 'flight', '제주공항 도착 & 렌터카 인수', '렌터카 하우스 셔틀 이동(약 5~15분) · 고급/완전자차 확인 · 외관 촬영 후 출발 (렌터카 요금 별도 · 상세에서 실시간 비교)', 0, linkKakaoMap('제주국제공항 렌터카 하우스'));
+          } else {
+            push(d, '10:30', 'flight', `${id} 도착 & 주차`, parks[0] ? `🅿 ${parks[0].n || parks[0].t || parks[0].name || '주차장'} (${parks[0].fee || parks[0].d || '공영주차'}) · 자차/KTX 이동` : '자차 또는 KTX/시외버스 이동 (교통비 별도)', 0, linkKakaoMap(parks[0] ? `${id} ${parks[0].n || parks[0].t || parks[0].name || '주차장'}` : `${id} 공영주차장`));
+          }
           const fd1 = nextFood();
           push(d, '12:00', 'food', fd1 ? `[점심] ${fd1.name}` : `[점심] ${id} 숨은 맛집`, fd1 ? `${fd1.area} · ${fd1.menu}${fd1.tip ? ' · ' + fd1.tip : ''}` : '', 0, linkKakaoMap(`${id} ${fd1 ? fd1.name : '맛집'}`));
           const ac1 = nextAct();
@@ -3574,7 +4070,11 @@
           push(d, '11:30', 'act', acL.t, acL.d || '마지막 코스 및 특산품/카페 들르기', 0, linkKakaoMap(`${id} ${acL.t.replace('🎉 ', '')}`));
           const fdL = nextFood();
           push(d, '13:00', 'food', fdL ? `[점심] ${fdL.name}` : `[점심] ${id} 로컬 식사`, fdL ? `${fdL.area} · ${fdL.menu}` : '', 0, linkKakaoMap(`${id} ${fdL ? fdL.name : '맛집'}`));
-          push(d, '15:00', 'flight', `${id} 출발 → 귀가`, '안전 운전 / 귀가 열차 탑승', 0, linkKakaoMap(id));
+          if (id === '제주') {
+            push(d, '15:00', 'flight', '렌터카 반납 & 제주공항 출발', '비행 출발 2시간 전 주유·반납 권장 → 업체 셔틀로 공항 이동', 0, linkKakaoMap('제주국제공항 렌터카 하우스'));
+          } else {
+            push(d, '15:00', 'flight', `${id} 출발 → 귀가`, '안전 운전 / 귀가 열차 탑승', 0, linkKakaoMap(id));
+          }
         } else {
           const acA = nextAct();
           push(d, '10:00', 'act', acA.t, acA.d || '', 0, linkKakaoMap(`${id} ${acA.t.replace('🎉 ', '')}`));
@@ -3718,6 +4218,7 @@
           FX.updated = d.time_last_update_utc || '방금 갱신';
           renderFxTicker();
           if (S.tab === 'explore' && S.scope === 'ovs') renderMain();
+          if (S.tab === 'tools' && S.toolsSub === 'split' && document.activeElement?.tagName !== 'INPUT') renderMain();
           if (S.detail && S.detail.type === 'ovs' && S.detail.subtab === 'stay') renderDetail();
         }
       })
@@ -3825,11 +4326,11 @@
      ========================================================================= */
   $('#fxBar').onclick = () => openFxModal();
   $('#fxBar').onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openFxModal(); } };
-  $('#btnHomeLogo').onclick = () => { closeDetail(); S.tab = 'explore'; renderMain(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  $('#btnHomeLogo').onclick = () => { closeDetail(); S.tab = 'explore'; renderAll(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   $('#btnOpenSearch').onclick = () => openSearchSheet();
   $('#btnThemeToggle').onclick = () => { S.themeMode = S.themeMode === 'dark' ? 'light' : 'dark'; persist(); applyTheme(); };
   $('#btnShareApp').onclick = () => openShareModal();
-  $('#btnSavedQuick').onclick = () => { S.tab = 'tools'; renderMain(); };
+  $('#btnSavedQuick').onclick = () => { closeDetail(); S.tab = 'tools'; S.toolsSub = 'saved'; persist(); renderAll(); };
   $('#btnCloseModal').onclick = () => closeModal();
   $('#modalBackdrop').onclick = (e) => { if (e.target === $('#modalBackdrop')) closeModal(); };
   $('#btnClearCompare').onclick = () => { S.compare = []; persist(); renderAll(); };

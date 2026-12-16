@@ -1,0 +1,414 @@
+{
+  "meta": {
+    "source": "돌하루팡 (dolharupang.com)",
+    "collected_at": "2026-12-16",
+    "start": "2027-01-15T10:00:00",
+    "end": "2027-01-18T10:00:00",
+    "range_label": "2027-01-15~18 (72시간)",
+    "hours": 72,
+    "insurance": "고급자차",
+    "note": "돌하루팡 공식 검색 결과 기준 72시간 표본 수집가이며, 광고/추천 상위 노출과 무관하게 실제 최저가 업체 순으로 정렬했습니다. 실제 요금·잔여 차량은 날짜·연식·보험 조건에 따라 수시 변동됩니다."
+  },
+  "classes": {
+    "small": {
+      "label": "소형",
+      "sub": "경차·준중형",
+      "tags": "58",
+      "items": [
+        {
+          "model": "모닝 어반",
+          "year": "2020",
+          "fuel": "휘발유",
+          "kind": "경차",
+          "seats": "5인승",
+          "vendor": "스타렌트카",
+          "price": 86230,
+          "ins": "고급자차",
+          "age": "만 26세↑",
+          "second": {
+            "vendor": "제주평화렌트카",
+            "price": 93480
+          },
+          "path": "/cars/compare/pkg_grp_5f05207ee1fc7"
+        },
+        {
+          "model": "더 뉴 스파크",
+          "year": "2022",
+          "fuel": "휘발유",
+          "kind": "경차",
+          "seats": "5인승",
+          "vendor": "스타렌트카",
+          "price": 88250,
+          "ins": "고급자차",
+          "age": "만 26세↑",
+          "second": {
+            "vendor": "땡큐제주렌트카",
+            "price": 100104
+          },
+          "path": "/cars/compare/pkg_grp_6227089a674a5"
+        },
+        {
+          "model": "더 뉴 레이",
+          "year": "2022",
+          "fuel": "휘발유",
+          "kind": "경차",
+          "seats": "5인승",
+          "vendor": "퍼시픽렌트카",
+          "price": 96774,
+          "ins": "고급자차",
+          "age": "만 21세↑",
+          "second": {
+            "vendor": "KD렌트카",
+            "price": 97050
+          },
+          "path": "/cars/compare/pkg_grp_6168de658d078"
+        },
+        {
+          "model": "캐스퍼",
+          "year": "2023",
+          "fuel": "휘발유",
+          "kind": "경차",
+          "seats": "4인승",
+          "vendor": "퍼시픽렌트카",
+          "price": 99666,
+          "ins": "고급자차",
+          "age": "만 21세↑",
+          "second": {
+            "vendor": "제주다움렌터카",
+            "price": 100338
+          },
+          "path": "/cars/compare/pkg_grp_648aa66f2d172"
+        },
+        {
+          "model": "올 뉴 K3",
+          "year": "2020",
+          "fuel": "휘발유",
+          "kind": "소형·준중형",
+          "seats": "5인승",
+          "vendor": "무지개렌트카",
+          "price": 101364,
+          "ins": "고급자차",
+          "age": "만 23세↑",
+          "second": {
+            "vendor": "SEEU렌트카",
+            "price": 102040
+          },
+          "path": "/cars/compare/pkg_grp_5ea12b66d0ff2"
+        },
+        {
+          "model": "아반떼 CN7",
+          "year": "2022",
+          "fuel": "휘발유",
+          "kind": "소형·준중형",
+          "seats": "5인승",
+          "vendor": "퍼시픽렌트카",
+          "price": 103182,
+          "ins": "고급자차",
+          "age": "만 21세↑",
+          "second": {
+            "vendor": "제주타요렌트카",
+            "price": 104420
+          },
+          "path": "/cars/compare/pkg_grp_61526ed983c0f"
+        }
+      ]
+    },
+    "mid": {
+      "label": "중형",
+      "sub": "세단·컴팩트SUV",
+      "tags": "59",
+      "items": [
+        {
+          "model": "베뉴",
+          "year": "2022",
+          "fuel": "휘발유",
+          "kind": "RV·SUV",
+          "seats": "5인승",
+          "vendor": "제주다움렌터카",
+          "price": 102666,
+          "ins": "고급자차",
+          "age": "만 26세↑",
+          "second": {
+            "vendor": "KD렌트카",
+            "price": 103842
+          },
+          "path": "/cars/compare/pkg_grp_611f75da65fe6"
+        },
+        {
+          "model": "베리 뉴 티볼리",
+          "year": "2020",
+          "fuel": "휘발유",
+          "kind": "RV·SUV",
+          "seats": "5인승",
+          "vendor": "예스렌트카",
+          "price": 104298,
+          "ins": "고급자차",
+          "age": "만 26세↑",
+          "second": {
+            "vendor": "조아렌트카",
+            "price": 107616
+          },
+          "path": "/cars/compare/pkg_grp_5ddb4c69e9956"
+        },
+        {
+          "model": "XM3",
+          "year": "2020",
+          "fuel": "휘발유",
+          "kind": "RV·SUV",
+          "seats": "5인승",
+          "vendor": "제주평화렌트카",
+          "price": 106404,
+          "ins": "고급자차",
+          "age": "만 23세↑",
+          "second": null,
+          "path": "/cars/compare/pkg_grp_5e97c90005701"
+        },
+        {
+          "model": "3세대 K5",
+          "year": "2020",
+          "fuel": "LPG",
+          "kind": "중형",
+          "seats": "5인승",
+          "vendor": "제주평화렌트카",
+          "price": 111396,
+          "ins": "고급자차",
+          "age": "만 23세↑",
+          "second": {
+            "vendor": "SEEU렌트카",
+            "price": 112440
+          },
+          "path": "/cars/compare/pkg_grp_5e06e77d7cddd"
+        },
+        {
+          "model": "쏘나타 DN8",
+          "year": "2021",
+          "fuel": "LPG",
+          "kind": "중형",
+          "seats": "5인승",
+          "vendor": "KD렌트카",
+          "price": 111870,
+          "ins": "고급자차",
+          "age": "만 23세↑",
+          "second": {
+            "vendor": "특별한렌트카",
+            "price": 111882
+          },
+          "path": "/cars/compare/pkg_grp_5f8f993c00f11"
+        },
+        {
+          "model": "SM6",
+          "year": "2022",
+          "fuel": "LPG",
+          "kind": "중형",
+          "seats": "5인승",
+          "vendor": "제주카카렌트카",
+          "price": 115428,
+          "ins": "고급자차",
+          "age": "만 26세↑",
+          "second": null,
+          "path": "/cars/compare/pkg_grp_6b0135915cde9"
+        }
+      ]
+    },
+    "large": {
+      "label": "대형",
+      "sub": "대형세단·카니발·스타리아",
+      "tags": "60",
+      "items": [
+        {
+          "model": "더 뉴 그랜저",
+          "year": "2020",
+          "fuel": "휘발유",
+          "kind": "대형",
+          "seats": "5인승",
+          "vendor": "금강렌트카",
+          "price": 122268,
+          "ins": "고급자차",
+          "age": "만 23세↑",
+          "second": {
+            "vendor": "SEEU렌트카",
+            "price": 123320
+          },
+          "path": "/cars/compare/pkg_grp_5de6fec409273"
+        },
+        {
+          "model": "K7 프리미어",
+          "year": "2020",
+          "fuel": "LPG",
+          "kind": "대형",
+          "seats": "5인승",
+          "vendor": "장수렌트카",
+          "price": 123612,
+          "ins": "고급자차",
+          "age": "만 23세↑",
+          "second": null,
+          "path": "/cars/compare/pkg_grp_617f7ae14fb82"
+        },
+        {
+          "model": "디 올 뉴 그랜저 GN7",
+          "year": "2023",
+          "fuel": "휘발유",
+          "kind": "대형",
+          "seats": "5인승",
+          "vendor": "하나렌트카",
+          "price": 124650,
+          "ins": "고급자차",
+          "age": "만 21세↑",
+          "second": {
+            "vendor": "제주한라렌트카",
+            "price": 127086
+          },
+          "path": "/cars/compare/pkg_grp_6385bfbe8fbe8"
+        },
+        {
+          "model": "더 뉴 카니발 11인",
+          "year": "2019",
+          "fuel": "경유",
+          "kind": "승합",
+          "seats": "11인승",
+          "vendor": "특별한렌트카",
+          "price": 125766,
+          "ins": "고급자차",
+          "age": "만 26세↑",
+          "second": {
+            "vendor": "무지개렌트카",
+            "price": 131498
+          },
+          "path": "/cars/compare/pkg_grp_5dca51232100f"
+        },
+        {
+          "model": "스타리아 11인",
+          "year": "2023",
+          "fuel": "경유",
+          "kind": "승합",
+          "seats": "11인승",
+          "vendor": "에이스렌트카",
+          "price": 126780,
+          "ins": "고급자차",
+          "age": "만 26세↑",
+          "second": {
+            "vendor": "퍼시픽렌트카",
+            "price": 127914
+          },
+          "path": "/cars/compare/pkg_grp_63995e263655b"
+        },
+        {
+          "model": "K8",
+          "year": "2021",
+          "fuel": "휘발유",
+          "kind": "대형",
+          "seats": "5인승",
+          "vendor": "제주다움렌터카",
+          "price": 129330,
+          "ins": "고급자차",
+          "age": "만 26세↑",
+          "second": {
+            "vendor": "퍼스트렌트카",
+            "price": 130398
+          },
+          "path": "/cars/compare/pkg_grp_606fbc6170b07"
+        }
+      ]
+    },
+    "luxury": {
+      "label": "고오오급",
+      "sub": "제네시스·수입·오픈카",
+      "tags": "24",
+      "items": [
+        {
+          "model": "미니쿠퍼 컨버터블 C",
+          "year": "2025",
+          "fuel": "휘발유",
+          "kind": "외제",
+          "seats": "4인승",
+          "vendor": "제주한라렌트카",
+          "price": 139380,
+          "ins": "고급자차",
+          "age": "만 23세↑",
+          "second": {
+            "vendor": "하나렌트카",
+            "price": 145268
+          },
+          "path": "/cars/compare/pkg_grp_682bcf3f16a98"
+        },
+        {
+          "model": "제네시스 G80",
+          "year": "2020",
+          "fuel": "휘발유",
+          "kind": "대형",
+          "seats": "5인승",
+          "vendor": "SEEU렌트카",
+          "price": 155200,
+          "ins": "고급자차",
+          "age": "만 26세↑",
+          "second": {
+            "vendor": "제주카카렌트카",
+            "price": 156420
+          },
+          "path": "/cars/compare/pkg_grp_60ebae58ba323"
+        },
+        {
+          "model": "제네시스 GV70",
+          "year": "2021",
+          "fuel": "경유",
+          "kind": "RV·SUV",
+          "seats": "5인승",
+          "vendor": "예스렌트카",
+          "price": 157730,
+          "ins": "고급자차",
+          "age": "만 26세↑",
+          "second": {
+            "vendor": "특별한렌트카",
+            "price": 158718
+          },
+          "path": "/cars/compare/pkg_grp_5ffd11ff1951d"
+        },
+        {
+          "model": "BMW 420i 컨버터블",
+          "year": "2022",
+          "fuel": "휘발유",
+          "kind": "외제",
+          "seats": "4인승",
+          "vendor": "땡큐제주렌트카",
+          "price": 186036,
+          "ins": "고급자차",
+          "age": "만 26세↑",
+          "second": {
+            "vendor": "제주OK렌터카",
+            "price": 402200
+          },
+          "path": "/cars/compare/pkg_grp_62994d4d0b0e6"
+        },
+        {
+          "model": "머스탱 컨버터블",
+          "year": "2023",
+          "fuel": "휘발유",
+          "kind": "외제",
+          "seats": "4인승",
+          "vendor": "예스렌트카",
+          "price": 191028,
+          "ins": "고급자차",
+          "age": "만 26세↑",
+          "second": {
+            "vendor": "조이렌트카",
+            "price": 209000
+          },
+          "path": "/cars/compare/pkg_grp_644f5c850f6a8"
+        },
+        {
+          "model": "벤츠 C200 카브리올레",
+          "year": "2023",
+          "fuel": "휘발유",
+          "kind": "외제",
+          "seats": "4인승",
+          "vendor": "하나렌트카",
+          "price": 202320,
+          "ins": "고급자차",
+          "age": "만 21세↑",
+          "second": null,
+          "path": "/cars/compare/pkg_grp_6492af4f171b6"
+        }
+      ]
+    }
+  }
+}

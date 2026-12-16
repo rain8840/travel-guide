@@ -64,6 +64,9 @@ def build():
     ovs_food_raw = json.loads((DATA_DIR / "overseas_food_20261216.json").read_text(encoding="utf-8"))
     ovs_spots_raw = json.loads((DATA_DIR / "overseas_spots_20261216.json").read_text(encoding="utf-8"))
     dom_curated = json.loads((DATA_DIR / "domestic_curated_20261216.json").read_text(encoding="utf-8"))
+    dom_seasons = json.loads((DATA_DIR / "domestic_seasons_20261216.json").read_text(encoding="utf-8"))
+    jeju_rental_path = DATA_DIR / "jeju_rental_20261216.json"
+    jeju_rental = json.loads(jeju_rental_path.read_text(encoding="utf-8")) if jeju_rental_path.exists() else {}
     ovs_costs = json.loads((DATA_DIR / "overseas_costs_20261216.json").read_text(encoding="utf-8"))
 
     hotels_path = DATA_DIR / "overseas_hotels_live.json"
@@ -80,6 +83,8 @@ def build():
     seed["ovs_hotels"] = ovs_hotels.get("cities", {})
     seed["ovs_hotels_meta"] = ovs_hotels.get("meta", {})
     seed["dom_curated"] = dom_curated
+    seed["dom_seasons"] = dom_seasons
+    seed["jeju_rental"] = jeju_rental
 
     # Expand each domestic winter theme from 3 -> 5 regions (including wellness/healing spots)
     extra_regs = dom_curated.get("extra_regions", {})
@@ -91,11 +96,15 @@ def build():
         existing_r = {r.get("r") for r in th.get("regions", [])}
         for add in additions.get(tid, []):
             if add["r"] not in existing_r:
-                item = dict(add)
+                item = {k: v for k, v in add.items() if k != "prepend"}
                 if add["r"] in extra_regs:
                     item.setdefault("act", extra_regs[add["r"]].get("act", []))
                     item.setdefault("park", extra_regs[add["r"]].get("park", []))
-                th["regions"].append(item)
+                if add.get("prepend"):
+                    th["regions"].insert(0, item)
+                else:
+                    th["regions"].append(item)
+                existing_r.add(add["r"])
 
     template = (SRC_DIR / "template.html").read_text(encoding="utf-8")
     css = (SRC_DIR / "styles.css").read_text(encoding="utf-8")
