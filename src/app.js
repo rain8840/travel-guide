@@ -3623,6 +3623,10 @@
           <button class="btn sm" style="flex:1;justify-content:center;" data-add-plan="${esc(JSON.stringify({ cat: 'flight', name: `인천(ICN) → ${c.name}(${c.airport}) 항공편`, note: `${chosenDate}~${chosenEnd} (${S.nights}박)`, cost: bestShownFare }))}" type="button">+ 일정에 담기</button>
           ${oi.cc && TICKET_GUIDE[oi.cc] ? `<button class="btn sm soft" data-ticket-guide="${esc(oi.cc)}" type="button">🎫 ${esc(c.country)} 교통 발권 요령</button>` : ''}
         </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:8px;padding-top:7px;border-top:1px dashed var(--line);font-size:10px;color:var(--muted);line-height:1.35;">
+          <span style="min-width:0;">🛡️ 앱 내 탐색은 캐시로 OTA 검색 이력이 쌓이지 않으며(리퍼러 차단), ${S.pax >= 2 ? '<strong>1인 기준</strong> 먼저 조회 후 인원을 늘리면 잔여 특가석 확인에 유리합니다.' : '결제 직전에만 시크릿 창에서 조회·비교하세요.'}</span>
+          <button class="mini-btn" type="button" data-copy-url="${esc(linkNaverFlights(code, chosenDate, chosenEnd, 1))}" style="flex:none;white-space:nowrap;" title="네이버 항공권(1인 기준) 링크 복사 후 시크릿 탭에 붙여넣기">🕵️ 1인 링크 복사</button>
+        </div>
       </div>
 
       <!-- City-specific Verified-Seat Clearance Flights -->
@@ -4842,6 +4846,18 @@
           const st = JSON.parse(btn.dataset.planStay);
           openAutoPlanModal(st.tp, st.id, '', 0, null, st);
         } catch (_) {}
+      };
+    });
+    body.querySelectorAll('[data-copy-url]').forEach((btn) => {
+      btn.onclick = () => {
+        const u = btn.dataset.copyUrl;
+        if (!u) return;
+        const done = () => showToast('🕵️ 1인 조회 링크 복사됨 — 시크릿/비공개 탭에 붙여넣으세요');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(u).then(done).catch(() => copyText(u, '🕵️ 1인 조회 링크 복사됨 — 시크릿 탭에 붙여넣으세요'));
+        } else {
+          copyText(u, '🕵️ 1인 조회 링크 복사됨 — 시크릿 탭에 붙여넣으세요');
+        }
       };
     });
     body.querySelectorAll('[data-ticket-guide]').forEach((btn) => {
