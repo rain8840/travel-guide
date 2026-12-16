@@ -54,10 +54,12 @@
   };
   const DOM_CUR = D.dom_curated || {};
   const DOM_TOP3 = DOM_CUR.popular_top3 || ['제주', '부산', '강릉'];
-  const FEST_2050_SET = new Set(DOM_CUR.fest_2050_titles || []);
+  const FEST_2050_LIST = DOM_CUR.fest_2050_titles || [];
+  const FEST_2050_SET = new Set(FEST_2050_LIST);
   const OVS_COSTS = D.ovs_costs || {};
   const OVS_HOTELS = D.ovs_hotels || {};
   const OVS_HOTELS_META = D.ovs_hotels_meta || {};
+  const OVS_SPOTS_DATA = D.ovs_spots || {};
 
   // Witty editorial one-liners for all 35 destinations (13 overseas + 22 domestic)
   const WIT = {
@@ -98,23 +100,6 @@
     정선: '폰은 잠시 비행기 모드. 깊은 숲과 명상이 방전된 마음을 채웁니다',
     담양: '바람에 흔들리는 대나무 소리만으로도 충분한 초록빛 마음 정화',
     무주: '곤돌라 15분 만에 만나는 설국. 등산 없이 훔쳐 보는 겨울 왕국',
-  };
-
-  // Key signature spots per overseas city for smart itinerary generation (with Google Maps links)
-  const OVS_SPOTS = {
-    TYO: ['아사쿠사 센소지 & 나카미세', '시부야 스크램블 & 시부야 스카이', '신주쿠 골든가이 & 가부키초', '메이지 신궁 & 오모테산도', '긴자 거리 & 도쿄역 야경', '도요스 시장 & 오다이바'],
-    OSA: ['도톤보리 글리코상 & 신사이바시', '오사카성 공원 & 천수각', '구로몬 시장 & 난바 파크스', '우메다 공중정원 전망대', '신세카이 츠텐카쿠', '나카자키초 카페 거리'],
-    FUK: ['캐널시티 하카타 & 나카스 포장마차', '오호리 공원 & 후쿠오카성터', '텐진 지하상가 & 다이묘 거리', '모모치 해변 & 후쿠오카 타워', '다자이후 텐만구 신사'],
-    SPK: ['오도리 공원 & 삿포로 TV타워', '스스키노 야경 & 다누키코지', '삿포로 맥주박물관', '니조 시장 아침 산책', '시로이 코이비토 파크', '모이와야마 전망대'],
-    OKA: ['나하 국제거리 & 마키시 공설시장', '슈리성 공원 & 긴조초 돌담길', '아메리칸 빌리지 선셋', '츄라우미 수족관 (모토부)', '만좌모 해안 절벽'],
-    TPE: ['타이베이 101 전망대 & 신이구', '용산사 & 시먼딩 거리', '중정기념당 & 융캉제', '스린 야시장 또는 라오허제 야시장', '예류·스펀·지우펀 근교 투어', '국립고궁박물원'],
-    DAD: ['미케 비치 산책 & 한강 용다리', '다낭 대성당(핑크성당) & 한시장', '오행산(마블마운틴)', '호이안 올드타운 야경 & 소원배', '바나힐 & 골든브릿지', '선짜 반도 영응사'],
-    BKK: ['왕궁 & 왓포 사원 (와불상)', '왓아룬(새벽사원) 리버뷰 야경', '아이콘시암 & 쑥시암', '시암스퀘어 & 짜뚜짝/야시장', '아속·통로 루프탑 바', '차오프라야 디너 크루즈'],
-    CEB: ['막탄 리조트 비치 & 선셋', '호핑투어(힐루뚱안/날루수안)', '마젤란의 십자가 & 산페드로 요새', '아얄라 센터 세부 & IT파크 야시장', '탑스힐 전망대 야경'],
-    HKG: ['빅토리아 피크 트램 & 야경', '침사추이 스타의 거리 & 심포니 오브 라이츠', '센트럴 미드레벨 에스컬레이터 & 소호', '스타페리 탑승', '몽콕 레이디스 마켓 & 템플스트리트'],
-    SIN: ['가든스 바이 더 베이 & 슈퍼트리쇼', '마리나 베이 샌즈 & 머라이언 파크', '클락키 리버 크루즈 & 야경', '차이나타운 & 맥스웰 푸드센터', '센토사 섬 (실로소 비치/유니버설)', '하지레인 & 술탄 모스크'],
-    SHA: ['와이탄(The Bund) 야경 & 난징동루', '예원(Yu Garden) & 예원 상성', '신천지 & 티엔즈팡 골목', '동방명주 & 루자쭈이', '상하이 디즈니랜드', '우캉루(무강로) 카페 거리'],
-    TAO: ['5.4 광장 & 올림픽 요트센터 야경', '칭다오 맥주박물관', '잔교 & 천주교회(성미카엘)', '팔대관 풍경구 & 제1해수욕장', '소어산 공원 전망대', '타이둥 야시장'],
   };
 
   // Witty punchlines exclusively for the AI Number 1 Spotlight Banner
@@ -228,7 +213,9 @@
     nights: saved.nights || 3,
     pax: saved.pax || 2,
     ovsSort: 'fare',             // fare | weather | name
+    ovsShowAll: false,           // collapse full 13 overseas cities by default
     ovsFoodCat: '전체',
+    ovsSpotCat: '전체',
     valueWeatherOnly: false,
     valueShowAll: false,
     domValFestOnly: false,
@@ -239,6 +226,7 @@
     domStayTier: 'all',          // all | luxury | value | unique
     domFoodTier: 'all',          // all | hidden | pick | review
     festMode: '2050',            // 2050 | all
+    festShowMore: false,         // show TOP 3 festivals by default
     staySort: 'value',           // value | price | rating
     festRegion: '전체',
     themeMode: saved.themeMode || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
@@ -390,6 +378,9 @@
   }
   function linkGoogleMap(q) {
     return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+  }
+  function linkKlook(q) {
+    return `https://www.klook.com/ko/search/result/?query=${encodeURIComponent(q)}`;
   }
 
   /* =========================================================================
@@ -795,22 +786,17 @@
     const title = $('#pillTitle');
     const meta = $('#pillMeta');
     const tag = $('#pillTag');
-    if (S.date) {
-      const end = addDays(S.date, S.nights);
-      title.textContent = `${fmtDateShort(S.date)} ~ ${fmtDateShort(end)} (${S.nights}박)`;
-      meta.textContent = `성인 ${S.pax}명 · 도시·숙소·맛집·축제 통합 검색`;
-      tag.textContent = '변경';
-    } else {
-      title.textContent = '어디로 떠나세요? 도시·숙소·맛집·축제 검색';
-      meta.textContent = `${fmtMonthKo(S.month)} 기준 · ${S.nights}박 · ${S.pax}명 (날짜 선택 시 맞춤 운임)`;
-      tag.textContent = '날짜·검색';
-    }
+    title.textContent = '도시 · 숙소 · 맛집 · 즐길거리 검색';
+    meta.textContent = S.date
+      ? `${fmtDateShort(S.date)} · ${S.nights}박 · ${S.pax}명`
+      : `${fmtMonthKo(S.month)} · ${S.nights}박 · ${S.pax}명`;
+    tag.textContent = S.date ? `${fmtDateShort(S.date)}` : '검색';
   }
 
   function openSearchSheet() {
     openModal('어디로, 언제 떠나시나요?', `
       <div class="field">
-        <label>통합 검색 (도시 · 숙소 · 맛집 · 축제)</label>
+        <label>통합 검색 (도시 · 숙소 · 맛집 · 즐길거리 · 축제)</label>
         <input class="input" id="globalSearchInput" type="search" placeholder="예: 오사카, 온양온천, 순두부, 산천어, 방콕..." autocomplete="off">
       </div>
       <div id="globalSearchResults"></div>
@@ -867,6 +853,12 @@
             hits.push({ kind: '해외 맛집', label: `🍜 ${fd.name} (${c.name})`, sub: `${fd.award || fd.cat} · ${fd.menu}`, action: () => { closeModal(); openDetail('ovs', code, 'guide'); } });
           }
         }
+        for (const sp of (OVS_SPOTS_DATA[code] || [])) {
+          const hay = `${sp.name} ${sp.cat} ${sp.area} ${sp.desc}`.toLowerCase();
+          if (hay.includes(q)) {
+            hits.push({ kind: '해외 즐길거리', label: `⭐ ${sp.name} (${c.name})`, sub: `${sp.cat} · ${sp.desc}`, action: () => { closeModal(); openDetail('ovs', code, 'act'); } });
+          }
+        }
       }
       for (const dk of getAllDomesticKeys()) {
         const meta = DOM_META[dk] || { tag: '' };
@@ -899,7 +891,7 @@
       }
       for (const f of getDomesticFestivals('', S.month)) {
         if ((f.t || '').toLowerCase().includes(q) || (f.a || '').toLowerCase().includes(q)) {
-          hits.push({ kind: '축제', label: `🎉 ${f.t}`, sub: `${f.s} ~ ${f.e} · ${f.a}`, action: () => { closeModal(); window.open(linkKakaoMap(f.a || f.t), '_blank'); } });
+          hits.push({ kind: '축제', label: `🎉 ${f.t}`, sub: `${f.s} ~ ${f.e} · ${f.a}`, action: () => { openFestivalDetail(f); } });
         }
       }
 
@@ -1148,8 +1140,8 @@
                 <div class="rec-body">
                   <p class="rec-tagline">“${esc(WIT[r.code] || r.city.tagline)}”</p>
                   <div class="meta-row">
-                    <span class="badge good">여행 최적 날씨</span>
-                    <span class="badge">${esc(r.climate.tip.split('·')[0].trim())}</span>
+                    <span class="badge good">☀ 여행 최적</span>
+                    <span class="badge">${esc((r.climate.tip.split('·')[1] || r.climate.tip).trim())}</span>
                   </div>
                 </div>
               </article>
@@ -1160,83 +1152,64 @@
     `;
 
     const popSection = `
-      <div class="sec-head">
-        <div>
-          <h2 class="sec-title">🏆 한국인이 많이 가는 나라 TOP 3</h2>
-          <p class="sec-sub">BC카드 해외 소비 통계(2025.1~2026.6) 기준</p>
-        </div>
-      </div>
-      <div class="pop-strip">
+      <div style="display:flex;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:none;margin:10px 0 4px;padding:2px 0;" aria-label="한국인 인기 나라 TOP 3">
+        <span style="flex:none;font-size:11px;font-weight:800;color:var(--muted);">🏆 인기(BC카드):</span>
         ${POPULAR_COUNTRIES.map((p) => {
           const isBoth = recCountries.has(p.country);
-          // Find lowest fare city in this country
-          let bestCode = p.codes[0];
-          let bestFare = Infinity;
-          for (const cd of p.codes) {
-            const f = getCityFareSummary(cd, S.month).picked;
-            if (f && f < bestFare) { bestFare = f; bestCode = cd; }
-          }
-          return `
-            <div class="pop-card ${isBoth ? 'gold-ring' : ''}" data-open-ovs="${bestCode}">
-              <div class="pop-top">
-                <span>인기 ${p.rank}위</span>
-                ${isBoth ? `<span class="badge gold" style="padding:1px 6px;font-size:10px;">추천겹침</span>` : ''}
-              </div>
-              <div class="pop-name">${p.flag} ${p.country}</div>
-              <div class="pop-stat">${p.share}</div>
-              <div style="font-size:13px;font-weight:800;color:var(--brand);margin-top:2px;">
-                ${bestFare < Infinity ? `${CLIMATE[bestCode].name} ${fmtWon(bestFare)}~` : '운임 미수집'}
-              </div>
-            </div>
-          `;
+          return `<button class="chip ${isBoth ? 'brand active' : ''}" data-open-ovs="${p.codes[0]}" type="button" style="padding:3px 9px;font-size:11px;">${p.rank}위 ${p.flag} ${p.country}${p.rank === 1 ? ' 38.7%' : ''}</button>`;
         }).join('')}
       </div>
     `;
 
     const allCitiesSection = `
-      <div class="sec-head">
-        <div>
-          <h2 class="sec-title">🌏 해외 13개 도시 전체</h2>
-          <p class="sec-sub">운임: 아비아세일즈 캐시(${esc(D.meta?.at || '')}) · 날씨: WMO/기상청 1991–2020</p>
-        </div>
-        <div class="chip-strip">
-          <button class="chip ${S.ovsSort === 'fare' ? 'active' : ''}" data-ovssort="fare" type="button">최저가순</button>
-          <button class="chip ${S.ovsSort === 'weather' ? 'active' : ''}" data-ovssort="weather" type="button">날씨좋은순</button>
-          <button class="chip ${S.ovsSort === 'name' ? 'active' : ''}" data-ovssort="name" type="button">가나다</button>
-        </div>
-      </div>
-      <div class="grid-2">
-        ${cities.map(({ code, city, climate, fare }) => {
-          const savedFlag = isCitySaved('ovs', code);
-          const cmpFlag = S.compare.includes(code);
-          const [c1, c2] = city.theme;
-          const photo = getOvsHeroPhoto(code);
-          return `
-            <div class="city-card" data-open-ovs="${code}">
-              <div class="city-thumb" style="background:linear-gradient(145deg,${c1},${c2});">
-                ${photo ? `<img src="${esc(photo)}" alt="" loading="lazy" onerror="this.remove()"><span class="thumb-scrim"></span>` : ''}
-                <span class="flag">${city.flag}</span>
-                <span class="code">${city.airport}</span>
-              </div>
-              <div class="city-info">
-                <div class="city-title-line">
-                  <b>${esc(city.name)}</b>
-                  <small>${esc(city.country)} · ${climate.tmax}°</small>
-                  ${climate.ideal ? `<span class="badge good" style="padding:1px 5px;font-size:10px;">최적</span>` : ''}
-                </div>
-                <div class="city-sub">“${esc(WIT[code] || city.tagline)}”</div>
-                <div class="mini-actions" style="margin-top:4px;">
-                  <button class="mini-btn ${savedFlag ? 'active-heart' : ''}" data-save-city="ovs:${code}:${esc(city.name)}" type="button">${savedFlag ? '♥ 찜됨' : '♡ 찜'}</button>
-                  <button class="mini-btn ${cmpFlag ? 'active-cmp' : ''}" data-cmp="${code}" type="button">${cmpFlag ? '✓ 비교중' : '+ 비교'}</button>
-                </div>
-              </div>
-              <div class="city-right">
-                <div class="price-main ${fare.picked ? 'brand' : 'muted'}">${fare.picked ? fmtWon(fare.picked) : '미수집'}</div>
-                <div style="font-size:10.5px;color:var(--muted);">${fare.pickedDate ? fmtDateShort(fare.pickedDate) : '실시간 검색'}</div>
-              </div>
+      <div style="margin-top:14px;">
+        <button class="btn full" id="btnToggleMoreOvs" type="button" style="justify-content:space-between;padding:0 14px;">
+          <span>🌏 해외 ${cities.length}개 도시 전체 (${S.ovsShowAll ? '접기' : '정렬·비교 보기'})</span>
+          <span>${S.ovsShowAll ? '▲' : '▼'}</span>
+        </button>
+        ${S.ovsShowAll ? `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 8px;flex-wrap:wrap;">
+            <span class="sec-sub" style="margin:0;">운임 ${esc(D.meta?.at || '')} · 날씨 WMO 평년값</span>
+            <div class="chip-strip">
+              <button class="chip ${S.ovsSort === 'fare' ? 'active' : ''}" data-ovssort="fare" type="button">최저가순</button>
+              <button class="chip ${S.ovsSort === 'weather' ? 'active' : ''}" data-ovssort="weather" type="button">날씨좋은순</button>
+              <button class="chip ${S.ovsSort === 'name' ? 'active' : ''}" data-ovssort="name" type="button">가나다</button>
             </div>
-          `;
-        }).join('')}
+          </div>
+          <div class="grid-2">
+            ${cities.map(({ code, city, climate, fare }) => {
+              const savedFlag = isCitySaved('ovs', code);
+              const cmpFlag = S.compare.includes(code);
+              const [c1, c2] = city.theme;
+              const photo = getOvsHeroPhoto(code);
+              return `
+                <div class="city-card" data-open-ovs="${code}">
+                  <div class="city-thumb" style="background:linear-gradient(145deg,${c1},${c2});">
+                    ${photo ? `<img src="${esc(photo)}" alt="" loading="lazy" onerror="this.remove()"><span class="thumb-scrim"></span>` : ''}
+                    <span class="flag">${city.flag}</span>
+                    <span class="code">${city.airport}</span>
+                  </div>
+                  <div class="city-info">
+                    <div class="city-title-line">
+                      <b>${esc(city.name)}</b>
+                      <small>${esc(city.country)} · ${climate.tmax}°</small>
+                      ${climate.ideal ? `<span class="badge good" style="padding:1px 5px;font-size:10px;">최적</span>` : ''}
+                    </div>
+                    <div class="city-sub">“${esc(WIT[code] || city.tagline)}”</div>
+                    <div class="mini-actions" style="margin-top:4px;">
+                      <button class="mini-btn ${savedFlag ? 'active-heart' : ''}" data-save-city="ovs:${code}:${esc(city.name)}" type="button">${savedFlag ? '♥ 찜됨' : '♡ 찜'}</button>
+                      <button class="mini-btn ${cmpFlag ? 'active-cmp' : ''}" data-cmp="${code}" type="button">${cmpFlag ? '✓ 비교중' : '+ 비교'}</button>
+                    </div>
+                  </div>
+                  <div class="city-right">
+                    <div class="price-main ${fare.picked ? 'brand' : 'muted'}">${fare.picked ? fmtWon(fare.picked) : '운임 미수집'}</div>
+                    ${fare.pickedDate ? `<div style="font-size:10.5px;color:var(--muted);">${fmtDateShort(fare.pickedDate)}</div>` : ''}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : ''}
       </div>
     `;
 
@@ -1538,8 +1511,13 @@
     `;
 
     const allFestsRaw = getDomesticFestivals('', S.month);
-    const fests2050 = allFestsRaw.filter((f) => FEST_2050_SET.has(f.t));
-    const baseFests = S.festMode === '2050' ? (fests2050.length ? fests2050 : allFestsRaw) : allFestsRaw;
+    const festRank = (f) => {
+      // Prioritize flagship 2050 winter festivals (Seoul Lantern, Haeundae, Gwanghwamun, Hwacheon, Pyeongchang, etc.)
+      const idx = FEST_2050_LIST.indexOf(f.t);
+      return idx >= 0 ? idx : 999;
+    };
+    const fests2050 = allFestsRaw.filter((f) => FEST_2050_SET.has(f.t)).sort((a, b) => festRank(a) - festRank(b));
+    const baseFests = S.festMode === '2050' ? (fests2050.length ? fests2050 : allFestsRaw) : [...allFestsRaw].sort((a, b) => festRank(a) - festRank(b));
     const normRegion = (addr) => {
       const first = (addr || '').split(' ')[0] || '';
       return first.replace(/특별시|광역시|특별자치도|특별자치시|시$|도$/g, '').trim() || first;
@@ -1547,12 +1525,15 @@
     const regions = ['전체', ...Array.from(new Set(baseFests.map((f) => normRegion(f.a)).filter(Boolean)))];
     if (!regions.includes(S.festRegion)) S.festRegion = '전체';
     const filteredFests = S.festRegion === '전체' ? baseFests : baseFests.filter((f) => normRegion(f.a) === S.festRegion);
+    const shownFests = S.festShowMore ? filteredFests : filteredFests.slice(0, 3);
+    const restFestCnt = Math.max(0, filteredFests.length - 3);
+    window.__SHOWN_FESTS = filteredFests;
 
     const festSection = `
       <div class="sec-head">
         <div>
-          <h2 class="sec-title">🎉 ${fmtMonthKo(S.month)} ${S.festMode === '2050' ? '20~50대 추천 축제' : '전국 전체 축제'} (${filteredFests.length}건)</h2>
-          <p class="sec-sub">${S.festMode === '2050' ? '빛축제 · 크리스마스 마켓 · 드론쇼 · 불꽃 · 겨울 액티비티 엄선 (출처: KoreaEvents)' : 'KoreaEvents 공시 전체 목록'}</p>
+          <h2 class="sec-title">🎉 ${fmtMonthKo(S.month)} ${S.festMode === '2050' ? '20~50대 추천 축제 TOP 3' : '전국 전체 축제'} (${filteredFests.length}건)</h2>
+          <p class="sec-sub">축제를 누르면 <strong>주변 맛집 · 숙소 3종 · 관광 스팟</strong>이 바로 열립니다 (출처: KoreaEvents)</p>
         </div>
         <div class="chip-strip">
           <button class="chip coral ${S.festMode === '2050' ? 'active' : ''}" data-festmode="2050" type="button">🔥 2050 추천 (${fests2050.length})</button>
@@ -1560,28 +1541,36 @@
         </div>
       </div>
       <div class="chip-strip" style="margin-bottom:10px;">
-        ${regions.map((r) => `<button class="chip coral ${S.festRegion === r ? 'active' : ''}" data-festreg="${esc(r)}" type="button">${esc(r.replace(/특별시|광역시|특별자치도|특별자치시/g, ''))}</button>`).join('')}
+        ${regions.map((r) => `<button class="chip coral ${S.festRegion === r ? 'active' : ''}" data-festreg="${esc(r)}" type="button">${esc(r)}</button>`).join('')}
       </div>
       <div class="item-list">
-        ${filteredFests.length ? filteredFests.slice(0, 15).map((f) => `
-          <div class="place-card">
+        ${shownFests.length ? shownFests.map((f, i) => `
+          <div class="place-card" data-open-fest="${i}" style="cursor:pointer;${i < 3 ? 'border-left:3.5px solid var(--coral);' : ''}">
             <div class="place-top">
-              <div>
-                <div class="place-name">${FEST_2050_SET.has(f.t) ? `<span class="badge coral" style="margin-right:6px;">2050 추천</span>` : ''}${esc(f.t)}</div>
+              <div style="min-width:0;">
+                <div class="place-name">
+                  ${i < 3 ? `<span class="badge ${i === 0 ? 'gold' : 'coral'}" style="margin-right:5px;">TOP ${i + 1}</span>` : (FEST_2050_SET.has(f.t) ? `<span class="badge coral" style="margin-right:5px;">2050 추천</span>` : '')}${esc(f.t)}
+                </div>
                 <div class="place-loc">📍 ${esc(f.a || '위치 정보 없음')}</div>
-                <div class="meta-row" style="margin-top:6px;">
+                <div class="meta-row" style="margin-top:4px;">
                   <span class="badge coral">📅 ${esc(f.s)} ~ ${esc(f.e)}</span>
-                  ${f.tel ? `<span class="badge">☎ ${esc(f.tel)}</span>` : ''}
                 </div>
               </div>
+              <span style="font-size:11.5px;font-weight:800;color:var(--brand);white-space:nowrap;">상세 →</span>
             </div>
             <div class="place-actions">
-              <a class="btn sm" href="${linkKakaoMap(f.a || f.t)}" target="_blank" rel="noopener">🗺 카카오맵</a>
-              <button class="btn sm soft" data-add-plan="${esc(JSON.stringify({ cat: 'act', name: f.t, note: `${f.s}~${f.e} · ${f.a || ''}`, mapUrl: linkKakaoMap(f.a || f.t) }))}" type="button">+ 일정 담기</button>
+              <a class="btn sm" href="${linkKakaoMap(f.a || f.t)}" target="_blank" rel="noopener">🗺 지도</a>
+              <button class="btn sm soft" data-add-plan="${esc(JSON.stringify({ cat: 'act', name: f.t, note: `${f.s}~${f.e} · ${f.a || ''}`, mapUrl: linkKakaoMap(f.a || f.t) }))}" type="button">+ 일정</button>
             </div>
           </div>
         `).join('') : `<div class="notice">${fmtMonthKo(S.month)} 해당 지역 축제 데이터가 없습니다.</div>`}
       </div>
+      ${restFestCnt > 0 ? `
+        <button class="btn full" id="btnToggleMoreFest" type="button" style="margin-top:10px;justify-content:space-between;padding:0 16px;">
+          <span>🎉 나머지 ${S.festMode === '2050' ? '추천' : '전국'} 축제 (${restFestCnt}건) — ${S.festShowMore ? 'TOP 3만 접기' : '더보기'}</span>
+          <span>${S.festShowMore ? '▲' : '▼'}</span>
+        </button>
+      ` : ''}
     `;
 
     return domNo1Section + domValueSection + themesSection + domGrid + festSection;
@@ -1732,19 +1721,21 @@
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
           <div>
             <div style="font-size:12px;color:var(--muted);font-weight:700;">MY TRIP PLANNER</div>
-            <h2 style="margin:2px 0 4px;font-size:20px;font-weight:900;">${esc(S.plan.title || '나의 다음 여행')}</h2>
+            <h2 style="margin:2px 0 4px;font-size:19px;font-weight:900;display:flex;align-items:center;gap:6px;">
+              <span>${esc(S.plan.title || '나의 다음 여행')}</span>
+              <button class="mini-btn" id="btnEditPlanMeta" type="button" title="제목·일수 수정">✎</button>
+            </h2>
             <div class="meta-row">
               <span class="badge brand">${S.date ? `${fmtDateShort(S.date)} ~ ${fmtDateShort(addDays(S.date, days - 1))}` : `${days}일 일정`}</span>
-              <span class="badge">등록 일정 ${S.plan.items.length}건</span>
-              ${totalCost > 0 ? `<span class="badge good">메모 비용 합계 ${fmtWon(totalCost)}</span>` : ''}
+              <span class="badge">${S.plan.items.length}건</span>
+              ${totalCost > 0 ? `<span class="badge good">합계 ${fmtWon(totalCost)}</span>` : ''}
             </div>
           </div>
           <div style="display:flex;gap:5px;flex-wrap:wrap;">
-            <button class="btn sm primary" id="btnAutoPlanFromTab" type="button">✨ 자동 일정 짜기</button>
+            <button class="btn sm primary" id="btnAutoPlanFromTab" type="button">✨ 자동 생성</button>
             <button class="btn sm soft" id="btnDownloadPlan" type="button">📥 다운</button>
-            <button class="btn sm" id="btnQuickAddPlan" type="button">+ 추가</button>
-            <button class="btn sm" id="btnEditPlanMeta" type="button">✎ 수정</button>
             <button class="btn sm" id="btnSharePlanInline" type="button">⤴ 공유</button>
+            <button class="btn sm" id="btnQuickAddPlan" type="button">+ 추가</button>
           </div>
         </div>
       </div>
@@ -1924,7 +1915,7 @@
         <h2 class="sec-title">📊 데이터 출처 및 수집 시각</h2>
       </div>
       <div class="notice">
-        <div><strong>앱 버전:</strong> v3.4 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
+        <div><strong>앱 버전:</strong> v4.0 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
         <div style="margin-top:4px;"><strong>원칙:</strong> 검증·수집된 가격과 공시 통계만 표시하며, 미수집 항목은 추정·보간하지 않고 '미수집'으로 표기합니다.</div>
         <div style="margin-top:6px;">
           • <strong>데이터 수집 시각:</strong> ${esc(D.meta?.at || '확인 불가')} ${liveApplied ? '(live.js 최신 자동갱신 적용됨)' : '(내장 검증 데이터 기준)'}<br>
@@ -1946,6 +1937,7 @@
      ========================================================================= */
   function openDetail(type, id, subtab) {
     S.ovsFoodCat = '전체';
+    S.ovsSpotCat = '전체';
     S.domStayTier = 'all';
     S.domFoodTier = 'all';
     S.detail = {
@@ -2014,15 +2006,18 @@
 
       const ovsFoodCnt = ((D.ovs_food && D.ovs_food[id]) || []).length;
       const ovsHotelCnt = ((OVS_HOTELS && OVS_HOTELS[id]) || []).length;
+      const ovsSpotCnt = (OVS_SPOTS_DATA[id] || []).length;
       const tabs = [
-        { k: 'flight', l: '✈ 항공권 달력' },
-        { k: 'climate', l: '☀ 실시간·평년날씨' },
+        { k: 'flight', l: '✈ 항공권' },
+        { k: 'act', l: `⭐ 즐길거리 (${ovsSpotCnt})` },
         { k: 'stay', l: `🏨 숙소 (${ovsHotelCnt})` },
         { k: 'guide', l: `🍜 맛집 (${ovsFoodCnt})` },
+        { k: 'climate', l: '☀ 날씨' },
       ];
       tabsEl.innerHTML = tabs.map((t) => `<button class="subtab ${subtab === t.k ? 'active' : ''}" data-subtab="${t.k}" type="button">${t.l}</button>`).join('');
 
       if (subtab === 'flight') bodyEl.innerHTML = renderOvsFlightTab(id, c, fs);
+      else if (subtab === 'act') bodyEl.innerHTML = renderOvsActTab(id, c);
       else if (subtab === 'climate') { bodyEl.innerHTML = renderOvsClimateTab(id, c); loadLiveWeather(id, c); }
       else if (subtab === 'stay') bodyEl.innerHTML = renderOvsStayTab(id, c);
       else bodyEl.innerHTML = renderOvsGuideTab(id, c);
@@ -2322,6 +2317,59 @@
     `;
   }
 
+  function renderOvsActTab(code, c) {
+    const allSpots = OVS_SPOTS_DATA[code] || [];
+    const cats = ['전체', ...Array.from(new Set(allSpots.map((s) => s.cat).filter(Boolean)))];
+    if (!cats.includes(S.ovsSpotCat)) S.ovsSpotCat = '전체';
+    const filtered = S.ovsSpotCat === '전체' ? allSpots : allSpots.filter((s) => s.cat === S.ovsSpotCat);
+
+    return `
+      <p class="sec-sub" style="margin:0 0 8px;">입장료·운영시간은 수시 변동되므로 구글맵·클룩에서 실시간 확인하세요.</p>
+      <div class="chip-strip" style="margin-bottom:12px;">
+        ${cats.map((ct) => `<button class="chip brand ${S.ovsSpotCat === ct ? 'active' : ''}" data-ovsspotcat="${esc(ct)}" type="button">${esc(ct)}</button>`).join('')}
+      </div>
+      <div class="item-list" style="margin-bottom:14px;">
+        ${filtered.length ? filtered.map((sp, i) => {
+          const mapU = linkGoogleMap(`${sp.name} ${c.name}`);
+          const klookU = linkKlook(`${c.name} ${sp.name}`);
+          const pid = `ovsspot_${code}_${sp.name}`;
+          const savedP = isPlaceSaved(pid);
+          return `
+            <div class="place-card">
+              <div class="place-top">
+                <div style="min-width:0;">
+                  <div class="place-name"><span class="badge brand" style="margin-right:5px;">${i + 1}</span>${esc(sp.name)}</div>
+                  <div class="place-loc">📍 ${esc(sp.area || c.name)}</div>
+                  <div class="meta-row" style="margin-top:5px;">
+                    <span class="badge">${esc(sp.cat)}</span>
+                    ${sp.best ? `<span class="badge good">🕐 추천: ${esc(sp.best)}</span>` : ''}
+                  </div>
+                </div>
+              </div>
+              <div style="font-size:13px;color:var(--ink-2);line-height:1.5;">
+                <div>${esc(sp.desc)}</div>
+                ${sp.tip ? `<div style="margin-top:3px;color:var(--muted);font-size:12px;">💡 ${esc(sp.tip)}</div>` : ''}
+              </div>
+              <div class="place-actions">
+                <a class="btn sm primary" href="${mapU}" target="_blank" rel="noopener">🗺 구글맵</a>
+                <a class="btn sm soft" href="${klookU}" target="_blank" rel="noopener">🎟 투어·티켓 ↗</a>
+                <button class="btn sm" data-add-plan="${esc(JSON.stringify({ cat: 'act', name: sp.name, note: `${sp.area} · ${sp.desc}`, mapUrl: mapU }))}" type="button">+ 일정</button>
+                <button class="mini-btn ${savedP ? 'active-heart' : ''}" data-save-place="${esc(JSON.stringify({ id: pid, kind: '해외명소', name: sp.name, city: c.name, url: mapU }))}" type="button">${savedP ? '♥' : '♡'}</button>
+              </div>
+            </div>
+          `;
+        }).join('') : `<div class="notice">해당 카테고리의 즐길거리가 없습니다.</div>`}
+      </div>
+      <div class="card">
+        <div style="font-size:14px;font-weight:800;margin-bottom:8px;">더 많은 ${esc(c.name)} 액티비티·패스 찾기</div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;">
+          <a class="btn sm soft" href="${linkKlook(c.name)}" target="_blank" rel="noopener">🎟 클룩 전체 투어 ↗</a>
+          <a class="btn sm" href="${linkGoogleMap(c.name + ' things to do')}" target="_blank" rel="noopener">🗺 구글맵 명소 ↗</a>
+        </div>
+      </div>
+    `;
+  }
+
   function renderOvsGuideTab(code, c) {
     const allFoods = (D.ovs_food && D.ovs_food[code]) || [];
     const hasMichelin = allFoods.some((f) => (f.award || '').includes('미슐랭'));
@@ -2337,9 +2385,7 @@
     const verifiedAt = D.ovs_food_meta?.verified_at || '2026-12-16';
 
     return `
-      <div class="notice" style="margin-bottom:12px;">
-        <strong>검증 기준(${esc(verifiedAt)}):</strong> Google Maps 리뷰 평점 범위 · 미슐랭 가이드(스타/빕구르망) 교차 검증. 실제 영업시간·최신 평점은 각 카드의 <strong>구글맵</strong>에서 바로 확인하세요.
-      </div>
+      <p class="sec-sub" style="margin:0 0 8px;">Google Maps 리뷰 평점 범위 · 미슐랭 가이드 교차 검증 (${esc(verifiedAt)})</p>
 
       ${allFoods.length ? `
         <div class="chip-strip" style="margin-bottom:12px;">
@@ -2458,20 +2504,23 @@
     }
 
     if (S.domStayTier === 'all' || S.domStayTier === 'value') {
+      const valShown = S.domStayTier === 'all' ? sorted.slice(0, 3) : sorted;
       html += `
         <div class="sec-head" style="margin-top:6px;">
-          <h3 style="margin:0;font-size:15.5px;font-weight:800;">💰 2. 가성비 숙소 (여기어때 수집가 기준)</h3>
-          <div class="chip-strip">
-            <button class="chip coral ${S.staySort === 'value' ? 'active' : ''}" data-staysort="value" type="button">가성비순</button>
-            <button class="chip coral ${S.staySort === 'price' ? 'active' : ''}" data-staysort="price" type="button">최저가순</button>
-            <button class="chip coral ${S.staySort === 'rating' ? 'active' : ''}" data-staysort="rating" type="button">평점순</button>
+          <div>
+            <h3 style="margin:0;font-size:15px;font-weight:800;">💰 2. 가성비 숙소${S.domStayTier === 'all' && sorted.length > 3 ? ` (TOP 3 / 총 ${sorted.length})` : ''}</h3>
+            <p class="sec-sub">${esc(D.meta?.at || '')} 수집 · ${has9 ? '평점 9.0↑ 우선' : '평점 8.5↑ 확장'} · ${fmtDateShort(d1)}~${fmtDateShort(d2)} 연동</p>
           </div>
-        </div>
-        <div class="notice" style="margin-bottom:10px;">
-          <strong>수집가 안내:</strong> ${esc(D.meta?.at || '')} 수집 기준 · ${has9 ? '평점 9.0↑ 우선' : '평점 8.5↑ 확장'} · 예약 버튼은 <strong>${fmtDateShort(d1)}~${fmtDateShort(d2)} (${S.pax}명)</strong> 연동.
+          ${S.domStayTier === 'value' ? `
+            <div class="chip-strip">
+              <button class="chip coral ${S.staySort === 'value' ? 'active' : ''}" data-staysort="value" type="button">가성비순</button>
+              <button class="chip coral ${S.staySort === 'price' ? 'active' : ''}" data-staysort="price" type="button">최저가순</button>
+              <button class="chip coral ${S.staySort === 'rating' ? 'active' : ''}" data-staysort="rating" type="button">평점순</button>
+            </div>
+          ` : (sorted.length > 3 ? `<button class="sec-link" data-staytier="value" type="button">전체 ${sorted.length}곳 →</button>` : '')}
         </div>
         <div class="item-list" style="margin-bottom:14px;">
-          ${sorted.length ? sorted.map((st, idx) => {
+          ${valShown.length ? valShown.map((st, idx) => {
             const yUrl = linkYeogi(st.url, d1, d2, S.pax);
             const pid = `domstay_${key}_${st.name}`;
             const savedP = isPlaceSaved(pid);
@@ -2524,10 +2573,8 @@
     const pickList = curated.filter((x) => x.kind !== 'hidden');
 
     const filterBar = `
-      <div class="notice" style="margin-bottom:10px;">
-        <strong>검증 출처(2026-12-16):</strong> 블루리본 서베이 · 백반기행 · 현지인 블로그 교차 검증 맛집 + 카카오 리뷰 수집 맛집.
-      </div>
-      <div class="chip-strip" style="margin-bottom:12px;">
+      <p class="sec-sub" style="margin:0 0 8px;">블루리본 · 백반기행 · 현지인 블로그 교차 검증(2026-12-16) + 리뷰 수집</p>
+      <div class="chip-strip" style="margin-bottom:10px;">
         <button class="chip coral ${S.domFoodTier === 'all' ? 'active' : ''}" data-foodtier="all" type="button">전체 (${curated.length + foods.length})</button>
         <button class="chip brand ${S.domFoodTier === 'hidden' ? 'active' : ''}" data-foodtier="hidden" type="button">💎 숨겨진 맛집 (${hiddenList.length})</button>
         <button class="chip coral ${S.domFoodTier === 'pick' ? 'active' : ''}" data-foodtier="pick" type="button">🔥 대표 추천 (${pickList.length})</button>
@@ -2642,10 +2689,10 @@
         <div class="item-list">
           ${parks.map((p) => `
             <div class="place-card">
-              <div class="place-name">${esc(p.t || p.name || '주차장')}</div>
-              <div class="place-loc">${esc(p.d || p.desc || '')}</div>
+              <div class="place-name">${esc(p.n || p.t || p.name || '주차장')}</div>
+              <div class="place-loc">${esc(p.fee || p.d || p.desc || '')}</div>
               <div class="place-actions">
-                <a class="btn sm" href="${linkKakaoMap(key + ' ' + (p.t || '주차장'))}" target="_blank" rel="noopener">🗺 주차장 위치</a>
+                <a class="btn sm" href="${linkKakaoMap(key + ' ' + (p.n || p.t || p.name || '주차장'))}" target="_blank" rel="noopener">🗺 주차장 위치</a>
               </div>
             </div>
           `).join('')}
@@ -2655,10 +2702,11 @@
   }
 
   function renderDomFestTab(key, fests) {
+    window.__DETAIL_FESTS = fests;
     return `
       <div class="item-list">
-        ${fests.length ? fests.map((f) => `
-          <div class="place-card">
+        ${fests.length ? fests.map((f, i) => `
+          <div class="place-card" data-open-dfest="${i}" style="cursor:pointer;">
             <div class="place-name">🎉 ${esc(f.t)}</div>
             <div class="place-loc">📍 ${esc(f.a || '')}</div>
             <div class="meta-row">
@@ -2666,6 +2714,7 @@
               ${f.tel ? `<span class="badge">☎ ${esc(f.tel)}</span>` : ''}
             </div>
             <div class="place-actions">
+              <button class="btn sm coral" data-open-dfest="${i}" type="button">✨ 주변 맛집·숙소</button>
               <a class="btn sm" href="${linkKakaoMap(f.a || f.t)}" target="_blank" rel="noopener">🗺 카카오맵</a>
               <button class="btn sm soft" data-add-plan="${esc(JSON.stringify({ cat: 'act', name: f.t, note: `${f.s}~${f.e}`, mapUrl: linkKakaoMap(f.a || f.t) }))}" type="button">+ 일정 담기</button>
             </div>
@@ -2673,6 +2722,173 @@
         `).join('') : `<div class="notice">${fmtMonthKo(S.month)} ${esc(key)} 지역에 등록된 축제가 없습니다.</div>`}
       </div>
     `;
+  }
+
+  function matchDomesticRegionForFest(f) {
+    const hay = `${f.a || ''} ${f.t || ''}`;
+    for (const k of getAllDomesticKeys()) {
+      if (hay.includes(k)) return k;
+    }
+    return null;
+  }
+
+  function openFestivalDetail(f) {
+    if (!f) return;
+    const { d1, d2 } = defaultDatesForMonth(S.month);
+    const matched = matchDomesticRegionForFest(f);
+    const addrArea = (f.a || '').split(' ').slice(0, 2).join(' ') || f.t;
+    const naverQ = (q) => `https://map.naver.com/p/search/${encodeURIComponent(q)}`;
+    const yeogiQ = (q) => `https://www.yeogi.com/domestic-accommodations?keyword=${encodeURIComponent(q)}&checkIn=${d1}&checkOut=${d2}&personal=${S.pax}`;
+
+    let recHtml = '';
+    if (matched) {
+      const curFoods = getDomesticFoodCurated(matched);
+      const revFoods = getDomesticFoods(matched).slice(0, 3).map((x) => ({
+        name: x.place?.title || '',
+        area: x.place?.road_address || matched,
+        badge: x.stats?.score10 ? `리뷰 ${x.stats.score10}/10` : '리뷰 수집',
+        menu: x.place?.category || '현지 맛집',
+      })).filter((x) => x.name);
+      const foods = [...curFoods, ...revFoods].slice(0, 4);
+
+      const curSt = getDomesticStayCurated(matched);
+      const valStays = sortDomesticStays(getDomesticStays(matched), 'value').slice(0, 2);
+      const thInfo = getDomesticThemeInfo(matched);
+      const acts = (thInfo && thInfo.region && thInfo.region.act) || [];
+      const parks = (thInfo && thInfo.region && thInfo.region.park) || [];
+
+      recHtml = `
+        <div>
+          <div style="font-size:14px;font-weight:900;margin-bottom:7px;">🍽 ${esc(matched)} 추천 · 숨은 맛집</div>
+          <div class="item-list">
+            ${foods.length ? foods.map((fd) => `
+              <div class="place-card" style="padding:10px 11px;">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                  <div style="min-width:0;">
+                    <div style="font-size:13.5px;font-weight:800;">${esc(fd.name)} <span class="badge gold" style="margin-left:3px;">${esc(fd.badge || '추천')}</span></div>
+                    <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">${esc(fd.menu)}</div>
+                  </div>
+                  <div style="display:flex;gap:4px;flex:none;">
+                    <a class="mini-btn" href="${linkKakaoMap(`${matched} ${fd.name}`)}" target="_blank" rel="noopener">지도</a>
+                    <button class="mini-btn" data-fest-add="${esc(JSON.stringify({ cat: 'food', name: fd.name, note: `${f.t} 주변 맛집 · ${fd.menu}`, mapUrl: linkKakaoMap(`${matched} ${fd.name}`) }))}" type="button">+일정</button>
+                  </div>
+                </div>
+              </div>
+            `).join('') : `<div class="notice">등록된 맛집이 없습니다. <a href="${linkKakaoMap(addrArea + ' 맛집')}" target="_blank" style="color:var(--brand);font-weight:700;">카카오맵 검색 ↗</a></div>`}
+          </div>
+        </div>
+
+        <div>
+          <div style="font-size:14px;font-weight:900;margin-bottom:7px;">🏨 ${esc(matched)} 추천 숙소 3종 (${fmtDateShort(d1)}~${fmtDateShort(d2)})</div>
+          <div class="item-list">
+            ${curSt.luxury?.[0] ? `
+              <div class="place-card" style="padding:10px 11px;border-left:3px solid #b45309;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                  <div style="min-width:0;">
+                    <div style="font-size:13px;font-weight:800;"><span class="badge gold" style="margin-right:4px;">💎 고오오급</span>${esc(curSt.luxury[0].name)}</div>
+                    <div style="font-size:11px;color:var(--muted);margin-top:2px;">${esc(curSt.luxury[0].area)} · 실시간 요금</div>
+                  </div>
+                  <a class="mini-btn" href="${yeogiQ(curSt.luxury[0].name)}" target="_blank" rel="noopener">예약↗</a>
+                </div>
+              </div>
+            ` : ''}
+            ${valStays.map((st) => `
+              <div class="place-card" style="padding:10px 11px;border-left:3px solid #059669;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                  <div style="min-width:0;">
+                    <div style="font-size:13px;font-weight:800;"><span class="badge good" style="margin-right:4px;">💰 가성비</span>${esc(st.name)}</div>
+                    <div style="font-size:11px;color:var(--muted);margin-top:2px;">★${st.rating || '-'} · 1박 ${fmtWon(st.price)}</div>
+                  </div>
+                  <a class="mini-btn" href="${linkYeogi(st.url, d1, d2, S.pax)}" target="_blank" rel="noopener">여기어때↗</a>
+                </div>
+              </div>
+            `).join('')}
+            ${curSt.unique?.[0] ? `
+              <div class="place-card" style="padding:10px 11px;border-left:3px solid #7c3aed;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                  <div style="min-width:0;">
+                    <div style="font-size:13px;font-weight:800;"><span class="badge brand" style="margin-right:4px;">✨ 이색</span>${esc(curSt.unique[0].name)}</div>
+                    <div style="font-size:11px;color:var(--muted);margin-top:2px;">${esc(curSt.unique[0].area)} · 실시간 요금</div>
+                  </div>
+                  <a class="mini-btn" href="${yeogiQ(curSt.unique[0].name)}" target="_blank" rel="noopener">예약↗</a>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+
+        <div>
+          <div style="font-size:14px;font-weight:900;margin-bottom:7px;">⭐ 함께 가볼 관광 스팟 · 주차</div>
+          ${acts.length ? `
+            <div class="item-list">
+              ${acts.map((a) => `
+                <div class="place-card" style="padding:9px 11px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                    <div style="min-width:0;">
+                      <div style="font-size:13px;font-weight:800;">${esc(a.t)}</div>
+                      <div style="font-size:11px;color:var(--muted);">${esc(a.d || '')}</div>
+                    </div>
+                    <a class="mini-btn" href="${linkKakaoMap(`${matched} ${a.t}`)}" target="_blank" rel="noopener">지도</a>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          ` : `
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+              <a class="btn sm soft" href="${linkKakaoMap(addrArea + ' 가볼만한곳')}" target="_blank" rel="noopener">⭐ 주변 명소 검색 ↗</a>
+              <a class="btn sm" href="${linkKakaoMap(addrArea + ' 카페')}" target="_blank" rel="noopener">☕ 주변 카페 검색 ↗</a>
+            </div>
+          `}
+          ${parks.length ? `<div class="notice" style="margin-top:7px;"><strong>🅿 주차:</strong> ${parks.map((p) => { const pn = p.n || p.t || p.name || ''; const pf = p.fee || p.d || ''; return pf ? `${esc(pn)} (${esc(pf)})` : esc(pn); }).filter(Boolean).join(' · ')}</div>` : ''}
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-top:4px;">
+          <button class="btn primary sm" id="btnFestAutoPlan" type="button">✨ ${esc(matched)} 자동 일정 짜기</button>
+          <button class="btn soft sm" id="btnFestOpenRegion" type="button">📍 ${esc(matched)} 전체 가이드 →</button>
+        </div>
+      `;
+    } else {
+      recHtml = `
+        <div class="notice">
+          <strong>${esc(addrArea)} 주변 실시간 추천:</strong> 앱에 사전 등록되지 않은 지역이라 추정 정보를 넣지 않고, 축제 위치 기준 <strong>실시간 맛집·숙소·관광 검색</strong>을 바로 연결했습니다.
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;">
+          <a class="btn sm primary" href="${linkKakaoMap(addrArea + ' 맛집')}" target="_blank" rel="noopener">🍽 카카오맵 주변 맛집</a>
+          <a class="btn sm soft" href="${naverQ(addrArea + ' 맛집')}" target="_blank" rel="noopener">🍽 네이버지도 맛집</a>
+          <a class="btn sm coral" href="${yeogiQ(addrArea)}" target="_blank" rel="noopener">🏨 여기어때 주변 숙소</a>
+          <a class="btn sm" href="${linkBooking(addrArea, d1, d2, S.pax)}" target="_blank" rel="noopener">🏨 부킹닷컴 숙소</a>
+          <a class="btn sm" href="${linkKakaoMap(addrArea + ' 가볼만한곳')}" target="_blank" rel="noopener">⭐ 주변 관광 스팟</a>
+          <a class="btn sm" href="${linkKakaoMap(addrArea + ' 공영주차장')}" target="_blank" rel="noopener">🅿 주변 공영주차장</a>
+        </div>
+      `;
+    }
+
+    openModal(`🎉 ${f.t}`, `
+      <div class="card" style="background:linear-gradient(135deg,var(--coral-soft),var(--surface));border-color:color-mix(in srgb,var(--coral) 30%,var(--line));">
+        <div class="meta-row" style="margin-bottom:5px;">
+          <span class="badge coral">📅 ${esc(f.s)} ~ ${esc(f.e)}</span>
+          ${f.tel ? `<span class="badge">☎ ${esc(f.tel)}</span>` : ''}
+        </div>
+        <div style="font-size:12.5px;color:var(--ink-2);">📍 ${esc(f.a || '위치 정보 없음')}</div>
+        <div style="display:flex;gap:6px;margin-top:9px;flex-wrap:wrap;">
+          <a class="btn sm primary" href="${linkKakaoMap(f.a || f.t)}" target="_blank" rel="noopener">🗺 카카오맵 길찾기</a>
+          <a class="btn sm" href="${naverQ(f.a || f.t)}" target="_blank" rel="noopener">네이버지도</a>
+          <button class="btn sm soft" id="btnFestAddSelf" type="button">+ 일정 담기</button>
+        </div>
+      </div>
+      ${recHtml}
+    `);
+
+    $('#btnFestAddSelf').onclick = () => openAddToPlanModal({ cat: 'act', name: f.t, note: `${f.s}~${f.e} · ${f.a || ''}`, mapUrl: linkKakaoMap(f.a || f.t) });
+    $('#modalBody').querySelectorAll('[data-fest-add]').forEach((b) => {
+      b.onclick = () => openAddToPlanModal(JSON.parse(b.dataset.festAdd));
+    });
+    if ($('#btnFestOpenRegion') && matched) {
+      $('#btnFestOpenRegion').onclick = () => { closeModal(); openDetail('dom', matched); };
+    }
+    if ($('#btnFestAutoPlan') && matched) {
+      $('#btnFestAutoPlan').onclick = () => openAutoPlanModal('dom', matched);
+    }
   }
 
   function bindDetailEvents(type, id, name) {
@@ -2731,6 +2947,20 @@
       btn.onclick = () => {
         S.ovsFoodCat = btn.dataset.ovsfoodcat;
         renderDetail();
+      };
+    });
+    body.querySelectorAll('[data-ovsspotcat]').forEach((btn) => {
+      btn.onclick = () => {
+        S.ovsSpotCat = btn.dataset.ovsspotcat;
+        renderDetail();
+      };
+    });
+    body.querySelectorAll('[data-open-dfest]').forEach((el) => {
+      el.onclick = (e) => {
+        if (e.target.closest('a, [data-add-plan]')) return;
+        e.stopPropagation();
+        const f = (window.__DETAIL_FESTS || [])[Number(el.dataset.openDfest)];
+        if (f) openFestivalDetail(f);
       };
     });
     body.querySelectorAll('[data-add-plan]').forEach((btn) => {
@@ -2834,11 +3064,27 @@
       };
     });
     main.querySelectorAll('[data-festreg]').forEach((b) => {
-      b.onclick = () => { S.festRegion = b.dataset.festreg; renderMain(); };
+      b.onclick = () => { S.festRegion = b.dataset.festreg; S.festShowMore = false; renderMain(); };
     });
     main.querySelectorAll('[data-festmode]').forEach((b) => {
-      b.onclick = () => { S.festMode = b.dataset.festmode; S.festRegion = '전체'; renderMain(); };
+      b.onclick = () => { S.festMode = b.dataset.festmode; S.festRegion = '전체'; S.festShowMore = false; renderMain(); };
     });
+    const moreFestBtn = $('#btnToggleMoreFest');
+    if (moreFestBtn) {
+      moreFestBtn.onclick = () => { S.festShowMore = !S.festShowMore; renderMain(); };
+    }
+    main.querySelectorAll('[data-open-fest]').forEach((el) => {
+      el.onclick = (e) => {
+        if (e.target.closest('a, [data-add-plan]')) return;
+        e.stopPropagation();
+        const f = (window.__SHOWN_FESTS || [])[Number(el.dataset.openFest)];
+        if (f) openFestivalDetail(f);
+      };
+    });
+    const moreOvsBtn = $('#btnToggleMoreOvs');
+    if (moreOvsBtn) {
+      moreOvsBtn.onclick = () => { S.ovsShowAll = !S.ovsShowAll; renderMain(); };
+    }
     const moreDomBtn = $('#btnToggleMoreDom');
     if (moreDomBtn) {
       moreDomBtn.onclick = () => { S.domShowMore = !S.domShowMore; renderMain(); };
@@ -2902,7 +3148,7 @@
 
     main.querySelectorAll('[data-open-ovs]').forEach((el) => {
       el.onclick = (e) => {
-        if (e.target.closest('button, a')) return;
+        if (e.target.closest('button, a') && !el.matches('button')) return;
         openDetail('ovs', el.dataset.openOvs);
       };
     });
@@ -3199,7 +3445,8 @@
       const hotels = OVS_HOTELS[id] || [];
       const usdKrw = FX.rates.KRW || 1340.71;
       const foods = [...((D.ovs_food && D.ovs_food[id]) || [])];
-      const spots = [...(OVS_SPOTS[id] || [`${c.name} 시내 중심가`, `${c.name} 대표 전망대`, `${c.name} 야시장·쇼핑`])];
+      const rawSpots = (OVS_SPOTS_DATA[id] || []).map((s) => s.name);
+      const spots = rawSpots.length ? rawSpots : [`${c.name} 시내 중심가`, `${c.name} 대표 전망대`, `${c.name} 야시장·쇼핑`];
 
       // Pick hotel by style
       let hotel = null;
@@ -3313,7 +3560,7 @@
 
       for (let d = 1; d <= days; d++) {
         if (d === 1) {
-          push(d, '10:30', 'flight', `${id} 도착 & 주차`, parks[0] ? `🅿 ${parks[0].t} (${parks[0].d || '공영주차'}) · 자차/KTX 이동` : '자차 또는 KTX/시외버스 이동 (교통비 별도)', 0, linkKakaoMap(parks[0] ? `${id} ${parks[0].t}` : `${id} 공영주차장`));
+          push(d, '10:30', 'flight', `${id} 도착 & 주차`, parks[0] ? `🅿 ${parks[0].n || parks[0].t || parks[0].name || '주차장'} (${parks[0].fee || parks[0].d || '공영주차'}) · 자차/KTX 이동` : '자차 또는 KTX/시외버스 이동 (교통비 별도)', 0, linkKakaoMap(parks[0] ? `${id} ${parks[0].n || parks[0].t || parks[0].name || '주차장'}` : `${id} 공영주차장`));
           const fd1 = nextFood();
           push(d, '12:00', 'food', fd1 ? `[점심] ${fd1.name}` : `[점심] ${id} 숨은 맛집`, fd1 ? `${fd1.area} · ${fd1.menu}${fd1.tip ? ' · ' + fd1.tip : ''}` : '', 0, linkKakaoMap(`${id} ${fd1 ? fd1.name : '맛집'}`));
           const ac1 = nextAct();

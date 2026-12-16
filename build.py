@@ -62,6 +62,7 @@ def build():
     seed = json.loads((DATA_DIR / "seed_20261204.json").read_text(encoding="utf-8"))
     climate_raw = json.loads((DATA_DIR / "climate_1991_2020.json").read_text(encoding="utf-8"))
     ovs_food_raw = json.loads((DATA_DIR / "overseas_food_20261216.json").read_text(encoding="utf-8"))
+    ovs_spots_raw = json.loads((DATA_DIR / "overseas_spots_20261216.json").read_text(encoding="utf-8"))
     dom_curated = json.loads((DATA_DIR / "domestic_curated_20261216.json").read_text(encoding="utf-8"))
     ovs_costs = json.loads((DATA_DIR / "overseas_costs_20261216.json").read_text(encoding="utf-8"))
 
@@ -72,6 +73,8 @@ def build():
     seed["climate_meta"] = climate_raw["meta"]
     seed["ovs_food"] = ovs_food_raw["cities"]
     seed["ovs_food_meta"] = ovs_food_raw["meta"]
+    seed["ovs_spots"] = ovs_spots_raw["cities"]
+    seed["ovs_spots_meta"] = ovs_spots_raw["meta"]
     seed["ovs_costs"] = ovs_costs["cities"]
     seed["ovs_costs_meta"] = ovs_costs["meta"]
     seed["ovs_hotels"] = ovs_hotels.get("cities", {})
