@@ -3526,21 +3526,41 @@ a { color: inherit; text-decoration: none; }
     if (['서울', '부산', '대구', '인천'].includes(id)) return { icon: '🚇', label: `${pair} · 대중교통`, eta: '약 15~30분' };
     return { icon: '🚗', label: `${pair} · 자차·택시`, eta: '약 10~20분' };
   }
-  function getNowKstInfo() {
+  function getNowKstInfo(diffH = 0, cc = 'KR') {
     const now = new Date();
-    const kst = new Date(now.getTime() + (now.getTimezoneOffset() + 540) * 60000);
-    const ds = `${kst.getFullYear()}-${String(kst.getMonth() + 1).padStart(2, '0')}-${String(kst.getDate()).padStart(2, '0')}`;
-    const dow = kst.getDay();
-    const hour = kst.getHours();
-    const isHol = dow === 0 || dow === 6 || (typeof getHolidayMap === 'function' && getHolidayMap('KR').has(ds));
-    return { ds, dow, hour, isHol };
+    const loc = new Date(now.getTime() + (now.getTimezoneOffset() + (9 + (Number(diffH) || 0)) * 60) * 60000);
+    const ds = `${loc.getFullYear()}-${String(loc.getMonth() + 1).padStart(2, '0')}-${String(loc.getDate()).padStart(2, '0')}`;
+    const dow = loc.getDay();
+    const hour = loc.getHours();
+    const min = loc.getMinutes();
+    const isHol = dow === 0 || dow === 6 || (typeof getHolidayMap === 'function' && getHolidayMap(cc || 'KR').has(ds));
+    return { ds, dow, hour, min, hm: hour * 60 + min, isHol };
   }
-  function crowdBadgeHtml(kind = 'parking', labelText = '') {
-    const { hour, isHol } = getNowKstInfo();
-    const isNight = /빛|야시장|불꽃|드론|별빛|트리|야간|디피랑|야경|낭만포차|동궁과/.test(String(labelText || ''));
+  function crowdBadgeHtml(kind = 'parking', labelText = '', opts = null) {
+    const diffH = opts && typeof opts.diffH === 'number' ? opts.diffH : 0;
+    const cc = (opts && opts.cc) || 'KR';
+    const isOvs = !!(opts && opts.isOvs);
+    const { hour, hm, isHol } = getNowKstInfo(diffH, cc);
+    const s = String(labelText || '');
+    const isNight = /빛|야시장|불꽃|드론|별빛|트리|야간|디피랑|야경|낭만포차|동궁과|이자카야|술집|바|호프|포차|야키토리/.test(s);
+    const isCafe = /카페|커피|베이커리|빵|디저트|젤라또|브런치|찻집|티하우스|cafe|coffee|bakery/i.test(s);
     let lv = 'free';
     let txt = '여유';
-    if (kind === 'parking') {
+    if (kind === 'food') {
+      if (isCafe) {
+        if (isHol && hm >= 780 && hm < 1020) { lv = 'busy'; txt = '붐빔'; }
+        else if ((hm >= 720 && hm < 1050) || (isHol && hm >= 660 && hm < 780)) { lv = 'mid'; txt = '보통'; }
+      } else if (isNight) {
+        if (hm >= 1080 && hm < 1320) { lv = isHol ? 'busy' : 'mid'; txt = isHol ? '붐빔' : '보통'; }
+        else if (hm >= 1020 && hm < 1380) { lv = 'mid'; txt = '보통'; }
+      } else {
+        const busyLunch = isHol ? (hm >= 690 && hm < 840) : (hm >= 700 && hm < 800);
+        const busyDinner = isHol ? (hm >= 1050 && hm < 1230) : (hm >= 1080 && hm < 1200);
+        const midBand = (hm >= 660 && hm < 870) || (hm >= 1020 && hm < 1260);
+        if (busyLunch || busyDinner) { lv = 'busy'; txt = '붐빔'; }
+        else if (midBand) { lv = 'mid'; txt = '보통'; }
+      }
+    } else if (kind === 'parking') {
       if (isHol && hour >= 11 && hour < 17) { lv = 'busy'; txt = '붐빔'; }
       else if ((isHol && ((hour >= 9 && hour < 11) || (hour >= 17 && hour < 20))) || (!isHol && ((hour >= 12 && hour < 14) || (hour >= 18 && hour < 20)))) { lv = 'mid'; txt = '보통'; }
     } else if (isNight) {
@@ -3550,7 +3570,9 @@ a { color: inherit; text-decoration: none; }
       if (isHol && hour >= 12 && hour < 17) { lv = 'busy'; txt = '붐빔'; }
       else if ((isHol && ((hour >= 10 && hour < 12) || (hour >= 17 && hour < 19))) || (!isHol && hour >= 13 && hour < 16)) { lv = 'mid'; txt = '보통'; }
     }
-    const tip = `현재(${isHol ? '주말·공휴일' : '평일'} ${hour}시 KST) 패턴 기반 추정 · 실시간 혼잡도는 네이버지도에서 확인`;
+    const tzLbl = isOvs ? '현지' : 'KST';
+    const mapLbl = isOvs ? '구글맵' : '네이버지도';
+    const tip = `현재(${isHol ? '주말·공휴일' : '평일'} ${hour}시 ${tzLbl}) 패턴 기반 추정 · 실시간 혼잡도는 ${mapLbl}에서 확인`;
     return `<span class="crowd-dot ${lv}" title="${esc(tip)}"><i class="cd"></i>${txt} <small>추정</small></span>`;
   }
   function getDomesticSpots(key) {
@@ -7010,6 +7032,7 @@ a { color: inherit; text-decoration: none; }
                       ${hasNumRating ? `<span class="badge gold">★ 구글 ${esc(f.rating)}</span>` : ''}
                       ${f.award ? `<span class="badge ${isMich ? 'coral' : 'brand'}">${isMich ? '⭐ ' : ''}${esc(f.award)}</span>` : ''}
                       <span class="badge">${esc(f.cat)}</span>
+                      ${crowdBadgeHtml('food', `${f.name} ${f.cat || ''} ${f.menu || ''}`, { isOvs: true, diffH: (OVS_INFO[code] && OVS_INFO[code].diffH) || 0, cc: (OVS_INFO[code] && OVS_INFO[code].cc) || '' })}
                     </div>
                   </div>
                 </div>
@@ -7214,6 +7237,7 @@ a { color: inherit; text-decoration: none; }
               <div class="place-loc">📍 ${esc(cf.area || key)}</div>
               <div class="meta-row" style="margin-top:6px;">
                 <span class="badge gold">${esc(cf.badge)}</span>
+                ${crowdBadgeHtml('food', `${cf.name} ${cf.menu || ''} ${cf.tip || ''}`)}
               </div>
             </div>
           </div>
@@ -7247,6 +7271,7 @@ a { color: inherit; text-decoration: none; }
                 ${p.category ? `<span class="badge">${esc(p.category)}</span>` : ''}
                 ${st.score10 ? `<span class="badge gold">점수 ${st.score10}/10</span>` : ''}
                 ${st.price_median ? `<span class="badge">평균가 ${fmtWon(st.price_median)}</span>` : ''}
+                ${crowdBadgeHtml('food', `${p.title || ''} ${f.keyword || ''} ${p.category || ''}`)}
               </div>
               <div class="food-pill-row" style="margin-top:5px;">
                 <span style="color:var(--ink);font-weight:700;">🍽 ${esc(f.keyword || p.category || '대표 메뉴 네이버지도 확인')}</span>
