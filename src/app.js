@@ -491,6 +491,95 @@
     const dt = new Date(Date.UTC(y, m - 1, d + days));
     return dt.toISOString().slice(0, 10);
   }
+  function calcNights(d1, d2, fallback = 3, maxN = 10) {
+    if (!d1 || !d2) return fallback;
+    const diff = Math.round((new Date(`${d2}T00:00:00Z`) - new Date(`${d1}T00:00:00Z`)) / 86400000);
+    if (!isFinite(diff) || diff < 1) return 1;
+    return Math.min(maxN, diff);
+  }
+  function fmtDateDot(ds) {
+    return ds ? String(ds).replace(/-/g, '.') : '';
+  }
+  function getCheapestTripTip(tp, id, startDate, curNights, pax = 2) {
+    if (!startDate || !id || curNights < 1) return null;
+    if (tp === 'ovs') {
+      const ym = startDate.slice(0, 7);
+      const fs = getCityFareSummary(id, ym, startDate);
+      const curFare = (getMonthFares(id, ym).find(([dt]) => dt === startDate) || [])[1] || fs.picked || 0;
+      const rooms = Math.max(1, Math.ceil(pax / 2));
+      const stayNight = getCityValueBundle(id, ym, 1, pax).stayPerPax || 0;
+      // 1) Same start date clearance deal with shorter (or equal) nights that actually beats current fare
+      const sameDayTt = getTtangFiltered({ scope: 'group', stealOnly: false, app: id })
+        .filter((d) => d.d1 === startDate && d.n >= 1 && d.n <= curNights && d.p > 0)
+        .sort((a, b) => a.p - b.p || a.n - b.n);
+      if (sameDayTt.length) {
+        const best = sameDayTt[0];
+        const cutN = curNights - best.n;
+        const flightSave = curFare > 0 ? Math.max(0, curFare - best.p) : 0;
+        const staySave = cutN > 0 ? stayNight * cutN : 0;
+        const totSave = flightSave + staySave;
+        if (cutN > 0 && (flightSave >= 15000 || totSave >= 60000)) {
+          return {
+            date: startDate,
+            nights: best.n,
+            text: `💡 추천: ${fmtDateShort(startDate)}~${fmtDateShort(addDays(startDate, best.n))} (${best.n}박·-${cutN}박) 땡처리 ${fmtMan(best.p)}${flightSave >= 15000 ? ` · 항공 ${fmtMan(flightSave)}↓` : ''}${staySave >= 10000 ? ` (숙소 포함 ~${fmtMan(totSave)}↓)` : ''}`,
+          };
+        }
+        if (cutN === 0 && flightSave >= 20000) {
+          return {
+            date: startDate,
+            nights: best.n,
+            text: `💡 같은 날 땡처리 ${fmtMan(best.p)} (${best.dep_ko}발 · 캐시 대비 ${fmtMan(flightSave)}↓)`,
+          };
+        }
+      }
+      // 2) Nearby departure (±1~2 days) with significantly cheaper cached airfare
+      if (curFare > 0) {
+        const cands = [];
+        for (const delta of [-1, 1, -2, 2]) {
+          const nd = addDays(startDate, delta);
+          if (getTtangLiveDd(nd) < 0) continue;
+          const row = getMonthFares(id, nd.slice(0, 7)).find(([dt]) => dt === nd);
+          if (row && row[1] > 0 && curFare - row[1] >= 25000) {
+            cands.push({ delta, nd, p: row[1], save: curFare - row[1] });
+          }
+        }
+        cands.sort((a, b) => b.save - a.save);
+        if (cands.length) {
+          const b = cands[0];
+          const dir = b.delta < 0 ? `${Math.abs(b.delta)}일 앞당김` : `${b.delta}일 늦춤`;
+          return {
+            date: b.nd,
+            nights: curNights,
+            text: `💡 추천: ${fmtDateShort(b.nd)} 출발 (${dir}) · 항공 캐시 ${fmtMan(b.save)}↓`,
+          };
+        }
+      }
+      // 3) Shorter stay cost saving (verified stay sample only; note airfare varies by return date)
+      if (curNights >= 2 && stayNight >= 20000) {
+        const sn = curNights - 1;
+        return {
+          date: startDate,
+          nights: sn,
+          text: `💡 1박 줄이면(${sn}박${sn + 1}일) 숙소 1인 ~${fmtMan(stayNight)}↓ · 항공은 귀국일별 실시간 확인`,
+        };
+      }
+      return null;
+    }
+    // Domestic: verified stay savings when trimming 1 night
+    if (curNights >= 2) {
+      const bun1 = getDomValueBundle(id, 1, pax);
+      if (bun1.hasStay && bun1.perPax >= 15000) {
+        const sn = curNights - 1;
+        return {
+          date: startDate,
+          nights: sn,
+          text: `💡 1박 줄이면(${sn}박${sn + 1}일) 숙소 1인 ~${fmtMan(bun1.perPax)}↓`,
+        };
+      }
+    }
+    return null;
+  }
 
   function defaultDatesForMonth(ym) {
     if (S.date && S.date.startsWith(ym)) {
@@ -1186,12 +1275,12 @@
             <input class="input" id="inpDate" type="date" value="${esc(S.date)}">
           </div>
           <div class="field">
-            <label>숙박 일정</label>
-            <select class="select" id="inpNights">
-              ${[1, 2, 3, 4, 5, 6, 7].map((n) => `<option value="${n}" ${S.nights === n ? 'selected' : ''}>${n}박 ${n + 1}일</option>`).join('')}
-            </select>
+            <label>귀국일</label>
+            <input class="input" id="inpEndDate" type="date" value="${esc(S.date ? addDays(S.date, S.nights) : '')}">
+            <input type="hidden" id="inpNights" value="${S.nights}">
           </div>
         </div>
+        <div id="inpNightsBadge" style="font-size:11.5px;font-weight:800;color:var(--brand-ink);margin-top:6px;">${S.date ? `🗓️ ${fmtDateDot(S.date)} ~ ${fmtDateDot(addDays(S.date, S.nights))} · <strong>${S.nights}박 ${S.nights + 1}일</strong> (자동 계산)` : `🗓️ 출발·귀국일을 고르면 <strong>N박 N+1일</strong>이 자동 계산됩니다 (현재 ${S.nights}박 ${S.nights + 1}일)`}</div>
         <div class="form-grid" style="margin-top:10px;">
           <div class="field">
             <label>인원</label>
@@ -1293,11 +1382,40 @@
     $('#modalBody').querySelectorAll('[data-quickhol]').forEach((b) => {
       b.onclick = () => {
         const dt = b.dataset.quickhol;
+        const curN = Number($('#inpNights').value) || S.nights || 3;
         $('#inpDate').value = dt;
+        $('#inpEndDate').value = addDays(dt, curN);
+        $('#inpNights').value = String(curN);
+        const nb = $('#inpNightsBadge');
+        if (nb) nb.innerHTML = `🗓️ ${fmtDateDot(dt)} ~ ${fmtDateDot(addDays(dt, curN))} · <strong>${curN}박 ${curN + 1}일</strong> (자동 계산)`;
         if (MONTHS.includes(dt.slice(0, 7))) $('#inpMonth').value = dt.slice(0, 7);
         showToast(`${fmtDateShort(dt)} 선택됨 — [적용하기]를 누르세요`);
       };
     });
+
+    const syncSearchRange = (changed) => {
+      const sInp = $('#inpDate');
+      const eInp = $('#inpEndDate');
+      const nInp = $('#inpNights');
+      const nb = $('#inpNightsBadge');
+      const d1v = sInp.value;
+      if (!d1v) {
+        eInp.value = '';
+        if (nb) nb.innerHTML = `🗓️ 출발·귀국일을 고르면 <strong>N박 N+1일</strong>이 자동 계산됩니다`;
+        return;
+      }
+      let prevN = Number(nInp.value) || S.nights || 3;
+      let d2v = eInp.value;
+      if (changed === 'start' && (!d2v || d2v <= d1v)) d2v = addDays(d1v, prevN);
+      else if (!d2v || d2v <= d1v) d2v = addDays(d1v, 1);
+      const n = calcNights(d1v, d2v, prevN, 10);
+      eInp.value = addDays(d1v, n);
+      eInp.min = addDays(d1v, 1);
+      nInp.value = String(n);
+      if (nb) nb.innerHTML = `🗓️ ${fmtDateDot(d1v)} ~ ${fmtDateDot(eInp.value)} · <strong>${n}박 ${n + 1}일</strong> (자동 계산)`;
+    };
+    if ($('#inpDate')) $('#inpDate').onchange = () => syncSearchRange('start');
+    if ($('#inpEndDate')) $('#inpEndDate').onchange = () => syncSearchRange('end');
 
     $('#btnResetDate').onclick = () => {
       S.date = '';
@@ -1312,7 +1430,7 @@
     $('#btnApplySearch').onclick = () => {
       const dt = $('#inpDate').value;
       S.date = dt;
-      S.nights = Number($('#inpNights').value) || 3;
+      S.nights = (dt && $('#inpEndDate')?.value) ? calcNights(dt, $('#inpEndDate').value, S.nights || 3, 10) : (Number($('#inpNights').value) || 3);
       S.pax = Number($('#inpPax').value) || 2;
       const mo = $('#inpMonth').value;
       if (dt && MONTHS.includes(dt.slice(0, 7))) {
@@ -1649,15 +1767,26 @@
     `;
 
     const topVal = rankedBundles[0] || null;
+    const qbStart = S.date || valD1;
+    const qbEnd = addDays(qbStart, S.nights);
     const quickBar = `
-      <div class="quick-trip-bar" aria-label="출발일·박수·인원 빠른 설정">
-        <input class="v-inp" id="valDateInp" type="date" aria-label="출발일" value="${esc(S.date || valD1)}">
-        <select class="v-inp" id="valNightsSel" aria-label="몇 박 몇 일">
-          ${[1, 2, 3, 4, 5, 6, 7].map((n) => `<option value="${n}" ${S.nights === n ? 'selected' : ''}>${n}박 ${n + 1}일</option>`).join('')}
-        </select>
-        <select class="v-inp" id="valPaxSel" aria-label="인원">
-          ${[1, 2, 3, 4, 5, 6].map((p) => `<option value="${p}" ${S.pax === p ? 'selected' : ''}>${p}명</option>`).join('')}
-        </select>
+      <div class="quick-trip-bar" aria-label="출발일·귀국일·인원 빠른 설정">
+        <div class="quick-trip-dates">
+          <input class="v-inp" id="valDateInp" type="date" aria-label="출발일" value="${esc(qbStart)}">
+          <span class="quick-trip-tilde">~</span>
+          <input class="v-inp" id="valEndInp" type="date" aria-label="귀국일" min="${esc(addDays(qbStart, 1))}" value="${esc(qbEnd)}">
+        </div>
+        <div class="quick-trip-meta">
+          <span class="badge brand" style="font-size:10.5px;">🗓️ ${S.nights}박 ${S.nights + 1}일 (자동 계산)</span>
+          <select class="v-inp" id="valPaxSel" aria-label="인원" style="width:auto;padding:2px 8px;height:26px;font-size:11px;">
+            ${[1, 2, 3, 4, 5, 6].map((p) => `<option value="${p}" ${S.pax === p ? 'selected' : ''}>성인 ${p}명</option>`).join('')}
+          </select>
+        </div>
+        ${(() => {
+          if (!S.date || !topVal) return '';
+          const qt = getCheapestTripTip('ovs', topVal.code, S.date, S.nights, S.pax);
+          return (qt && (qt.date !== S.date || qt.nights !== S.nights)) ? `<div style="font-size:9.8px;color:#34d399;font-weight:700;padding-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(topVal.city.name)} ${esc(qt.text)}</div>` : '';
+        })()}
       </div>
     `;
     const valueFold = foldBanner('ovsVal', {
@@ -2104,15 +2233,21 @@
     `;
 
     const topDomVal = domRanked[0] || null;
+    const dqbStart = S.date || valD1;
+    const dqbEnd = addDays(dqbStart, S.nights);
     const domQuickBar = `
-      <div class="quick-trip-bar" aria-label="국내 출발일·박수·인원 빠른 설정">
-        <input class="v-inp" id="valDateInp" type="date" aria-label="출발일" value="${esc(S.date || valD1)}">
-        <select class="v-inp" id="valNightsSel" aria-label="몇 박 몇 일">
-          ${[1, 2, 3, 4, 5, 6, 7].map((n) => `<option value="${n}" ${S.nights === n ? 'selected' : ''}>${n}박 ${n + 1}일</option>`).join('')}
-        </select>
-        <select class="v-inp" id="valPaxSel" aria-label="인원">
-          ${[1, 2, 3, 4, 5, 6].map((p) => `<option value="${p}" ${S.pax === p ? 'selected' : ''}>${p}명</option>`).join('')}
-        </select>
+      <div class="quick-trip-bar" aria-label="국내 출발일·귀국일·인원 빠른 설정">
+        <div class="quick-trip-dates">
+          <input class="v-inp" id="valDateInp" type="date" aria-label="출발일" value="${esc(dqbStart)}">
+          <span class="quick-trip-tilde">~</span>
+          <input class="v-inp" id="valEndInp" type="date" aria-label="귀국일" min="${esc(addDays(dqbStart, 1))}" value="${esc(dqbEnd)}">
+        </div>
+        <div class="quick-trip-meta">
+          <span class="badge coral" style="font-size:10.5px;">🗓️ ${S.nights}박 ${S.nights + 1}일 (자동 계산)</span>
+          <select class="v-inp" id="valPaxSel" aria-label="인원" style="width:auto;padding:2px 8px;height:26px;font-size:11px;">
+            ${[1, 2, 3, 4, 5, 6].map((p) => `<option value="${p}" ${S.pax === p ? 'selected' : ''}>성인 ${p}명</option>`).join('')}
+          </select>
+        </div>
       </div>
     `;
     const domValFold = foldBanner('domVal', {
@@ -3635,6 +3770,10 @@
           </div>
         </div>
         ${exactTtang ? `<div style="margin-top:7px;padding:6px 9px;border-radius:10px;background:rgba(244,63,94,.12);border:1px solid rgba(244,63,94,.3);font-size:11px;font-weight:800;color:#fb7185;">🔥 같은 날 땡처리 확정가: ${esc(exactTtang.dep_ko)}→${esc(c.name)} ${fmtWon(exactTtang.p)} (${exactTtang.s}석 · ${exactTtang.n}박)</div>` : ''}
+        ${(() => {
+          const tip = getCheapestTripTip('ovs', code, chosenDate, S.nights, S.pax);
+          return (tip && (tip.date !== chosenDate || tip.nights !== S.nights)) ? `<button type="button" data-apply-trip="${esc(tip.date)}:${tip.nights}" style="margin-top:6px;width:100%;text-align:left;padding:5px 8px;border-radius:9px;border:1px solid rgba(16,185,129,.35);background:rgba(16,185,129,.1);color:#34d399;font-size:10.3px;font-weight:800;cursor:pointer;line-height:1.3;">${esc(tip.text)} <span style="opacity:.8;float:right;">적용</span></button>` : '';
+        })()}
         <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:10px;">
           <a class="btn primary sm" href="${linkNaverFlights(code, chosenDate, chosenEnd)}" target="_blank" rel="noopener noreferrer" style="justify-content:center;">네이버 항공권 ↗</a>
           <a class="btn soft sm" href="${linkSkyscanner(code, chosenDate, chosenEnd)}" target="_blank" rel="noopener noreferrer" style="justify-content:center;">스카이스캐너 ↗</a>
@@ -4873,6 +5012,20 @@
         } catch (_) {}
       };
     });
+    body.querySelectorAll('[data-apply-trip]').forEach((btn) => {
+      btn.onclick = () => {
+        const [nd, nn] = String(btn.dataset.applyTrip || '').split(':');
+        if (nd) S.date = nd;
+        if (Number(nn) >= 1) S.nights = Number(nn);
+        if (S.date && MONTHS.includes(S.date.slice(0, 7))) S.month = S.date.slice(0, 7);
+        S.plan.days = S.nights + 1;
+        persist();
+        updateSearchPill();
+        renderDetail();
+        renderMain();
+        showToast(`💡 ${fmtDateShort(S.date)} (${S.nights}박 ${S.nights + 1}일)로 변경했습니다`);
+      };
+    });
     body.querySelectorAll('[data-copy-url]').forEach((btn) => {
       btn.onclick = () => {
         const u = btn.dataset.copyUrl;
@@ -5044,9 +5197,17 @@
     }
 
     const valApply = $('#btnValApply');
-    const applyValInputs = () => {
+    const applyValInputs = (changed = '') => {
       const d = $('#valDateInp')?.value || '';
-      const n = Number($('#valNightsSel')?.value) || 3;
+      let d2 = $('#valEndInp')?.value || '';
+      let n = S.nights || 3;
+      if (d) {
+        if (changed === 'start' && (!d2 || d2 <= d)) d2 = addDays(d, n);
+        else if (!d2 || d2 <= d) d2 = addDays(d, 1);
+        n = calcNights(d, d2, n, 10);
+      } else if ($('#valNightsSel')) {
+        n = Number($('#valNightsSel').value) || 3;
+      }
       const p = Number($('#valPaxSel')?.value) || 2;
       S.date = d;
       S.nights = n;
@@ -5056,10 +5217,10 @@
       persist();
       renderAll();
     };
-    if (valApply) valApply.onclick = applyValInputs;
-    if ($('#valNightsSel')) $('#valNightsSel').onchange = applyValInputs;
-    if ($('#valPaxSel')) $('#valPaxSel').onchange = applyValInputs;
-    if ($('#valDateInp')) $('#valDateInp').onchange = applyValInputs;
+    if (valApply) valApply.onclick = () => applyValInputs('');
+    if ($('#valEndInp')) $('#valEndInp').onchange = () => applyValInputs('end');
+    if ($('#valPaxSel')) $('#valPaxSel').onchange = () => applyValInputs('pax');
+    if ($('#valDateInp')) $('#valDateInp').onchange = () => applyValInputs('start');
     if ($('#chkValWeather')) $('#chkValWeather').onchange = (e) => { S.valueWeatherOnly = e.target.checked; renderMain(); };
     if ($('#btnToggleValAll')) $('#btnToggleValAll').onclick = () => { S.valueShowAll = !S.valueShowAll; renderMain(); };
     if ($('#chkDomValFest')) $('#chkDomValFest').onchange = (e) => { S.domValFestOnly = e.target.checked; renderMain(); };
@@ -6068,12 +6229,13 @@
             <input class="input" type="date" name="date" id="apDateInp" value="${esc(initDate)}" required>
           </div>
           <div class="field">
-            <label>일정 (몇 박 몇 일)</label>
-            <select class="select" name="nights" id="apNightsSel">
-              ${[1, 2, 3, 4, 5, 6, 7].map((n) => `<option value="${n}" ${initNights === n ? 'selected' : ''}>${n}박 ${n + 1}일</option>`).join('')}
-            </select>
+            <label>귀국일</label>
+            <input class="input" type="date" id="apEndInp" min="${esc(addDays(initDate, 1))}" value="${esc(addDays(initDate, initNights))}" required>
+            <input type="hidden" name="nights" id="apNightsSel" value="${initNights}">
           </div>
         </div>
+        <div id="apNightsBadge" style="font-size:11.5px;font-weight:800;color:var(--brand-ink);margin-top:-4px;">🗓️ ${fmtDateDot(initDate)} ~ ${fmtDateDot(addDays(initDate, initNights))} · <strong>${initNights}박 ${initNights + 1}일</strong> (자동 계산)</div>
+        <div id="apCheapTip" style="display:none;margin-top:-4px;"></div>
         <div class="form-grid">
           <div class="field">
             <label>인원</label>
@@ -6127,7 +6289,33 @@
       const opt = sSel.querySelector('option[value="unique"]');
       if (opt) opt.textContent = tp === 'dom' ? '✨ 이색 숙소 (한옥·힐링)' : '⭐ 인기·고평점';
       const date = $('#apDateInp').value || d1;
-      const nights = Number($('#apNightsSel').value) || 3;
+      const endEl = $('#apEndInp');
+      const nEl = $('#apNightsSel');
+      let endVal = endEl ? endEl.value : addDays(date, initNights);
+      const prevApN = Number(nEl.value) || initNights || 3;
+      if (!endVal || endVal <= date) endVal = addDays(date, prevApN);
+      const nights = calcNights(date, endVal, prevApN, 10);
+      if (endEl) { endEl.value = addDays(date, nights); endEl.min = addDays(date, 1); }
+      nEl.value = String(nights);
+      const apNb = $('#apNightsBadge');
+      if (apNb) apNb.innerHTML = `🗓️ ${fmtDateDot(date)} ~ ${fmtDateDot(addDays(date, nights))} · <strong>${nights}박 ${nights + 1}일</strong> (자동 계산)`;
+      const apTipEl = $('#apCheapTip');
+      if (apTipEl) {
+        const cTip = getCheapestTripTip(tp, id, date, nights, pax);
+        if (cTip && (cTip.date !== date || cTip.nights !== nights)) {
+          apTipEl.style.display = 'block';
+          apTipEl.innerHTML = `<button type="button" id="btnApplyApTip" style="width:100%;text-align:left;padding:5px 8px;border-radius:9px;border:1px solid rgba(16,185,129,.35);background:rgba(16,185,129,.1);color:#34d399;font-size:10.3px;font-weight:800;cursor:pointer;line-height:1.3;">${esc(cTip.text)} <span style="opacity:.85;float:right;">적용</span></button>`;
+          const bAt = $('#btnApplyApTip');
+          if (bAt) bAt.onclick = () => {
+            $('#apDateInp').value = cTip.date;
+            if (endEl) endEl.value = addDays(cTip.date, cTip.nights);
+            nEl.value = String(cTip.nights);
+            updatePreview(false);
+          };
+        } else {
+          apTipEl.style.display = 'none';
+        }
+      }
       const pax = Number($('#apPaxSel').value) || 2;
       const style = sSel.value || 'value';
       const stayMode = $('#apStayModeSel').value || 'auto';
@@ -6212,7 +6400,7 @@
       `;
       hydrateWeatherSlots(prevBox);
     };
-    ['apDestKey', 'apDateInp', 'apNightsSel', 'apPaxSel', 'apStyleSel', 'apStayModeSel'].forEach((eid) => {
+    ['apDestKey', 'apDateInp', 'apEndInp', 'apPaxSel', 'apStyleSel', 'apStayModeSel'].forEach((eid) => {
       const el = $('#' + eid);
       if (el) el.onchange = () => updatePreview(false);
     });
