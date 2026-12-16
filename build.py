@@ -71,6 +71,8 @@ def build():
 
     hotels_path = DATA_DIR / "overseas_hotels_live.json"
     ovs_hotels = json.loads(hotels_path.read_text(encoding="utf-8")) if hotels_path.exists() else {"meta": {}, "cities": {}}
+    dom_hotels_path = DATA_DIR / "domestic_hotels_live.json"
+    dom_hotels = json.loads(dom_hotels_path.read_text(encoding="utf-8")) if dom_hotels_path.exists() else {"meta": {}, "by_key": {}, "extra_value": {}}
 
     seed["climate"] = climate_raw["cities"]
     seed["climate_meta"] = climate_raw["meta"]
@@ -82,6 +84,7 @@ def build():
     seed["ovs_costs_meta"] = ovs_costs["meta"]
     seed["ovs_hotels"] = ovs_hotels.get("cities", {})
     seed["ovs_hotels_meta"] = ovs_hotels.get("meta", {})
+    seed["dom_hotels_live"] = dom_hotels
     seed["dom_curated"] = dom_curated
     seed["dom_seasons"] = dom_seasons
     seed["jeju_rental"] = jeju_rental

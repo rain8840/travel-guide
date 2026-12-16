@@ -54,6 +54,7 @@
   };
   const DOM_CUR = D.dom_curated || {};
   const DOM_SEASONS = D.dom_seasons || {};
+  const DOM_LIVE = D.dom_hotels_live || { meta: {}, by_key: {}, extra_value: {} };
   const JEJU_RENTAL = D.jeju_rental || {};
   const DOM_TOP3 = DOM_CUR.popular_top3 || ['제주', '부산', '강릉'];
   const FEST_2050_LIST = DOM_CUR.fest_2050_titles || [];
@@ -555,12 +556,37 @@
     return null;
   }
 
+  function getDomCuratedRate(st) {
+    if (!st || !st.hotel_key) return null;
+    const rec = DOM_LIVE.by_key && DOM_LIVE.by_key[st.hotel_key];
+    if (!rec) return null;
+    const usdKrw = FX.rates.KRW || (DOM_LIVE.meta && DOM_LIVE.meta.fx && DOM_LIVE.meta.fx.usd_krw) || 1340.71;
+    const krw = rec.min_usd ? Math.round((rec.min_usd * usdKrw) / 100) * 100 : (rec.min_krw || 0);
+    if (!(krw > 0)) return null;
+    return {
+      krw,
+      ota: rec.best_ota || 'OTA',
+      otas: rec.otas || [],
+      chkIn: (DOM_LIVE.meta && DOM_LIVE.meta.chk_in) || '',
+      chkOut: (DOM_LIVE.meta && DOM_LIVE.meta.chk_out) || '',
+    };
+  }
+
   function getDomesticStays(key) {
     // Check wk live data first if available
     const wkList = D.wk && D.wk.p && D.wk.p[key];
     if (Array.isArray(wkList) && wkList.length) return wkList;
     const st = (D.stay && D.stay[key]) || (D.tstay && D.tstay[key]);
-    return (st && Array.isArray(st.list)) ? st.list : [];
+    if (st && Array.isArray(st.list) && st.list.length) return st.list;
+    const extra = DOM_LIVE.extra_value && DOM_LIVE.extra_value[key];
+    if (Array.isArray(extra) && extra.length) {
+      const usdKrw = FX.rates.KRW || (DOM_LIVE.meta && DOM_LIVE.meta.fx && DOM_LIVE.meta.fx.usd_krw) || 1340.71;
+      return extra.map((x) => ({
+        ...x,
+        price: x.min_usd ? Math.round((x.min_usd * usdKrw) / 100) * 100 : x.price,
+      }));
+    }
+    return [];
   }
 
   function sortDomesticStays(list, mode = S.staySort) {
@@ -1367,8 +1393,8 @@
         ` : `<div style="font-size:12px;color:#e2e8f0;padding:8px 0;">조건에 맞는 지역이 없습니다. '축제있는곳만'을 해제해 보세요.</div>`}
 
         <div class="value-foot-note">
-          여기어때 평점 8.5↑ 우선 최저가×${S.nights}박÷${S.pax}명 (교통 별도)
-          ${domMissing.length ? ` · ${domMissing.map((x) => x.key).join('·')} 수집가 미등록 제외` : ''}
+          여기어때·Xotelo 최저가×${S.nights}박÷${S.pax}명 (교통 별도)
+          ${domMissing.length ? ` · ${domMissing.map((x) => x.key).join('·')} 수집가 미등록 제외` : ` · 전국 ${domRanked.length}개 지역 전원 반영`}
         </div>
       </section>
     `;
@@ -2214,7 +2240,7 @@
         <h2 class="sec-title">📊 데이터 출처 및 수집 시각</h2>
       </div>
       <div class="notice">
-        <div><strong>앱 버전:</strong> v4.1 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
+        <div><strong>앱 버전:</strong> v4.2 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
         <div style="margin-top:4px;"><strong>원칙:</strong> 검증·수집된 가격과 공시 통계만 표시하며, 미수집 항목은 추정·보간하지 않고 '미수집'으로 표기합니다.</div>
         <div style="margin-top:6px;">
           • <strong>데이터 수집 시각:</strong> ${esc(D.meta?.at || '확인 불가')} ${liveApplied ? '(live.js 최신 자동갱신 적용됨)' : '(내장 검증 데이터 기준)'}<br>
@@ -2227,6 +2253,7 @@
           • <strong>인기 나라:</strong> BC카드 해외 소비 통계 (2025.1~2026.6)<br>
           • <strong>해외 맛집:</strong> Google Maps 리뷰 평점 범위 · 미슐랭 가이드(스타/빕구르망) · 디앤핑 교차 검증 (${esc(D.ovs_food_meta?.verified_at || '2026-12-16')})<br>
           • <strong>국내 숙소/맛집/축제/사계절 테마:</strong> 여기어때 · 카카오/로컬 리뷰 · KoreaEvents · 봄/여름/가을 대표 명소 큐레이션(${esc(DOM_SEASONS.meta?.verified_at || '2026-12-16')}) / 일본 숙소: 라쿠텐 트래블<br>
+          • <strong>국내 고오오급·이색·추가 숙소:</strong> ${esc(DOM_LIVE.meta?.source || 'Xotelo API')} (${esc(DOM_LIVE.meta?.collected_at || '2026-12-16')}, ${esc(DOM_LIVE.meta?.chk_in || '')}~${esc(DOM_LIVE.meta?.chk_out || '')} 표본, 매일 07:13 KST 자동 갱신)<br>
           • <strong>제주 렌터카:</strong> 돌하루팡 (${esc(JEJU_RENTAL.meta?.collected_at || '2026-12-16')} 수집, ${esc(JEJU_RENTAL.meta?.range_label || '72시간')} · ${esc(JEJU_RENTAL.meta?.insurance || '고급/완전자차')} 표본, 실시간 변동 가능)
         </div>
       </div>
@@ -2758,6 +2785,13 @@
       const ySearch = `https://www.yeogi.com/domestic-accommodations?keyword=${encodeURIComponent(st.name)}&checkIn=${d1}&checkOut=${d2}&personal=${S.pax}`;
       const pid = `domcur_${kind}_${key}_${st.name}`;
       const savedP = isPlaceSaved(pid);
+      const rate = getDomCuratedRate(st);
+      const priceHtml = rate
+        ? `<strong style="color:${isLux ? '#f59e0b' : 'var(--brand)'};">${fmtWon(rate.krw)}</strong><span>1박 · ${esc(rate.ota)}</span>`
+        : `<strong style="font-size:12.5px;color:var(--muted);">요금 미수집</strong><span>실시간 확인</span>`;
+      const otaCompareLine = (rate && rate.otas && rate.otas.length > 1)
+        ? `<div style="font-size:11px;color:var(--muted);margin-top:3px;">비교: ${rate.otas.slice(0, 3).map((o) => `${esc(o.ota)} ${fmtWon(o.usd ? Math.round((o.usd * (FX.rates.KRW || 1340.71)) / 100) * 100 : o.krw)}`).join(' · ')}</div>`
+        : '';
       return `
         <div class="place-card" style="border-left:3.5px solid ${isLux ? '#b45309' : '#7c3aed'};">
           <div class="place-top">
@@ -2767,18 +2801,16 @@
               </div>
               <div class="place-loc">📍 ${esc(st.area || key)} · 출처: ${esc(st.src || '검증 큐레이션')}</div>
             </div>
-            <div class="place-price">
-              <strong style="font-size:13px;color:var(--muted);">실시간 요금</strong>
-              <span>날짜 연동</span>
-            </div>
+            <div class="place-price">${priceHtml}</div>
           </div>
           <div style="font-size:13px;color:var(--ink-2);line-height:1.5;">${esc(st.desc)}</div>
+          ${otaCompareLine}
           <div class="place-actions">
-            <a class="btn sm primary" href="${bkUrl}" target="_blank" rel="noopener">부킹닷컴 요금 ↗</a>
+            <a class="btn sm primary" href="${bkUrl}" target="_blank" rel="noopener">부킹닷컴 예약 ↗</a>
             <a class="btn sm coral" href="${ySearch}" target="_blank" rel="noopener">여기어때 검색 ↗</a>
             <a class="btn sm" href="${linkKakaoMap(st.name)}" target="_blank" rel="noopener">지도</a>
-            <button class="btn sm soft" data-add-plan="${esc(JSON.stringify({ cat: 'stay', name: st.name, note: `${isLux ? '고오오급' : '이색숙소'} · ${st.area}`, mapUrl: linkKakaoMap(st.name) }))}" type="button">+ 일정</button>
-            <button class="mini-btn ${savedP ? 'active-heart' : ''}" data-save-place="${esc(JSON.stringify({ id: pid, kind: isLux ? '고오오급숙소' : '이색숙소', name: st.name, city: key, url: bkUrl }))}" type="button">${savedP ? '♥' : '♡'}</button>
+            <button class="btn sm soft" data-add-plan="${esc(JSON.stringify({ cat: 'stay', name: st.name, note: `${isLux ? '고오오급' : '이색숙소'} · ${st.area}${rate ? ` · ${rate.ota} 기준` : ''}`, cost: rate ? rate.krw : 0, mapUrl: linkKakaoMap(st.name) }))}" type="button">+ 일정</button>
+            <button class="mini-btn ${savedP ? 'active-heart' : ''}" data-save-place="${esc(JSON.stringify({ id: pid, kind: isLux ? '고오오급숙소' : '이색숙소', name: st.name, city: key, price: rate ? rate.krw : undefined, url: bkUrl }))}" type="button">${savedP ? '♥' : '♡'}</button>
           </div>
         </div>
       `;
@@ -2798,7 +2830,10 @@
     if (S.domStayTier === 'all' || S.domStayTier === 'luxury') {
       html += `
         <div class="sec-head" style="margin-top:6px;">
-          <h3 style="margin:0;font-size:15.5px;font-weight:800;">💎 1. 고오오급 (럭셔리 · 5성급 · 하이엔드)</h3>
+          <div>
+            <h3 style="margin:0;font-size:15.5px;font-weight:800;">💎 1. 고오오급 (럭셔리 · 5성급 · 하이엔드)</h3>
+            ${DOM_LIVE.meta?.chk_in ? `<p class="sec-sub">Xotelo 다중 OTA 최저가 (${esc(DOM_LIVE.meta.chk_in)}~${esc(DOM_LIVE.meta.chk_out)} 표본 · 세전 참고 · 매일 07:13 갱신)</p>` : ''}
+          </div>
         </div>
         <div class="item-list" style="margin-bottom:14px;">
           ${luxList.length ? luxList.map((st) => renderCuratedCard(st, 'luxury')).join('') : `<div class="notice">등록된 럭셔리 숙소가 없습니다.</div>`}
@@ -2824,7 +2859,8 @@
         </div>
         <div class="item-list" style="margin-bottom:14px;">
           ${valShown.length ? valShown.map((st, idx) => {
-            const yUrl = linkYeogi(st.url, d1, d2, S.pax);
+            const isXot = st.source === 'xotelo' || !st.url;
+            const bookUrl = isXot ? linkBooking(`${st.name} ${key}`, d1, d2, S.pax) : linkYeogi(st.url, d1, d2, S.pax);
             const pid = `domstay_${key}_${st.name}`;
             const savedP = isPlaceSaved(pid);
             return `
@@ -2840,18 +2876,18 @@
                   </div>
                   <div class="place-price">
                     <strong style="color:var(--coral);">${fmtWon(st.price)}</strong>
-                    <span>1박 수집가</span>
+                    <span>${isXot ? `1박 · ${esc(st.ota || 'OTA')}` : '1박 수집가'}</span>
                   </div>
                 </div>
                 <div class="place-actions">
-                  <a class="btn sm coral" href="${yUrl}" target="_blank" rel="noopener">여기어때 예약 ↗</a>
+                  <a class="btn sm ${isXot ? 'primary' : 'coral'}" href="${bookUrl}" target="_blank" rel="noopener">${isXot ? '부킹닷컴 예약 ↗' : '여기어때 예약 ↗'}</a>
                   <a class="btn sm" href="${linkKakaoMap(st.name)}" target="_blank" rel="noopener">지도</a>
                   <button class="btn sm soft" data-add-plan="${esc(JSON.stringify({ cat: 'stay', name: st.name, note: `${key} · ${st.loc || ''}`, cost: st.price || 0, mapUrl: linkKakaoMap(st.name) }))}" type="button">+ 일정</button>
-                  <button class="mini-btn ${savedP ? 'active-heart' : ''}" data-save-place="${esc(JSON.stringify({ id: pid, kind: '가성비숙소', name: st.name, city: key, price: st.price, url: yUrl }))}" type="button">${savedP ? '♥' : '♡'}</button>
+                  <button class="mini-btn ${savedP ? 'active-heart' : ''}" data-save-place="${esc(JSON.stringify({ id: pid, kind: '가성비숙소', name: st.name, city: key, price: st.price, url: bookUrl }))}" type="button">${savedP ? '♥' : '♡'}</button>
                 </div>
               </div>
             `;
-          }).join('') : `<div class="notice">${esc(key)} 여기어때 수집가가 아직 없어 추정가를 표시하지 않습니다. <a href="${linkBooking(key, d1, d2)}" target="_blank" style="color:var(--brand);font-weight:700;">부킹닷컴에서 가성비 숙소 실시간 조회 ↗</a></div>`}
+          }).join('') : `<div class="notice">${esc(key)} 수집 숙소가 아직 없습니다. <a href="${linkBooking(key, d1, d2)}" target="_blank" style="color:var(--brand);font-weight:700;">부킹닷컴 실시간 조회 ↗</a></div>`}
         </div>
       `;
     }
@@ -3168,39 +3204,47 @@
         <div>
           <div style="font-size:14px;font-weight:900;margin-bottom:7px;">🏨 ${esc(matched)} 추천 숙소 3종 (${fmtDateShort(d1)}~${fmtDateShort(d2)})</div>
           <div class="item-list">
-            ${curSt.luxury?.[0] ? `
+            ${curSt.luxury?.[0] ? (() => {
+              const s = curSt.luxury[0];
+              const rt = getDomCuratedRate(s);
+              return `
               <div class="place-card" style="padding:10px 11px;border-left:3px solid #b45309;">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
                   <div style="min-width:0;">
-                    <div style="font-size:13px;font-weight:800;"><span class="badge gold" style="margin-right:4px;">💎 고오오급</span>${esc(curSt.luxury[0].name)}</div>
-                    <div style="font-size:11px;color:var(--muted);margin-top:2px;">${esc(curSt.luxury[0].area)} · 실시간 요금</div>
+                    <div style="font-size:13px;font-weight:800;"><span class="badge gold" style="margin-right:4px;">💎 고오오급</span>${esc(s.name)}</div>
+                    <div style="font-size:11px;color:var(--muted);margin-top:2px;">${esc(s.area)} · ${rt ? `<strong style="color:#f59e0b;">1박 ${fmtWon(rt.krw)}</strong> (${esc(rt.ota)})` : '요금 미수집'}</div>
                   </div>
-                  <a class="mini-btn" href="${yeogiQ(curSt.luxury[0].name)}" target="_blank" rel="noopener">예약↗</a>
+                  <a class="mini-btn" href="${linkBooking(`${s.name} ${matched}`, d1, d2, S.pax)}" target="_blank" rel="noopener">예약↗</a>
                 </div>
-              </div>
-            ` : ''}
-            ${valStays.map((st) => `
+              </div>`;
+            })() : ''}
+            ${valStays.map((st) => {
+              const isXot = st.source === 'xotelo' || !st.url;
+              return `
               <div class="place-card" style="padding:10px 11px;border-left:3px solid #059669;">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
                   <div style="min-width:0;">
                     <div style="font-size:13px;font-weight:800;"><span class="badge good" style="margin-right:4px;">💰 가성비</span>${esc(st.name)}</div>
-                    <div style="font-size:11px;color:var(--muted);margin-top:2px;">★${st.rating || '-'} · 1박 ${fmtWon(st.price)}</div>
+                    <div style="font-size:11px;color:var(--muted);margin-top:2px;">${st.rating ? `★${st.rating} · ` : ''}1박 ${fmtWon(st.price)}${isXot && st.ota ? ` (${esc(st.ota)})` : ''}</div>
                   </div>
-                  <a class="mini-btn" href="${linkYeogi(st.url, d1, d2, S.pax)}" target="_blank" rel="noopener">여기어때↗</a>
+                  <a class="mini-btn" href="${isXot ? linkBooking(`${st.name} ${matched}`, d1, d2, S.pax) : linkYeogi(st.url, d1, d2, S.pax)}" target="_blank" rel="noopener">${isXot ? '예약↗' : '여기어때↗'}</a>
                 </div>
-              </div>
-            `).join('')}
-            ${curSt.unique?.[0] ? `
+              </div>`;
+            }).join('')}
+            ${curSt.unique?.[0] ? (() => {
+              const s = curSt.unique[0];
+              const rt = getDomCuratedRate(s);
+              return `
               <div class="place-card" style="padding:10px 11px;border-left:3px solid #7c3aed;">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
                   <div style="min-width:0;">
-                    <div style="font-size:13px;font-weight:800;"><span class="badge brand" style="margin-right:4px;">✨ 이색</span>${esc(curSt.unique[0].name)}</div>
-                    <div style="font-size:11px;color:var(--muted);margin-top:2px;">${esc(curSt.unique[0].area)} · 실시간 요금</div>
+                    <div style="font-size:13px;font-weight:800;"><span class="badge brand" style="margin-right:4px;">✨ 이색</span>${esc(s.name)}</div>
+                    <div style="font-size:11px;color:var(--muted);margin-top:2px;">${esc(s.area)} · ${rt ? `<strong style="color:var(--brand);">1박 ${fmtWon(rt.krw)}</strong> (${esc(rt.ota)})` : '요금 미수집'}</div>
                   </div>
-                  <a class="mini-btn" href="${yeogiQ(curSt.unique[0].name)}" target="_blank" rel="noopener">예약↗</a>
+                  <a class="mini-btn" href="${linkBooking(`${s.name} ${matched}`, d1, d2, S.pax)}" target="_blank" rel="noopener">예약↗</a>
                 </div>
-              </div>
-            ` : ''}
+              </div>`;
+            })() : ''}
           </div>
         </div>
 
@@ -4026,23 +4070,38 @@
       const parks = (thInfo && thInfo.region && thInfo.region.park) || [];
 
       let stayName = `${id} 추천 숙소`;
-      let stayNote = '실시간 요금 확인';
+      let stayNote = '요금 미수집 (예약 링크 확인)';
       let stayCost = 0;
+      let staySourceLabel = '요금 미수집';
       let stayUrl = linkBooking(id, date, endDate, pax);
       if (style === 'luxury' && curSt.luxury?.length) {
         const s = curSt.luxury[0];
-        stayName = s.name; stayNote = `💎 고오오급 · ${s.area} · ${s.desc}`;
-        stayUrl = `https://www.yeogi.com/domestic-accommodations?keyword=${encodeURIComponent(s.name)}&checkIn=${date}&checkOut=${endDate}&personal=${pax}`;
+        const rt = getDomCuratedRate(s);
+        stayName = s.name;
+        stayCost = rt ? rt.krw * nights * rooms : 0;
+        staySourceLabel = rt ? `Xotelo (${rt.ota})` : '요금 미수집';
+        stayNote = rt
+          ? `💎 고오오급 · ${rt.ota} 기준 1박 ${fmtWon(rt.krw)} × ${nights}박 × ${rooms}실 · ${s.area}`
+          : `💎 고오오급 · ${s.area} · ${s.desc}`;
+        stayUrl = linkBooking(`${s.name} ${id}`, date, endDate, pax);
       } else if (style === 'unique' && curSt.unique?.length) {
         const s = curSt.unique[0];
-        stayName = s.name; stayNote = `✨ 이색 숙소 · ${s.area} · ${s.desc}`;
-        stayUrl = `https://www.yeogi.com/domestic-accommodations?keyword=${encodeURIComponent(s.name)}&checkIn=${date}&checkOut=${endDate}&personal=${pax}`;
+        const rt = getDomCuratedRate(s);
+        stayName = s.name;
+        stayCost = rt ? rt.krw * nights * rooms : 0;
+        staySourceLabel = rt ? `Xotelo (${rt.ota})` : '요금 미수집';
+        stayNote = rt
+          ? `✨ 이색 숙소 · ${rt.ota} 기준 1박 ${fmtWon(rt.krw)} × ${nights}박 × ${rooms}실 · ${s.area}`
+          : `✨ 이색 숙소 · ${s.area} · ${s.desc}`;
+        stayUrl = linkBooking(`${s.name} ${id}`, date, endDate, pax);
       } else if (valStays.length) {
         const s = valStays[0];
+        const isXot = s.source === 'xotelo' || !s.url;
         stayName = s.name;
         stayCost = (s.price || 0) * nights * rooms;
-        stayNote = `💰 가성비 · ★${s.rating || '-'} · 1박 ${fmtWon(s.price)} × ${nights}박 × ${rooms}실`;
-        stayUrl = linkYeogi(s.url, date, endDate, pax);
+        staySourceLabel = isXot ? `Xotelo (${s.ota || 'OTA'})` : '여기어때 수집 최저';
+        stayNote = `💰 가성비 · ${s.rating ? `★${s.rating} · ` : ''}1박 ${fmtWon(s.price)} × ${nights}박 × ${rooms}실`;
+        stayUrl = isXot ? linkBooking(`${s.name} ${id}`, date, endDate, pax) : linkYeogi(s.url, date, endDate, pax);
       }
 
       let fIdx = 0;
@@ -4098,7 +4157,7 @@
       S.budget.flightPerPax = 0;
       S.budget.flightSource = '국내 직접입력';
       S.budget.stayTotal = stayCost;
-      S.budget.staySource = stayCost > 0 ? '여기어때 수집 최저' : '실시간 요금';
+      S.budget.staySource = staySourceLabel;
     }
   }
 
@@ -4219,7 +4278,7 @@
           renderFxTicker();
           if (S.tab === 'explore' && S.scope === 'ovs') renderMain();
           if (S.tab === 'tools' && S.toolsSub === 'split' && document.activeElement?.tagName !== 'INPUT') renderMain();
-          if (S.detail && S.detail.type === 'ovs' && S.detail.subtab === 'stay') renderDetail();
+          if (S.detail && (S.detail.type === 'ovs' || S.detail.type === 'dom') && S.detail.subtab === 'stay') renderDetail();
         }
       })
       .catch(() => {});
