@@ -1749,27 +1749,41 @@ a { color: inherit; text-decoration: none; }
 .detail-hero-title p { margin: 3px 0 0; font-size: 12.5px; opacity: 0.92; }
 
 .ai-plan-cta {
-  margin-top: 12px;
+  margin-top: 13px;
   width: 100%;
-  height: 39px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.38);
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.14) 100%);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  color: #fff;
+  min-height: 50px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  border: 2px solid #ffffff;
+  background: linear-gradient(135deg, #ffffff 0%, #eff6ff 100%);
+  color: #0f172a;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 900;
   cursor: pointer;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.22);
-  transition: background 0.16s, transform 0.12s;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  box-shadow: 0 10px 26px rgba(2, 6, 23, 0.44), 0 0 0 1px rgba(37, 99, 235, 0.35);
+  transition: transform 0.12s, box-shadow 0.16s, filter 0.16s;
 }
-.ai-plan-cta:hover { background: rgba(255, 255, 255, 0.3); }
+.ai-plan-cta:hover { filter: brightness(0.98); box-shadow: 0 12px 30px rgba(2, 6, 23, 0.52); }
 .ai-plan-cta:active { transform: scale(0.985); }
+.ai-plan-cta-main { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.ai-plan-cta-title { font-size: 13.5px; font-weight: 900; color: #0f172a; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ai-plan-cta-sub { font-size: 10.8px; font-weight: 700; color: #1d4ed8; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ai-plan-cta-pill {
+  flex: none;
+  padding: 7px 11px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #2563eb 0%, #0284c7 100%);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 900;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.42);
+}
 
 .detail-subtabs { background: var(--surface); border-bottom: 1px solid var(--line); }
 .detail-subtabs-inner { max-width: var(--max-w); margin: 0 auto; padding: 0 12px; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
@@ -1911,6 +1925,203 @@ a { color: inherit; text-decoration: none; }
   font-size: 12px;
   line-height: 1.5;
 }
+
+/* Clearance Flights (땡처리 · 잔여석) */
+.tt-teaser {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, #f43f5e 38%, var(--line));
+  background: linear-gradient(135deg, color-mix(in srgb, #f43f5e 14%, var(--surface)) 0%, color-mix(in srgb, #f59e0b 10%, var(--surface)) 100%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+.tt-teaser-main { min-width: 0; }
+.tt-teaser-title { font-size: 12.5px; font-weight: 900; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tt-teaser-sub { font-size: 10.8px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+.tt-hero {
+  padding: 12px 13px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #be123c 0%, #ea580c 100%);
+  color: #fff;
+  margin-bottom: 12px;
+}
+.tt-card {
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.tt-card.steal { border-color: color-mix(in srgb, #f43f5e 42%, var(--line)); }
+.tt-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: start;
+}
+.tt-route { font-size: 14.5px; font-weight: 900; color: var(--ink); line-height: 1.25; }
+.tt-meta { font-size: 11px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+.tt-price { font-size: 17px; font-weight: 900; color: #f43f5e; text-align: right; white-space: nowrap; line-height: 1.15; }
+.tt-price.ok { color: var(--brand); }
+.tt-save { font-size: 10px; font-weight: 800; color: var(--good); text-align: right; white-space: nowrap; margin-top: 2px; }
+.tt-badges { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.tt-seat { font-size: 10px; font-weight: 900; padding: 2px 6px; border-radius: 999px; }
+.tt-seat.low { background: rgba(244, 63, 94, 0.16); color: #f43f5e; border: 1px solid rgba(244, 63, 94, 0.35); }
+.tt-seat.mid { background: rgba(16, 185, 129, 0.15); color: var(--good); border: 1px solid rgba(16, 185, 129, 0.3); }
+.tt-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.tt-agencies {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 8px;
+}
+.tt-ag-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: var(--surface-pill);
+  border: 1px solid var(--line);
+  min-width: 0;
+}
+.tt-ag-btn strong { font-size: 12px; font-weight: 800; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tt-ag-btn span { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Saved Plans Vault & Recommendation Ranking */
+.plan-vault {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  margin-bottom: 10px;
+  scrollbar-width: none;
+}
+.plan-vault::-webkit-scrollbar { display: none; }
+.pv-chip {
+  flex: none;
+  max-width: 210px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.pv-chip.active {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+}
+.pv-chip-txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-chip-del {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 900;
+  padding: 0 2px;
+  cursor: pointer;
+  line-height: 1;
+}
+.rank-card {
+  padding: 13px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  margin-bottom: 10px;
+}
+.rank-card.top1 {
+  border-color: #f59e0b;
+  background: linear-gradient(180deg, color-mix(in srgb, #f59e0b 9%, var(--surface)) 0%, var(--surface) 100%);
+}
+.rank-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 9px;
+  align-items: start;
+}
+.rank-medal { font-size: 22px; line-height: 1.1; font-weight: 900; min-width: 26px; text-align: center; }
+.rank-score { text-align: right; white-space: nowrap; }
+.rank-score strong { display: block; font-size: 19px; font-weight: 900; color: var(--brand); line-height: 1.1; }
+.rank-score small { font-size: 10px; color: var(--muted); font-weight: 700; }
+.rank-reason {
+  margin-top: 7px;
+  padding: 6px 9px;
+  border-radius: 10px;
+  background: var(--surface-pill);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-2);
+  line-height: 1.35;
+}
+.rank-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+.rank-metric {
+  padding: 7px 8px;
+  border-radius: 10px;
+  background: var(--surface-pill);
+  min-width: 0;
+}
+.rank-metric small { display: block; font-size: 9.5px; color: var(--muted); }
+.rank-metric strong { display: block; font-size: 12px; font-weight: 900; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+.rank-dims {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 10px;
+  margin-top: 9px;
+}
+.rank-dim-row { font-size: 10px; color: var(--muted); }
+.rank-dim-top { display: flex; justify-content: space-between; margin-bottom: 2px; }
+.rank-bar { height: 5px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.rank-bar-fill { height: 100%; border-radius: 999px; background: var(--brand); }
+
+/* Transit & Platform Guide inside Itinerary Timeline */
+.transit-box {
+  margin-top: 7px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-pill);
+  border: 1px solid color-mix(in srgb, var(--brand) 28%, var(--line));
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+.transit-box-row {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  gap: 5px;
+  margin-top: 2px;
+}
+.transit-box-row:first-child { margin-top: 0; }
+.transit-box-row b { color: var(--ink); font-weight: 800; font-size: 10.5px; }
+.transit-hop {
+  margin: -4px 0 6px 2px;
+  font-size: 10.5px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.transit-hop a { color: var(--brand); font-weight: 700; }
 .cal-fare { font-size: 9.5px; font-weight: 700; line-height: 1.1; }
 
 /* ===== Climate 12-Month Bar Chart ===== */
