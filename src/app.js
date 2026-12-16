@@ -1022,6 +1022,7 @@
       S.activePlanDay = day;
       syncActivePlanToSaved();
       persist();
+      updateHeaderBadges();
       closeModal();
       showToast(`📅 Day ${day} 일정에 담았습니다`);
       if (S.tab === 'plan') renderMain();
@@ -1404,7 +1405,7 @@
     const valueSection = `
       <section class="value-panel" aria-label="선택 날짜 가성비 여행지 추천">
         <div class="value-head">
-          <h2 class="value-title" style="white-space:nowrap;font-size:13.8px;">💎 가성비 TOP 5 · ${S.nights}박${S.nights + 1}일</h2>
+          <h2 class="value-title" style="white-space:nowrap;font-size:13.8px;">💵 가성비 TOP 5 · ${S.nights}박${S.nights + 1}일</h2>
           <label class="value-weather-toggle">
             <input type="checkbox" id="chkValWeather" ${S.valueWeatherOnly ? 'checked' : ''} style="accent-color:#34d399;margin:0;width:12px;height:12px;">
             ☀ 날씨좋은곳만
@@ -1639,7 +1640,7 @@
     `;
     const valueFold = foldBanner('ovsVal', {
       color: '#2563eb',
-      icon: '💎',
+      icon: '💵',
       title: `가성비 BEST TOP 5 · ${S.nights}박${S.nights + 1}일`,
       sub: topVal ? `1위 ${topVal.city.flag} ${topVal.city.name} · 1인 ${fmtWon(topVal.totalWithFoodPerPax)} (식비·보통 추정 포함)` : '항공·숙소·교통·식비 합산 순위',
       pill: `TOP ${Math.min(5, rankedBundles.length)}`,
@@ -1750,7 +1751,7 @@
     const domValueSection = `
       <section class="value-panel dom-theme" aria-label="국내 최고 가성비 여행지 TOP 5">
         <div class="value-head">
-          <h2 class="value-title" style="white-space:nowrap;font-size:13.8px;">💎 국내 가성비 TOP 5 · ${S.nights}박${S.nights + 1}일</h2>
+          <h2 class="value-title" style="white-space:nowrap;font-size:13.8px;">💵 국내 가성비 TOP 5 · ${S.nights}박${S.nights + 1}일</h2>
           <label class="value-weather-toggle">
             <input type="checkbox" id="chkDomValFest" ${S.domValFestOnly ? 'checked' : ''} style="accent-color:#fb7185;margin:0;width:12px;height:12px;">
             🎉 축제있는곳만
@@ -2094,7 +2095,7 @@
     `;
     const domValFold = foldBanner('domVal', {
       color: '#f43f5e',
-      icon: '💎',
+      icon: '💵',
       title: `국내 가성비 BEST TOP 5 · ${S.nights}박${S.nights + 1}일`,
       sub: topDomVal ? `1위 ${topDomVal.key} · 1인 ${fmtWon(topDomVal.totalWithFoodPerPax)} (식비·보통 추정 포함)` : '숙소·식비 합산 순위',
       pill: `TOP ${Math.min(5, domRanked.length)}`,
@@ -4883,6 +4884,16 @@
     } else {
       badge.hidden = true;
     }
+    const pBadge = $('#planTabBadge');
+    if (pBadge) {
+      const pCnt = S.savedPlans.length || ((S.plan && Array.isArray(S.plan.items) && S.plan.items.length) ? 1 : 0);
+      if (pCnt > 0) {
+        pBadge.hidden = false;
+        pBadge.textContent = pCnt > 99 ? '99+' : String(pCnt);
+      } else {
+        pBadge.hidden = true;
+      }
+    }
   }
 
   function applyTheme() {
@@ -4907,9 +4918,10 @@
       b.classList.toggle('active', b.dataset.tab === S.tab);
       if (b.dataset.tab === 'plan') {
         const lbl = b.querySelector('span:last-child');
-        if (lbl) lbl.textContent = S.savedPlans.length >= 2 ? `내 일정(${S.savedPlans.length})` : '내 일정';
+        if (lbl) lbl.textContent = '내 일정';
       }
     });
+    updateHeaderBadges();
 
     bindMainEvents();
     hydrateWeatherSlots(main);
