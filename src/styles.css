@@ -100,6 +100,9 @@ html, body {
   line-height: 1.48;
   letter-spacing: -0.018em;
   word-break: keep-all;
+  text-size-adjust: 100%;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior-x: none;
   font-variant-numeric: tabular-nums;
 }
 
@@ -392,6 +395,7 @@ a { color: inherit; text-decoration: none; }
 .main {
   width: 100%;
   max-width: var(--max-w);
+  overflow-x: clip;
   margin: 0 auto;
   padding: 10px 12px 24px;
   flex: 1;
@@ -574,6 +578,9 @@ a { color: inherit; text-decoration: none; }
 
 /* ===== Generic Card ===== */
 .card {
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-md);
@@ -973,13 +980,17 @@ a { color: inherit; text-decoration: none; }
 
 /* ===== City Grid Card (With Photo Thumbnail Support) ===== */
 .city-card {
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 15px;
   padding: 11px 12px;
-  display: flex;
+  display: grid;
+  grid-template-columns: 50px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
   cursor: pointer;
   box-shadow: var(--shadow-xs);
   transition: transform 0.14s, box-shadow 0.14s, border-color 0.14s;
@@ -1105,6 +1116,9 @@ a { color: inherit; text-decoration: none; }
 }
 
 .theme-card {
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 18px;
@@ -1117,22 +1131,28 @@ a { color: inherit; text-decoration: none; }
 
 .theme-title { font-size: 15px; font-weight: 900; display: flex; align-items: center; gap: 6px; }
 .theme-sub { font-size: 11.5px; color: var(--muted); }
-.theme-regions { display: flex; flex-direction: column; gap: 6px; }
+.theme-regions { display: flex; flex-direction: column; gap: 6px; width: 100%; }
 
+/* Use CSS Grid minmax(0,1fr) so long text inside <button> NEVER overflows on Android Chrome/Samsung */
 .theme-reg-btn {
+  appearance: none;
+  -webkit-appearance: none;
   width: 100%;
+  max-width: 100%;
+  overflow: hidden;
   border: 1px solid var(--line);
   background: var(--surface-2);
   border-radius: 11px;
-  padding: 8px 10px;
-  display: flex;
+  padding: 9px 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
   cursor: pointer;
   text-align: left;
   transition: border-color 0.14s, background 0.14s;
 }
+.theme-reg-btn > div:first-child { min-width: 0; overflow: hidden; }
 .theme-reg-btn:hover { border-color: var(--coral); background: var(--coral-soft); }
 
 /* ===== Buttons ===== */
@@ -1265,6 +1285,9 @@ a { color: inherit; text-decoration: none; }
 /* ===== Place Cards ===== */
 .item-list { display: flex; flex-direction: column; gap: 9px; }
 .place-card {
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 15px;
@@ -1274,7 +1297,7 @@ a { color: inherit; text-decoration: none; }
   gap: 8px;
   box-shadow: var(--shadow-xs);
 }
-.place-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.place-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: flex-start; gap: 8px; }
 .place-name { font-size: 14.5px; font-weight: 800; line-height: 1.32; }
 .place-loc { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
 .place-price { text-align: right; flex: none; }
@@ -1407,7 +1430,9 @@ a { color: inherit; text-decoration: none; }
   position: fixed;
   left: 0;
   right: 0;
-  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  width: 100%;
+  max-width: 100vw;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
   z-index: 50;
   display: flex;
   justify-content: center;

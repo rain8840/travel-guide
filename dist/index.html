@@ -115,6 +115,9 @@ html, body {
   line-height: 1.48;
   letter-spacing: -0.018em;
   word-break: keep-all;
+  text-size-adjust: 100%;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior-x: none;
   font-variant-numeric: tabular-nums;
 }
 
@@ -407,6 +410,7 @@ a { color: inherit; text-decoration: none; }
 .main {
   width: 100%;
   max-width: var(--max-w);
+  overflow-x: clip;
   margin: 0 auto;
   padding: 10px 12px 24px;
   flex: 1;
@@ -589,6 +593,9 @@ a { color: inherit; text-decoration: none; }
 
 /* ===== Generic Card ===== */
 .card {
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-md);
@@ -988,13 +995,17 @@ a { color: inherit; text-decoration: none; }
 
 /* ===== City Grid Card (With Photo Thumbnail Support) ===== */
 .city-card {
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 15px;
   padding: 11px 12px;
-  display: flex;
+  display: grid;
+  grid-template-columns: 50px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
   cursor: pointer;
   box-shadow: var(--shadow-xs);
   transition: transform 0.14s, box-shadow 0.14s, border-color 0.14s;
@@ -1120,6 +1131,9 @@ a { color: inherit; text-decoration: none; }
 }
 
 .theme-card {
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 18px;
@@ -1132,22 +1146,28 @@ a { color: inherit; text-decoration: none; }
 
 .theme-title { font-size: 15px; font-weight: 900; display: flex; align-items: center; gap: 6px; }
 .theme-sub { font-size: 11.5px; color: var(--muted); }
-.theme-regions { display: flex; flex-direction: column; gap: 6px; }
+.theme-regions { display: flex; flex-direction: column; gap: 6px; width: 100%; }
 
+/* Use CSS Grid minmax(0,1fr) so long text inside <button> NEVER overflows on Android Chrome/Samsung */
 .theme-reg-btn {
+  appearance: none;
+  -webkit-appearance: none;
   width: 100%;
+  max-width: 100%;
+  overflow: hidden;
   border: 1px solid var(--line);
   background: var(--surface-2);
   border-radius: 11px;
-  padding: 8px 10px;
-  display: flex;
+  padding: 9px 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
   cursor: pointer;
   text-align: left;
   transition: border-color 0.14s, background 0.14s;
 }
+.theme-reg-btn > div:first-child { min-width: 0; overflow: hidden; }
 .theme-reg-btn:hover { border-color: var(--coral); background: var(--coral-soft); }
 
 /* ===== Buttons ===== */
@@ -1280,6 +1300,9 @@ a { color: inherit; text-decoration: none; }
 /* ===== Place Cards ===== */
 .item-list { display: flex; flex-direction: column; gap: 9px; }
 .place-card {
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 15px;
@@ -1289,7 +1312,7 @@ a { color: inherit; text-decoration: none; }
   gap: 8px;
   box-shadow: var(--shadow-xs);
 }
-.place-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.place-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: flex-start; gap: 8px; }
 .place-name { font-size: 14.5px; font-weight: 800; line-height: 1.32; }
 .place-loc { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
 .place-price { text-align: right; flex: none; }
@@ -1422,7 +1445,9 @@ a { color: inherit; text-decoration: none; }
   position: fixed;
   left: 0;
   right: 0;
-  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  width: 100%;
+  max-width: 100vw;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
   z-index: 50;
   display: flex;
   justify-content: center;
@@ -1535,6 +1560,7 @@ a { color: inherit; text-decoration: none; }
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>
             </span>
             <span class="brand-name">여행 길잡이</span>
+            <span style="font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:999px;background:var(--brand-soft);color:var(--brand);">v3.1</span>
           </button>
           <div class="brand-actions">
             <button class="icon-btn" id="btnSavedQuick" type="button" title="찜한 여행지" aria-label="찜한 여행지">
@@ -3326,7 +3352,8 @@ a { color: inherit; text-decoration: none; }
         <h2 class="sec-title">📊 데이터 출처 및 수집 시각</h2>
       </div>
       <div class="notice">
-        <div><strong>원칙:</strong> 검증·수집된 가격과 공시 통계만 표시하며, 미수집 항목은 추정·보간하지 않고 '미수집'으로 표기합니다.</div>
+        <div><strong>앱 버전:</strong> v3.1 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
+        <div style="margin-top:4px;"><strong>원칙:</strong> 검증·수집된 가격과 공시 통계만 표시하며, 미수집 항목은 추정·보간하지 않고 '미수집'으로 표기합니다.</div>
         <div style="margin-top:6px;">
           • <strong>데이터 수집 시각:</strong> ${esc(D.meta?.at || '확인 불가')} ${liveApplied ? '(live.js 최신 자동갱신 적용됨)' : '(내장 검증 데이터 기준)'}<br>
           • <strong>해외 운임:</strong> 아비아세일즈 캐시 (ICN 출발 직항 1인 왕복 최저가, 실제 예약가와 차이 가능)<br>
@@ -4433,6 +4460,23 @@ a { color: inherit; text-decoration: none; }
         openDetail(tp, id);
       };
     });
+    const reloadBtn = $('#btnForceReload');
+    if (reloadBtn) {
+      reloadBtn.onclick = async () => {
+        showToast('캐시를 비우고 최신 버전을 불러옵니다...');
+        try {
+          if ('caches' in window) {
+            const keys = await caches.keys();
+            await Promise.all(keys.map((k) => caches.delete(k)));
+          }
+          if ('serviceWorker' in navigator) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map((r) => r.update().catch(() => {})));
+          }
+        } catch (_) {}
+        location.replace(location.pathname + '?v=' + Date.now());
+      };
+    }
   }
 
   /* =========================================================================
@@ -4609,7 +4653,15 @@ a { color: inherit; text-decoration: none; }
 </script>
   <script>
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+      let reloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!reloaded) { reloaded = true; location.reload(); }
+      });
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+          .then((reg) => reg.update().catch(() => {}))
+          .catch(() => {});
+      });
     }
   </script>
 </body>
