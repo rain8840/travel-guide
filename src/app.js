@@ -1363,10 +1363,10 @@
           ${photo ? `<img class="no1-photo" src="${esc(photo)}" alt="" loading="eager" onerror="this.remove()">` : ''}
           <div class="no1-scrim"></div>
           <div class="no1-glow"></div>
-          <span class="no1-wm">NOW</span>
+          <span class="no1-wm">AI PICK</span>
           <div class="no1-inner">
             <div class="no1-top">
-              <span class="no1-crown">✦ 여권부터 챙기세요</span>
+              <span class="no1-crown"><em class="no1-ai-tag">✦ AI PICK</em> 여권부터 챙기세요</span>
               <span class="no1-basis">${basis}</span>
             </div>
             <div class="no1-main">
@@ -1709,10 +1709,10 @@
         <section class="no1-banner dom" data-open-dom="${esc(domNo1.key)}" style="background:linear-gradient(135deg,${meta.theme[0]},${meta.theme[1]});" aria-label="오늘의 추천 국내 여행지">
           <div class="no1-scrim"></div>
           <div class="no1-glow"></div>
-          <span class="no1-wm">NOW</span>
+          <span class="no1-wm">AI PICK</span>
           <div class="no1-inner">
             <div class="no1-top">
-              <span class="no1-crown">✦ 짐부터 싸셔도 됩니다</span>
+              <span class="no1-crown"><em class="no1-ai-tag">✦ AI PICK</em> 짐부터 싸셔도 됩니다</span>
               <span class="no1-basis">${basis}</span>
             </div>
             <div class="no1-main">
