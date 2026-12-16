@@ -56,6 +56,47 @@
   const DOM_SEASONS = D.dom_seasons || {};
   const DOM_LIVE = D.dom_hotels_live || { meta: {}, by_key: {}, extra_value: {} };
   const JEJU_RENTAL = D.jeju_rental || {};
+  const EXTRAS = D.travel_extras || { meta: {}, fx_30d: {}, holidays: {} };
+
+  const DOM_COORDS = {
+    강릉: { lat: 37.7519, lng: 128.8761, marine: [37.79, 128.93] },
+    부산: { lat: 35.1796, lng: 129.0756, marine: [35.15, 129.16] },
+    제주: { lat: 33.4996, lng: 126.5312, marine: [33.51, 126.52] },
+    서울: { lat: 37.5665, lng: 126.9780 },
+    속초: { lat: 38.2070, lng: 128.5918, marine: [38.20, 128.62] },
+    경주: { lat: 35.8562, lng: 129.2247 },
+    전주: { lat: 35.8242, lng: 127.1480 },
+    여수: { lat: 34.7604, lng: 127.6622, marine: [34.73, 127.76] },
+    통영: { lat: 34.8544, lng: 128.4332, marine: [34.81, 128.45] },
+    춘천: { lat: 37.8813, lng: 127.7298 },
+    대구: { lat: 35.8714, lng: 128.6014 },
+    인천: { lat: 37.4563, lng: 126.7052, marine: [37.44, 126.37] },
+    아산: { lat: 36.7898, lng: 127.0018 },
+    충주: { lat: 36.9910, lng: 127.9259 },
+    남해: { lat: 34.8377, lng: 127.8924, marine: [34.72, 127.99] },
+    양양: { lat: 38.0754, lng: 128.6189, marine: [38.07, 128.67] },
+    평창: { lat: 37.3705, lng: 128.3900 },
+    가평: { lat: 37.8315, lng: 127.5095 },
+    화천: { lat: 38.1062, lng: 127.7082 },
+    정선: { lat: 37.3806, lng: 128.6608 },
+    담양: { lat: 35.3211, lng: 126.9882 },
+    무주: { lat: 36.0068, lng: 127.6608 },
+  };
+  const OVS_INFO = {
+    TYO: { cc: 'JP', tz: 'Asia/Tokyo', diffH: 0, volt: '100V (A·돼지코 필수)', flight: '약 2시간 20분', emg: '경찰 110 · 구급 119' },
+    OSA: { cc: 'JP', tz: 'Asia/Tokyo', diffH: 0, volt: '100V (A·돼지코 필수)', flight: '약 1시간 50분', emg: '경찰 110 · 구급 119' },
+    FUK: { cc: 'JP', tz: 'Asia/Tokyo', diffH: 0, volt: '100V (A·돼지코 필수)', flight: '약 1시간 25분', emg: '경찰 110 · 구급 119' },
+    SPK: { cc: 'JP', tz: 'Asia/Tokyo', diffH: 0, volt: '100V (A·돼지코 필수)', flight: '약 2시간 45분', emg: '경찰 110 · 구급 119' },
+    OKA: { cc: 'JP', tz: 'Asia/Tokyo', diffH: 0, volt: '100V (A·돼지코 필수)', flight: '약 2시간 20분', emg: '경찰 110 · 구급 119', marine: [26.21, 127.65] },
+    TPE: { cc: 'TW', tz: 'Asia/Taipei', diffH: -1, volt: '110V (A·돼지코 필수)', flight: '약 2시간 35분', emg: '경찰 110 · 구급 119' },
+    DAD: { cc: 'VN', tz: 'Asia/Ho_Chi_Minh', diffH: -2, volt: '220V (대부분 호환)', flight: '약 4시간 40분', emg: '경찰 113 · 구급 115', marine: [16.06, 108.28] },
+    BKK: { cc: 'TH', tz: 'Asia/Bangkok', diffH: -2, volt: '220V (대부분 호환)', flight: '약 5시간 45분', emg: '관광경찰 1155 · 구급 1669' },
+    CEB: { cc: 'PH', tz: 'Asia/Manila', diffH: -1, volt: '220V (A·C 멀티 권장)', flight: '약 4시간 30분', emg: '긴급 911', marine: [10.29, 124.02] },
+    HKG: { cc: 'HK', tz: 'Asia/Hong_Kong', diffH: -1, volt: '220V (G·3구 어댑터 필수)', flight: '약 3시간 40분', emg: '긴급 999' },
+    SIN: { cc: 'SG', tz: 'Asia/Singapore', diffH: -1, volt: '230V (G·3구 어댑터 필수)', flight: '약 6시간 20분', emg: '경찰 999 · 구급 995' },
+    SHA: { cc: 'CN', tz: 'Asia/Shanghai', diffH: -1, volt: '220V (A·C 멀티 권장)', flight: '약 2시간', emg: '경찰 110 · 구급 120' },
+    TAO: { cc: 'CN', tz: 'Asia/Shanghai', diffH: -1, volt: '220V (A·C 멀티 권장)', flight: '약 1시간 30분', emg: '경찰 110 · 구급 120' },
+  };
   const DOM_TOP3 = DOM_CUR.popular_top3 || ['제주', '부산', '강릉'];
   const FEST_2050_LIST = DOM_CUR.fest_2050_titles || [];
   const FEST_2050_SET = new Set(FEST_2050_LIST);
@@ -831,7 +872,25 @@
     tag.textContent = S.date ? `${fmtDateShort(S.date)}` : '검색';
   }
 
+  function getHolidayList(cc) {
+    return (EXTRAS.holidays && EXTRAS.holidays.countries && EXTRAS.holidays.countries[cc]) || [];
+  }
+
+  function getHolidayMap(cc) {
+    return new Map(getHolidayList(cc).map((x) => [x.d, x.n]));
+  }
+
   function openSearchSheet() {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const seenHolName = new Set();
+    const upcomingKrHol = getHolidayList('KR').filter((h) => {
+      if (h.d < todayIso) return false;
+      const key = h.d.slice(0, 7) + ':' + h.n;
+      if (seenHolName.has(key)) return false;
+      seenHolName.add(key);
+      return true;
+    }).slice(0, 5);
+
     openModal('어디로, 언제 떠나시나요?', `
       <div class="field">
         <label>통합 검색 (도시 · 숙소 · 맛집 · 즐길거리 · 축제)</label>
@@ -841,6 +900,14 @@
 
       <div style="border-top:1px solid var(--line);padding-top:14px;">
         <div style="font-size:13px;font-weight:800;margin-bottom:10px;">여행 날짜 · 일정 설정</div>
+        ${upcomingKrHol.length ? `
+          <div style="margin-bottom:10px;">
+            <div style="font-size:11px;color:var(--muted);font-weight:700;margin-bottom:5px;">🇰🇷 다가오는 공휴일 빠른 선택 (Nager.Date)</div>
+            <div class="chip-strip">
+              ${upcomingKrHol.map((h) => `<button class="chip coral" type="button" data-quickhol="${esc(h.d)}" style="font-size:11px;">${fmtDateShort(h.d)} ${esc(h.n)}</button>`).join('')}
+            </div>
+          </div>
+        ` : ''}
         <div class="form-grid">
           <div class="field">
             <label>출발일 (선택)</label>
@@ -951,6 +1018,14 @@
       });
     };
     inp.addEventListener('input', runSearch);
+    $('#modalBody').querySelectorAll('[data-quickhol]').forEach((b) => {
+      b.onclick = () => {
+        const dt = b.dataset.quickhol;
+        $('#inpDate').value = dt;
+        if (MONTHS.includes(dt.slice(0, 7))) $('#inpMonth').value = dt.slice(0, 7);
+        showToast(`${fmtDateShort(dt)} 선택됨 — [적용하기]를 누르세요`);
+      };
+    });
 
     $('#btnResetDate').onclick = () => {
       S.date = '';
@@ -973,7 +1048,7 @@
       } else {
         S.month = mo;
       }
-      S.plan.days = Math.max(S.nights, 1);
+      S.plan.days = Math.max(S.nights + 1, 1);
       persist();
       updateSearchPill();
       renderAll();
@@ -2240,7 +2315,7 @@
         <h2 class="sec-title">📊 데이터 출처 및 수집 시각</h2>
       </div>
       <div class="notice">
-        <div><strong>앱 버전:</strong> v4.2 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
+        <div><strong>앱 버전:</strong> v4.3 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
         <div style="margin-top:4px;"><strong>원칙:</strong> 검증·수집된 가격과 공시 통계만 표시하며, 미수집 항목은 추정·보간하지 않고 '미수집'으로 표기합니다.</div>
         <div style="margin-top:6px;">
           • <strong>데이터 수집 시각:</strong> ${esc(D.meta?.at || '확인 불가')} ${liveApplied ? '(live.js 최신 자동갱신 적용됨)' : '(내장 검증 데이터 기준)'}<br>
@@ -2248,7 +2323,9 @@
           • <strong>해외 숙소(13개 도시):</strong> ${esc(OVS_HOTELS_META.source || 'Xotelo API')} (${esc(OVS_HOTELS_META.collected_at || '')}, ${esc(OVS_HOTELS_META.chk_in || '')}~${esc(OVS_HOTELS_META.chk_out || '')} 표본)<br>
           • <strong>해외 즐길거리(78곳):</strong> 13개 도시×6곳 (${esc(D.ovs_spots_meta?.verified_at || '2026-12-16')}, 입장료·운영시간은 구글맵·클룩 실시간 확인)<br>
           • <strong>해외 교통비(대략):</strong> ${esc(D.ovs_costs_meta?.transit_source || '각 도시 공식 공항철도·지하철·1일권 요금')}<br>
-          • <strong>실시간 환율 · 일기예보:</strong> ExchangeRate-API (open.er-api.com) · Open-Meteo (api.open-meteo.com) — API 키 불필요 공식 무료 공개 API<br>
+          • <strong>실시간 환율 · 30일 추이:</strong> ExchangeRate-API (실시간) · Frankfurter API / ECB (8개 통화 30일 추이, VND·TWD 미지원, 매일 07:13 갱신)<br>
+          • <strong>실시간 날씨 · 미세먼지 · 바다:</strong> Open-Meteo Forecast · Air Quality(PM10/PM2.5, 환경부 등급) · Marine(해안 12곳 파고·수온) — 35개 도시 실시간<br>
+          • <strong>공휴일 (한국·해외 6개국):</strong> Nager.Date API (KR·JP·CN·VN·PH·HK·SG, 대만·태국 미지원, 매일 07:13 갱신)<br>
           • <strong>평년 날씨:</strong> WMO 세계기상정보서비스 · 일본 JMA · 홍콩 HKO · 대만 CWA · 필리핀 PAGASA 1991–2020 평년값<br>
           • <strong>인기 나라:</strong> BC카드 해외 소비 통계 (2025.1~2026.6)<br>
           • <strong>해외 맛집:</strong> Google Maps 리뷰 평점 범위 · 미슐랭 가이드(스타/빕구르망) · 디앤핑 교차 검증 (${esc(D.ovs_food_meta?.verified_at || '2026-12-16')})<br>
@@ -2348,7 +2425,11 @@
 
       if (subtab === 'flight') bodyEl.innerHTML = renderOvsFlightTab(id, c, fs);
       else if (subtab === 'act') bodyEl.innerHTML = renderOvsActTab(id, c);
-      else if (subtab === 'climate') { bodyEl.innerHTML = renderOvsClimateTab(id, c); loadLiveWeather(id, c); }
+      else if (subtab === 'climate') {
+        bodyEl.innerHTML = renderOvsClimateTab(id, c);
+        const oi = OVS_INFO[id] || {};
+        loadLiveWeather(`ovs:${id}`, c.lat, c.lng, { tz: oi.tz, marine: oi.marine || null, isOvs: true });
+      }
       else if (subtab === 'stay') bodyEl.innerHTML = renderOvsStayTab(id, c);
       else bodyEl.innerHTML = renderOvsGuideTab(id, c);
 
@@ -2384,7 +2465,8 @@
       const tabs = [
         { k: 'stay', l: `🏨 숙소 3종 (${totalStayCnt})` },
         { k: 'food', l: `🍽 맛집 (${totalFoodCnt})` },
-        { k: 'act', l: id === '제주' ? `🚗 렌터카·즐길` : `⭐ 즐길거리·주차` },
+        { k: 'act', l: id === '제주' ? `🚗 렌터카·즐길` : `⭐ 즐길·주차` },
+        { k: 'weather', l: `☀ 날씨` },
         { k: 'fest', l: `🎉 축제 (${fests.length})` },
       ];
       tabsEl.innerHTML = tabs.map((t) => `<button class="subtab ${subtab === t.k ? 'active' : ''}" data-subtab="${t.k}" type="button">${t.l}</button>`).join('');
@@ -2392,6 +2474,11 @@
       if (subtab === 'stay') bodyEl.innerHTML = renderDomStayTab(id, stays);
       else if (subtab === 'food') bodyEl.innerHTML = renderDomFoodTab(id, foods);
       else if (subtab === 'act') bodyEl.innerHTML = renderDomActTab(id, thInfo);
+      else if (subtab === 'weather') {
+        bodyEl.innerHTML = renderDomWeatherTab(id);
+        const dc = DOM_COORDS[id];
+        if (dc) loadLiveWeather(`dom:${id}`, dc.lat, dc.lng, { tz: 'Asia/Seoul', marine: dc.marine || null, isOvs: false });
+      }
       else bodyEl.innerHTML = renderDomFestTab(id, fests);
 
       bindDetailEvents('dom', id, id);
@@ -2413,10 +2500,18 @@
     const p25 = prices.length ? prices[Math.floor(prices.length * 0.25)] : 0;
     const p75 = prices.length ? prices[Math.floor(prices.length * 0.75)] : 0;
 
+    const oi = OVS_INFO[code] || {};
+    const krHolMap = getHolidayMap('KR');
+    const locHolMap = oi.cc ? getHolidayMap(oi.cc) : new Map();
+    const ymPrefix = `${Y}-${String(M).padStart(2, '0')}`;
+    const krMonthHols = getHolidayList('KR').filter((h) => h.d.startsWith(ymPrefix));
+    const locMonthHols = oi.cc ? getHolidayList(oi.cc).filter((h) => h.d.startsWith(ymPrefix)) : [];
+    const locUnsupported = oi.cc === 'TW' || oi.cc === 'TH';
+
     let cells = '';
     for (let i = 0; i < firstDow; i++) cells += `<div class="cal-cell empty"></div>`;
     for (let day = 1; day <= lastDay; day++) {
-      const ds = `${Y}-${String(M).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const ds = `${ymPrefix}-${String(day).padStart(2, '0')}`;
       const p = fareMap.get(ds);
       let cls = 'no-data';
       if (p) {
@@ -2426,8 +2521,15 @@
         else cls = 'tier-mid';
       }
       const isSel = chosenDate === ds;
+      const krH = krHolMap.get(ds);
+      const locH = locHolMap.get(ds);
+      const tipParts = [ds];
+      if (krH) tipParts.push(`한국: ${krH}`);
+      if (locH) tipParts.push(`현지: ${locH}`);
       cells += `
-        <button class="cal-cell ${cls} ${isSel ? 'selected' : ''}" type="button" data-pick-date="${ds}">
+        <button class="cal-cell ${cls} ${isSel ? 'selected' : ''} ${krH ? 'is-kr-hol' : ''}" type="button" data-pick-date="${ds}" title="${esc(tipParts.join(' · '))}">
+          ${krH ? '<span class="cal-hol-dot" aria-hidden="true"></span>' : ''}
+          ${locH ? '<span class="cal-hol-dot local" aria-hidden="true"></span>' : ''}
           <span class="cal-day">${day}</span>
           <span class="cal-fare">${p ? fmtMan(p) : '-'}</span>
         </button>
@@ -2471,16 +2573,44 @@
           <span class="legend-dot"><i style="background:var(--good);"></i>최저가일</span>
           <span class="legend-dot"><i style="background:var(--good-soft);border:1px solid var(--good);"></i>저렴 (하위25%)</span>
           <span class="legend-dot"><i style="background:var(--high-soft);border:1px solid var(--high);"></i>높음 (상위25%)</span>
+          <span class="legend-dot"><i style="background:#f43f5e;"></i>한국 공휴일</span>
+          ${!locUnsupported && oi.cc ? `<span class="legend-dot"><i style="background:#f59e0b;"></i>현지 공휴일</span>` : ''}
         </div>
         <div class="cal-grid">
           <div class="cal-dow sun">일</div><div class="cal-dow">월</div><div class="cal-dow">화</div>
           <div class="cal-dow">수</div><div class="cal-dow">목</div><div class="cal-dow">금</div><div class="cal-dow sat">토</div>
           ${cells}
         </div>
+        ${(krMonthHols.length || locMonthHols.length || locUnsupported) ? `
+          <div style="margin-top:10px;font-size:11.5px;color:var(--muted);line-height:1.5;padding:8px 10px;border-radius:10px;background:var(--surface-pill);border:1px solid var(--line);">
+            ${krMonthHols.length ? `<div><strong style="color:#f43f5e;">🇰🇷 한국 공휴일:</strong> ${krMonthHols.map((h) => `${Number(h.d.slice(8))}일 ${esc(h.n)}`).join(' · ')}</div>` : ''}
+            ${locMonthHols.length ? `<div><strong style="color:#f59e0b;">🌏 현지 공휴일 (${esc(c.country)}):</strong> ${locMonthHols.map((h) => `${Number(h.d.slice(8))}일 ${esc(h.n)}`).join(' · ')} <span style="font-size:10.5px;">(혼잡·휴무 주의)</span></div>` : (locUnsupported ? `<div><strong>🌏 현지 공휴일:</strong> ${esc(c.country)}은 Nager.Date 미지원</div>` : '')}
+          </div>
+        ` : ''}
         <div class="notice" style="margin-top:12px;">
           출처: 아비아세일즈 캐시(${esc(D.meta?.at || '')}, ICN→${c.airport} 직항 1인 왕복). 달력 날짜를 누르면 위 예약 버튼 날짜가 즉시 바뀝니다.
         </div>
       </div>
+    `;
+  }
+
+  function formatLocalClock(tz) {
+    try {
+      return new Intl.DateTimeFormat('ko-KR', { timeZone: tz, month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
+    } catch (_) {
+      return '확인 불가';
+    }
+  }
+
+  function renderDomWeatherTab(key) {
+    const dc = DOM_COORDS[key];
+    return `
+      <div id="liveWeatherBox" class="card" style="margin-bottom:12px;">
+        <div style="font-size:13px;color:var(--muted);">🌤 ${esc(key)} 실시간 날씨·미세먼지·5일 예보를 불러오는 중... (Open-Meteo)</div>
+      </div>
+      <p class="sec-sub" style="margin:0;font-size:11px;">
+        출처: Open-Meteo Forecast · Air Quality${dc && dc.marine ? ' · Marine (해안 파고·수온)' : ''} · 미세먼지 등급은 대한민국 환경부 기준(PM10/PM2.5).
+      </p>
     `;
   }
 
@@ -2489,11 +2619,26 @@
     const maxT = Math.max(...c.tmax, 35);
     const cl = getCityClimate(code, S.month);
     const idealMonths = c.tmax.map((t, i) => (t >= 18 && t <= 34 && c.rain[i] <= 150 ? `${i + 1}월` : null)).filter(Boolean);
+    const oi = OVS_INFO[code];
+    const diffTxt = oi ? (oi.diffH === 0 ? '한국과 동일' : `한국보다 ${Math.abs(oi.diffH)}시간 느림`) : '';
+    const infoCard = oi ? `
+      <div class="card" style="margin-bottom:14px;">
+        <div style="font-size:13.5px;font-weight:900;margin-bottom:8px;">🧳 ${esc(c.name)} 현지 필수 정보</div>
+        <div class="wx-metrics" style="margin-bottom:0;">
+          <div class="wx-metric"><small>🕐 현재 현지시각 (${esc(diffTxt)})</small><strong>${esc(formatLocalClock(oi.tz))}</strong></div>
+          <div class="wx-metric"><small>🔌 전압 · 플러그</small><strong>${esc(oi.volt)}</strong></div>
+          <div class="wx-metric"><small>✈ 직항 비행 (인천 기준 참고)</small><strong>${esc(oi.flight)}</strong></div>
+          <div class="wx-metric"><small>🚨 현지 긴급전화</small><strong>${esc(oi.emg)}</strong></div>
+        </div>
+        <div style="font-size:11px;color:var(--muted);margin-top:7px;">외교부 영사콜센터 (24시간): <strong>+82-2-3210-0404</strong></div>
+      </div>
+    ` : '';
 
     return `
       <div id="liveWeatherBox" class="card" style="margin-bottom:14px;">
-        <div style="font-size:13px;color:var(--muted);">🌤 실시간 현지 날씨·5일 예보를 불러오는 중... (Open-Meteo)</div>
+        <div style="font-size:13px;color:var(--muted);">🌤 실시간 현지 날씨·미세먼지·5일 예보를 불러오는 중... (Open-Meteo)</div>
       </div>
+      ${infoCard}
 
       <div class="card" style="margin-bottom:14px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
@@ -4284,8 +4429,57 @@
       .catch(() => {});
   }
 
+  function renderFxSparkline(vals, color) {
+    if (!vals || vals.length < 2) return '';
+    const w = 220;
+    const h = 38;
+    const lo = Math.min(...vals);
+    const hi = Math.max(...vals);
+    const span = hi - lo || 1;
+    const pts = vals.map((v, i) => {
+      const x = (i / (vals.length - 1)) * w;
+      const y = h - 4 - ((v - lo) / span) * (h - 8);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(' ');
+    const last = pts.split(' ').pop().split(',');
+    return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" style="display:block;overflow:visible;" aria-hidden="true">
+      <polyline fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${pts}"/>
+      <circle cx="${last[0]}" cy="${last[1]}" r="3.2" fill="${color}"/>
+    </svg>`;
+  }
+
+  function renderFxTrendHtml(code) {
+    const series = (EXTRAS.fx_30d && EXTRAS.fx_30d.series) || {};
+    const s = series[code];
+    if (!s) {
+      return `<div class="fx-trend-box" style="font-size:11.5px;color:var(--muted);"><strong>${esc(code)} 30일 추이:</strong> ECB(Frankfurter) 미지원 통화로 실시간 환율만 표시합니다.</div>`;
+    }
+    const sig = s.signal === 'low'
+      ? { txt: '📉 30일 저점권', cls: 'good', col: '#10b981' }
+      : s.signal === 'high'
+      ? { txt: '📈 30일 고점권', cls: 'coral', col: '#f43f5e' }
+      : { txt: '➡ 30일 평균권', cls: '', col: '#3b82f6' };
+    const f = (v) => v >= 100 ? Math.round(v).toLocaleString('ko-KR') : v.toFixed(2);
+    return `
+      <div class="fx-trend-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+          <span style="font-size:11.5px;font-weight:800;">📊 ${esc(code)}(${s.unit.toLocaleString()}) 30일 추이</span>
+          <span class="badge ${sig.cls}" style="font-size:10.5px;">${sig.txt} (${s.pos}%)</span>
+        </div>
+        ${renderFxSparkline(s.vals, sig.col)}
+        <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);margin-top:3px;">
+          <span>최저 ${f(s.min)}원</span>
+          <span>평균 ${f(s.avg)}원</span>
+          <span>최고 ${f(s.max)}원</span>
+        </div>
+        <div style="font-size:10px;color:var(--muted);margin-top:3px;">출처: Frankfurter/ECB (${esc(s.start)}~${esc(s.end)} · 매일 갱신)</div>
+      </div>
+    `;
+  }
+
   function openFxModal() {
-    openModal('💱 간편 환율 계산기 · 오늘의 환율', `
+    const fxSeries = (EXTRAS.fx_30d && EXTRAS.fx_30d.series) || {};
+    openModal('💱 간편 환율 계산기 · 30일 추이', `
       <div class="notice">
         <strong>출처:</strong> ExchangeRate-API (${esc(FX.updated)}) · ${FX.isLive ? '실시간 갱신됨' : '내장 검증 기준환율'}
       </div>
@@ -4305,13 +4499,17 @@
         <label>원화 (KRW) 환산 — 직접 입력 시 역계산</label>
         <input class="input" id="fxInpKrw" type="number" min="0" step="1000" value="${Math.round(krwPerUnit('JPY', 10000))}">
       </div>
+      <div id="fxTrendWrap">${renderFxTrendHtml('JPY')}</div>
       <div style="font-size:13px;font-weight:800;margin-top:4px;">주요 10개 통화 한눈에</div>
-      <table class="cmp-table" style="font-size:12.5px;">
-        <thead><tr><th>통화</th><th>기준</th><th>원화 (KRW)</th></tr></thead>
+      <table class="cmp-table" style="font-size:12px;">
+        <thead><tr><th>통화</th><th>기준</th><th>원화</th><th>30일</th></tr></thead>
         <tbody>
           ${FX_LIST.map((f) => {
             const v = krwPerUnit(f.code, f.unit);
-            return `<tr><td>${f.flag} ${f.code} (${f.name})</td><td>${f.unit.toLocaleString()}</td><td><strong>${v.toFixed(v >= 100 ? 0 : 2)}원</strong></td></tr>`;
+            const s = fxSeries[f.code];
+            const tag = s ? (s.signal === 'low' ? '<span style="color:#10b981;font-weight:800;">저점</span>' : s.signal === 'high' ? '<span style="color:#f43f5e;font-weight:800;">고점</span>' : '평균') : '<span style="color:var(--muted);">-</span>';
+            const fmtV = v >= 100 ? Math.round(v).toLocaleString('ko-KR') : v.toFixed(2);
+            return `<tr><td>${f.flag} ${f.code}</td><td>${f.unit.toLocaleString()}</td><td><strong>${fmtV}원</strong></td><td>${tag}</td></tr>`;
           }).join('')}
         </tbody>
       </table>
@@ -4319,7 +4517,11 @@
     const sel = $('#fxSelCode');
     const inpF = $('#fxInpForeign');
     const inpK = $('#fxInpKrw');
-    const toKrw = () => { inpK.value = Math.round(krwPerUnit(sel.value, Number(inpF.value) || 0)); };
+    const trendWrap = $('#fxTrendWrap');
+    const toKrw = () => {
+      inpK.value = Math.round(krwPerUnit(sel.value, Number(inpF.value) || 0));
+      if (trendWrap) trendWrap.innerHTML = renderFxTrendHtml(sel.value);
+    };
     const toForeign = () => {
       const rate1 = krwPerUnit(sel.value, 1);
       inpF.value = rate1 ? (Math.round(((Number(inpK.value) || 0) / rate1) * 100) / 100) : 0;
@@ -4339,45 +4541,98 @@
     return '⛈ 뇌우';
   };
 
-  function loadLiveWeather(code, c) {
+  function krAqGrade(pm10, pm25) {
+    const g10 = pm10 == null ? 0 : pm10 <= 30 ? 1 : pm10 <= 80 ? 2 : pm10 <= 150 ? 3 : 4;
+    const g25 = pm25 == null ? 0 : pm25 <= 15 ? 1 : pm25 <= 35 ? 2 : pm25 <= 75 ? 3 : 4;
+    const g = Math.max(g10, g25);
+    return g === 1 ? { txt: '좋음', col: '#10b981' }
+      : g === 2 ? { txt: '보통', col: '#3b82f6' }
+      : g === 3 ? { txt: '나쁨', col: '#f59e0b' }
+      : g === 4 ? { txt: '매우나쁨', col: '#ef4444' }
+      : { txt: '미확인', col: 'var(--muted)' };
+  }
+
+  function loadLiveWeather(cacheKey, lat, lng, opts = {}) {
     const box = $('#liveWeatherBox');
-    if (!box || !c.lat || !c.lng) return;
-    const draw = (w) => {
+    if (!box || lat == null || lng == null) return;
+    box.dataset.wxKey = cacheKey;
+
+    const draw = (bundle) => {
       const el = $('#liveWeatherBox');
-      if (!el) return;
+      if (!el || el.dataset.wxKey !== cacheKey) return;
+      const w = bundle.w || {};
+      const aq = bundle.aq && bundle.aq.current ? bundle.aq.current : null;
+      const mar = bundle.mar && bundle.mar.current ? bundle.mar.current : null;
       const cur = w.current || {};
       const dl = w.daily || {};
+      const sr = (dl.sunrise && dl.sunrise[0]) ? dl.sunrise[0].slice(11, 16) : '';
+      const ss = (dl.sunset && dl.sunset[0]) ? dl.sunset[0].slice(11, 16) : '';
+      const pm10 = aq && aq.pm10 != null ? Math.round(aq.pm10) : null;
+      const pm25 = aq && aq.pm2_5 != null ? Math.round(aq.pm2_5) : null;
+      const aqG = krAqGrade(pm10, pm25);
+
+      const metrics = [];
+      if (cur.apparent_temperature != null || cur.relative_humidity_2m != null) {
+        const parts = [];
+        if (cur.apparent_temperature != null) parts.push(`체감 ${Math.round(cur.apparent_temperature)}°`);
+        if (cur.relative_humidity_2m != null) parts.push(`습도 ${Math.round(cur.relative_humidity_2m)}%`);
+        metrics.push(`<div class="wx-metric"><small>🌡 체감 · 습도</small><strong>${parts.join(' · ')}</strong></div>`);
+      }
+      if (pm10 != null || pm25 != null) {
+        metrics.push(`<div class="wx-metric"><small>😷 미세먼지 (환경부)</small><strong><span style="color:${aqG.col};">${aqG.txt}</span> · ${pm10 ?? '-'}/${pm25 ?? '-'}</strong></div>`);
+      }
+      if (sr && ss) {
+        metrics.push(`<div class="wx-metric"><small>🌅 일출 · 🌇 일몰</small><strong>${sr} · ${ss}</strong></div>`);
+      }
+      if (mar && (mar.wave_height != null || mar.sea_surface_temperature != null)) {
+        const mp = [];
+        if (mar.wave_height != null) mp.push(`파고 ${Number(mar.wave_height).toFixed(1)}m`);
+        if (mar.sea_surface_temperature != null) mp.push(`수온 ${Number(mar.sea_surface_temperature).toFixed(1)}°C`);
+        metrics.push(`<div class="wx-metric"><small>🌊 실시간 바다</small><strong>${mp.join(' · ')}</strong></div>`);
+      } else if (cur.wind_speed_10m != null) {
+        metrics.push(`<div class="wx-metric"><small>💨 현재 풍속</small><strong>${Math.round(cur.wind_speed_10m)} km/h</strong></div>`);
+      }
+
       el.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:9px;">
           <div>
-            <div style="font-size:11.5px;color:var(--good);font-weight:800;">● 실시간 현지 날씨 (Open-Meteo)</div>
+            <div style="font-size:11px;color:var(--good);font-weight:800;">● 실시간 ${opts.isOvs ? '현지 ' : ''}날씨 · 대기질 (Open-Meteo)</div>
             <div style="font-size:21px;font-weight:900;">${Math.round(cur.temperature_2m)}°C · ${WMO_ICON(cur.weather_code)}</div>
           </div>
           <span class="badge good">5일 예보</span>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;text-align:center;">
+        ${metrics.length ? `<div class="wx-metrics">${metrics.join('')}</div>` : ''}
+        <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;text-align:center;">
           ${(dl.time || []).slice(0, 5).map((dt, i) => `
-            <div style="background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:7px 4px;font-size:11px;">
+            <div style="background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:7px 2px;font-size:10.5px;">
               <div style="font-weight:700;color:var(--muted);">${fmtDateShort(dt)}</div>
               <div style="font-size:13px;margin:2px 0;">${WMO_ICON(dl.weather_code[i]).split(' ')[0]}</div>
-              <div style="font-weight:800;">${Math.round(dl.temperature_2m_max[i])}° / <span style="color:var(--muted);">${Math.round(dl.temperature_2m_min[i])}°</span></div>
-              ${dl.precipitation_sum[i] > 0 ? `<div style="color:var(--brand);font-size:10px;">💧${Math.round(dl.precipitation_sum[i])}mm</div>` : ''}
+              <div style="font-weight:800;">${Math.round(dl.temperature_2m_max[i])}°/<span style="color:var(--muted);">${Math.round(dl.temperature_2m_min[i])}°</span></div>
+              ${dl.precipitation_probability_max && dl.precipitation_probability_max[i] >= 20 ? `<div style="color:var(--brand);font-size:9.5px;">💧${Math.round(dl.precipitation_probability_max[i])}%</div>` : ''}
             </div>
           `).join('')}
         </div>
       `;
     };
-    if (weatherCache.has(code)) { draw(weatherCache.get(code)); return; }
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${c.lat}&longitude=${c.lng}&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=auto&forecast_days=5`;
-    fetch(url)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((w) => {
-        if (w && w.current) { weatherCache.set(code, w); draw(w); }
-        else if ($('#liveWeatherBox')) $('#liveWeatherBox').innerHTML = `<div style="font-size:12.5px;color:var(--muted);">실시간 날씨를 불러오지 못했습니다. 아래 1991–2020 평년값을 참고하세요.</div>`;
-      })
-      .catch(() => {
-        if ($('#liveWeatherBox')) $('#liveWeatherBox').innerHTML = `<div style="font-size:12.5px;color:var(--muted);">오프라인 상태입니다. 아래 1991–2020 평년값을 참고하세요.</div>`;
-      });
+
+    if (weatherCache.has(cacheKey)) { draw(weatherCache.get(cacheKey)); return; }
+    const fUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset&timezone=auto&forecast_days=5`;
+    const aqUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lng}&current=pm10,pm2_5&timezone=auto`;
+    const mUrl = opts.marine ? `https://marine-api.open-meteo.com/v1/marine?latitude=${opts.marine[0]}&longitude=${opts.marine[1]}&current=wave_height,sea_surface_temperature&timezone=auto` : null;
+    const safeFetch = (u) => u ? fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null) : Promise.resolve(null);
+
+    Promise.all([safeFetch(fUrl), safeFetch(aqUrl), safeFetch(mUrl)]).then(([w, aq, mar]) => {
+      if (w && w.current) {
+        const bundle = { w, aq, mar };
+        weatherCache.set(cacheKey, bundle);
+        draw(bundle);
+      } else {
+        const el = $('#liveWeatherBox');
+        if (el && el.dataset.wxKey === cacheKey) {
+          el.innerHTML = `<div style="font-size:12.5px;color:var(--muted);">실시간 날씨를 불러오지 못했습니다. ${opts.isOvs ? '아래 1991–2020 평년값을 참고하세요.' : '네트워크 상태를 확인해 주세요.'}</div>`;
+        }
+      }
+    });
   }
 
   /* =========================================================================
