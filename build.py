@@ -69,6 +69,8 @@ def build():
     dom_spots = json.loads(dom_spots_path.read_text(encoding="utf-8")) if dom_spots_path.exists() else {"meta": {}, "cities": {}}
     jeju_rental_path = DATA_DIR / "jeju_rental_20261216.json"
     jeju_rental = json.loads(jeju_rental_path.read_text(encoding="utf-8")) if jeju_rental_path.exists() else {}
+    world_cat_path = DATA_DIR / "world_catalog.json"
+    world_catalog = json.loads(world_cat_path.read_text(encoding="utf-8")) if world_cat_path.exists() else []
     ovs_costs = json.loads((DATA_DIR / "overseas_costs_20261216.json").read_text(encoding="utf-8"))
 
     hotels_path = DATA_DIR / "overseas_hotels_live.json"
@@ -98,6 +100,7 @@ def build():
     seed["dom_spots"] = dom_spots.get("cities", {})
     seed["dom_spots_meta"] = dom_spots.get("meta", {})
     seed["jeju_rental"] = jeju_rental
+    seed["world_catalog"] = world_catalog
 
     # Expand each domestic winter theme from 3 -> 5 regions (including wellness/healing spots)
     extra_regs = dom_curated.get("extra_regions", {})
@@ -139,6 +142,13 @@ def build():
     # Copy PWA assets & generate PNG icons
     for fname in ("manifest.webmanifest", "sw.js", "icon.svg"):
         shutil.copy2(SRC_DIR / fname, DIST_DIR / fname)
+    # Copy lazy-loaded regional world guide shards (Wikivoyage + ko.Wikipedia)
+    wg_src = DATA_DIR / "world_guides"
+    wg_dst = DIST_DIR / "world_guides"
+    if wg_src.exists():
+        wg_dst.mkdir(parents=True, exist_ok=True)
+        for jf in wg_src.glob("*.json"):
+            shutil.copy2(jf, wg_dst / jf.name)
     make_png_icon(DIST_DIR / "icon-192.png", 192)
     make_png_icon(DIST_DIR / "icon-512.png", 512)
 

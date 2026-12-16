@@ -121,147 +121,974 @@
     { name: '땡처리닷컴 (국내선)', sub: '제주 등 국내선 잔여석', url: 'https://www.ttang.com/inair/index.do' },
   ];
 
-  // Extended Global Destinations Directory (live OTA/flight/map/Open-Meteo weather links)
-  const WORLD_INDEX = [
-    // Japan (beyond TYO/OSA/FUK/SPK/OKA)
-    { ap: 'MMY', name: '미야코지마', ctry: '일본', reg: '일본', cc: 'JP', flag: '🇯🇵', lat: 24.8055, lng: 125.2811, kw: '미야코 오키나와 섬 에메랄드 바다', th: ['relax','act'], tag: '일본의 몰디브 · 투명한 미야코블루 바다 휴양' },
-    { ap: 'ISG', name: '이시가키', ctry: '일본', reg: '일본', cc: 'JP', flag: '🇯🇵', lat: 24.3407, lng: 124.1556, kw: '이시가키섬 오키나와 카비라만', th: ['relax','act'], tag: '카비라만 · 별빛 투어 · 한적한 아열대 섬' },
-    { ap: 'KIX', name: '교토', ctry: '일본', reg: '일본', cc: 'JP', flag: '🇯🇵', lat: 35.0116, lng: 135.7681, kw: 'kyoto 간사이 아라시야마 기온', th: ['relax','food','fest'], tag: '천년 고도 · 기온·아라시야마·전통 료칸 (간사이공항)' },
-    { ap: 'NGO', name: '나고야', ctry: '일본', reg: '일본', cc: 'JP', flag: '🇯🇵', lat: 35.1815, lng: 136.9066, kw: 'nagoya 지브리파크 히츠마부시', th: ['food','act'], tag: '지브리파크 · 히츠마부시·미소카츠 미식 도시' },
-    { ap: 'KMJ', name: '구마모토', ctry: '일본', reg: '일본', cc: 'JP', flag: '🇯🇵', lat: 32.8031, lng: 130.7079, kw: 'kumamoto 아소산 구로카와 온천', th: ['relax','food'], tag: '아소산 절경 · 구로카와 온천 · 소도시 힐링' },
-    { ap: 'TAK', name: '다카마쓰', ctry: '일본', reg: '일본', cc: 'JP', flag: '🇯🇵', lat: 34.3428, lng: 134.0466, kw: 'takamatsu 우동 나오시마 시코쿠', th: ['relax','food'], tag: '사누키 우동 성지 · 나오시마 예술섬 기점' },
-    { ap: 'MYJ', name: '마쓰야마', ctry: '일본', reg: '일본', cc: 'JP', flag: '🇯🇵', lat: 33.8392, lng: 132.7657, kw: 'matsuyama 도고온천 시코쿠', th: ['relax','food'], tag: '도고온천 · 무료 셔틀·쿠폰 풍부한 소도시' },
-    { ap: 'KOJ', name: '가고시마', ctry: '일본', reg: '일본', cc: 'JP', flag: '🇯🇵', lat: 31.5966, lng: 130.5571, kw: 'kagoshima 사쿠라지마 이부스키', th: ['relax','food'], tag: '사쿠라지마 활화산 · 이부스키 모래찜질 온천' },
-    { ap: 'SDJ', name: '센다이', ctry: '일본', reg: '일본', cc: 'JP', flag: '🇯🇵', lat: 38.2682, lng: 140.8694, kw: 'sendai 도호쿠 마쓰시마 규탄', th: ['relax','food'], tag: '도호쿠 관문 · 마쓰시마 · 규탄(우설) 본고장' },
-    // Vietnam
-    { ap: 'PQC', name: '푸꾸옥', ctry: '베트남', reg: '베트남', cc: 'VN', flag: '🇻🇳', lat: 10.2899, lng: 103.9840, kw: 'phu quoc 진주섬 리조트 호캉스 빈원더스', th: ['relax','hocance','act'], tag: '베트남 최남단 휴양섬 · 건기 올인클루시브 리조트' },
-    { ap: 'CXR', name: '나트랑', ctry: '베트남', reg: '베트남', cc: 'VN', flag: '🇻🇳', lat: 12.2388, lng: 109.1967, kw: 'nha trang 냐짱 깜란 빈펄 해변', th: ['relax','hocance','act'], tag: '연중 맑은 해변 휴양 · 빈펄랜드·가성비 풀빌라' },
-    { ap: 'HAN', name: '하노이', ctry: '베트남', reg: '베트남', cc: 'VN', flag: '🇻🇳', lat: 21.0285, lng: 105.8542, kw: 'hanoi 하롱베이 사파 쌀국수', th: ['food','act','fest'], tag: '분짜·쌀국수 본고장 · 하롱베이·사파 관문' },
-    { ap: 'SGN', name: '호치민', ctry: '베트남', reg: '베트남', cc: 'VN', flag: '🇻🇳', lat: 10.8231, lng: 106.6297, kw: 'ho chi minh 사이공 무이네', th: ['food','fest','act'], tag: '활기찬 카페·미식·야경 · 무이네 사막 투어' },
-    // SEA & Greater China
-    { ap: 'CNX', name: '치앙마이', ctry: '태국', reg: '태국', cc: 'TH', flag: '🇹🇭', lat: 18.7883, lng: 98.9853, kw: 'chiang mai 한달살기 님만해민 카페', th: ['relax','food'], tag: '선선한 북부 감성 · 님만해민 카페·올드타운' },
-    { ap: 'HKT', name: '푸켓', ctry: '태국', reg: '태국', cc: 'TH', flag: '🇹🇭', lat: 7.8804, lng: 98.3923, kw: 'phuket 피피섬 빠통 리조트', th: ['relax','hocance','act'], tag: '안다만해 대표 휴양지 · 피피섬 호핑·풀빌라' },
-    { ap: 'DPS', name: '발리', ctry: '인도네시아', reg: '발리', cc: 'ID', flag: '🇮🇩', lat: -8.6705, lng: 115.2126, kw: 'bali 우붓 스미냑 짱구 풀빌라 서핑', th: ['relax','hocance','act'], tag: '우붓 정글 풀빌라 · 짱구 서핑 · 스미냑 선셋' },
-    { ap: 'BKI', name: '코타키나발루', ctry: '말레이시아', reg: '말레이시아', cc: 'MY', flag: '🇲🇾', lat: 5.9804, lng: 116.0735, kw: 'kota kinabalu 선셋 반딧불이', th: ['relax','act','hocance'], tag: '세계 3대 석양 · 탄중아루 선셋 · 반딧불이 투어' },
-    { ap: 'KUL', name: '쿠알라룸푸르', ctry: '말레이시아', reg: '말레이시아', cc: 'MY', flag: '🇲🇾', lat: 3.1390, lng: 101.6869, kw: 'kuala lumpur 페트로나스 호캉스', th: ['hocance','food','fest'], tag: '5성급 가성비 호캉스 · 트윈타워 야경' },
-    { ap: 'TAG', name: '보홀', ctry: '필리핀', reg: '필리핀', cc: 'PH', flag: '🇵🇭', lat: 9.6500, lng: 123.8500, kw: 'bohol 발리카삭 팡라오', th: ['relax','act'], tag: '발리카삭 거북이 스노클링 · 초콜릿힐' },
-    { ap: 'MPH', name: '보라카이', ctry: '필리핀', reg: '필리핀', cc: 'PH', flag: '🇵🇭', lat: 11.9674, lng: 121.9248, kw: 'boracay 화이트비치 호핑', th: ['relax','act','hocance'], tag: '화이트비치 선셋 세일링 · 맑은 에메랄드 해변' },
-    { ap: 'MFM', name: '마카오', ctry: '마카오', reg: '홍콩', cc: 'MO', flag: '🇲🇴', lat: 22.1987, lng: 113.5439, kw: 'macau 코타이 호캉스 에그타르트', th: ['hocance','food','fest'], tag: '동양의 라스베이거스 · 화려한 코타이 리조트' },
-    { ap: 'KHH', name: '가오슝', ctry: '대만', reg: '대만', cc: 'TW', flag: '🇹🇼', lat: 22.6273, lng: 120.3014, kw: 'kaohsiung 타이완 보얼예술특구', th: ['relax','food','fest'], tag: '따뜻한 대만 남부 항구 · 보얼예술특구·야시장' },
-    { ap: 'PEK', name: '베이징', ctry: '중국', reg: '중국', cc: 'CN', flag: '🇨🇳', lat: 39.9042, lng: 116.4074, kw: 'beijing 북경 만리장성 자금성 유니버설', th: ['act','food','fest'], tag: '자금성·만리장성 · 유니버설 베이징 리조트' },
-    { ap: 'DYG', name: '장가계', ctry: '중국', reg: '중국', cc: 'CN', flag: '🇨🇳', lat: 29.1171, lng: 110.4792, kw: 'zhangjiajie 천문산 아바타 효도', th: ['relax','act'], tag: '천문산·원가계 웅장한 절경 · 효도여행 1순위' },
-    { ap: 'HRB', name: '하얼빈', ctry: '중국', reg: '중국', cc: 'CN', flag: '🇨🇳', lat: 45.8038, lng: 126.5349, kw: 'harbin 빙등제 겨울', th: ['fest','act'], tag: '세계 최대 규모 빙등제 · 겨울 얼음 왕국' },
-    // Pacific
-    { ap: 'GUM', name: '괌', ctry: '미국', reg: '괌·사이판·하와이', cc: 'US', flag: '🇬🇺', lat: 13.4834, lng: 144.7961, kw: 'guam 투몬비치 태교 가족 휴양', th: ['relax','hocance','act'], tag: '4시간 대 미국 휴양 · 투몬비치 가족·호캉스' },
-    { ap: 'SPN', name: '사이판', ctry: '미국', reg: '괌·사이판·하와이', cc: 'US', flag: '🇲🇵', lat: 15.1190, lng: 145.7294, kw: 'saipan 마나가하섬 별빛', th: ['relax','act'], tag: '마나가하섬 · 만세절벽 별빛 · 한적한 휴양' },
-    { ap: 'HNL', name: '하와이 (호놀룰루)', ctry: '미국', reg: '괌·사이판·하와이', cc: 'US', flag: '🇺🇸', lat: 21.3069, lng: -157.8583, kw: 'hawaii honolulu 와이키키 오아후 신혼', th: ['relax','hocance','act'], tag: '와이키키 해변 · 다이아몬드헤드 · 꿈의 휴양지' },
-    // Europe
-    { ap: 'CDG', name: '파리', ctry: '프랑스', reg: '유럽', cc: 'FR', flag: '🇫🇷', lat: 48.8566, lng: 2.3522, kw: 'paris europe france 서유럽 에펠탑 루브르', th: ['fest','food','relax'], tag: '에펠탑·루브르·센강 야경 · 서유럽의 낭만' },
-    { ap: 'LHR', name: '런던', ctry: '영국', reg: '유럽', cc: 'GB', flag: '🇬🇧', lat: 51.5074, lng: -0.1278, kw: 'london europe uk 서유럽 빅벤 뮤지컬', th: ['fest','act','food'], tag: '빅벤·웨스트엔드 뮤지컬 · 무료 박물관 천국' },
-    { ap: 'FCO', name: '로마', ctry: '이탈리아', reg: '유럽', cc: 'IT', flag: '🇮🇹', lat: 41.9028, lng: 12.4964, kw: 'rome europe italy 남유럽 콜로세움 바티칸', th: ['food','fest','act'], tag: '콜로세움·바티칸 · 파스타·젤라또 미식 천국' },
-    { ap: 'VCE', name: '베네치아', ctry: '이탈리아', reg: '유럽', cc: 'IT', flag: '🇮🇹', lat: 45.4408, lng: 12.3155, kw: 'venice europe italy 베니스 물의도시', th: ['relax','fest'], tag: '운하와 곤돌라 · 산마르코 광장 낭만 여행' },
-    { ap: 'BCN', name: '바르셀로나', ctry: '스페인', reg: '유럽', cc: 'ES', flag: '🇪🇸', lat: 41.3874, lng: 2.1686, kw: 'barcelona europe spain 남유럽 가우디 타파스', th: ['food','fest','act'], tag: '사그라다 파밀리아·가우디 · 타파스·지중해' },
-    { ap: 'MAD', name: '마드리드', ctry: '스페인', reg: '유럽', cc: 'ES', flag: '🇪🇸', lat: 40.4168, lng: -3.7038, kw: 'madrid europe spain 프라도 톨레도', th: ['food','fest'], tag: '프라도 미술관 · 근교 톨레도·세고비아' },
-    { ap: 'ZRH', name: '취리히 · 스위스', ctry: '스위스', reg: '유럽', cc: 'CH', flag: '🇨🇭', lat: 47.3769, lng: 8.5417, kw: 'zurich switzerland europe 인터라켄 융프라우 알프스', th: ['relax','act'], tag: '인터라켄·융프라우 알프스 대자연 기점' },
-    { ap: 'PRG', name: '프라하', ctry: '체코', reg: '유럽', cc: 'CZ', flag: '🇨🇿', lat: 50.0755, lng: 14.4378, kw: 'prague europe czech 동유럽 까를교', th: ['fest','relax','food'], tag: '동유럽 대표 야경 · 까를교·프라하성·맥주' },
-    { ap: 'VIE', name: '빈 (비엔나)', ctry: '오스트리아', reg: '유럽', cc: 'AT', flag: '🇦🇹', lat: 48.2082, lng: 16.3738, kw: 'vienna europe austria 동유럽 클래식 카페', th: ['relax','fest','food'], tag: '음악과 궁전의 도시 · 쇤브룬·비엔나 커피' },
-    { ap: 'BUD', name: '부다페스트', ctry: '헝가리', reg: '유럽', cc: 'HU', flag: '🇭🇺', lat: 47.4979, lng: 19.0402, kw: 'budapest europe hungary 동유럽 야경 온천', th: ['fest','relax'], tag: '국회의사당 다뉴브 야경 · 세체니 온천' },
-    { ap: 'MUC', name: '뮌헨', ctry: '독일', reg: '유럽', cc: 'DE', flag: '🇩🇪', lat: 48.1351, lng: 11.5820, kw: 'munich europe germany 노이슈반슈타인 맥주', th: ['fest','food','act'], tag: '바이에른 맥주 · 동화 속 노이슈반슈타인성' },
-    { ap: 'AMS', name: '암스테르담', ctry: '네덜란드', reg: '유럽', cc: 'NL', flag: '🇳🇱', lat: 52.3676, lng: 4.9041, kw: 'amsterdam europe netherlands 운하 고흐', th: ['relax','fest'], tag: '운하와 자전거 · 반고흐 미술관' },
-    { ap: 'LIS', name: '리스본', ctry: '포르투갈', reg: '유럽', cc: 'PT', flag: '🇵🇹', lat: 38.7223, lng: -9.1393, kw: 'lisbon europe portugal 포르투 트램', th: ['relax','food'], tag: '노란 트램 · 에그타르트 · 가성비 남유럽' },
-    { ap: 'ATH', name: '아테네 · 산토리니', ctry: '그리스', reg: '유럽', cc: 'GR', flag: '🇬🇷', lat: 37.9838, lng: 23.7275, kw: 'athens santorini europe greece 파르테논', th: ['relax','fest'], tag: '파르테논 신전 · 에게해 산토리니 관문' },
-    { ap: 'IST', name: '이스탄불', ctry: '튀르키예', reg: '유럽', cc: 'TR', flag: '🇹🇷', lat: 41.0082, lng: 28.9784, kw: 'istanbul turkey turkiye europe 터키 카파도키아', th: ['food','fest','act'], tag: '동서양이 만나는 도시 · 블루모스크·케밥' },
-    // Middle East / Oceania / Americas
-    { ap: 'DXB', name: '두바이', ctry: 'UAE', reg: '유럽', cc: 'AE', flag: '🇦🇪', lat: 25.2048, lng: 55.2708, kw: 'dubai 중동 부르즈할리파 사막', th: ['hocance','act','fest'], tag: '부르즈할리파 · 사막 사파리 · 럭셔리 호캉스' },
-    { ap: 'SYD', name: '시드니', ctry: '호주', reg: '호주·뉴질랜드', cc: 'AU', flag: '🇦🇺', lat: -33.8688, lng: 151.2093, kw: 'sydney australia 오페라하우스 하버브릿지', th: ['relax','act','food'], tag: '오페라하우스 · 본다이비치 · 한국과 반대 계절' },
-    { ap: 'MEL', name: '멜버른', ctry: '호주', reg: '호주·뉴질랜드', cc: 'AU', flag: '🇦🇺', lat: -37.8136, lng: 144.9631, kw: 'melbourne australia 커피 그레이트오션로드', th: ['relax','food','act'], tag: '호주 커피·예술의 수도 · 그레이트오션로드' },
-    { ap: 'AKL', name: '오클랜드', ctry: '뉴질랜드', reg: '호주·뉴질랜드', cc: 'NZ', flag: '🇳🇿', lat: -36.8485, lng: 174.7633, kw: 'auckland new zealand 남섬 자연', th: ['relax','act'], tag: '청정 대자연 · 퀸스타운·호비튼 여행 기점' },
-    { ap: 'JFK', name: '뉴욕', ctry: '미국', reg: '미주', cc: 'US', flag: '🇺🇸', lat: 40.7128, lng: -74.0060, kw: 'new york usa america 미동부 타임스퀘어', th: ['fest','food','act'], tag: '타임스퀘어·브로드웨이 · 세계 문화 중심지' },
-    { ap: 'LAX', name: 'LA (로스앤젤레스)', ctry: '미국', reg: '미주', cc: 'US', flag: '🇺🇸', lat: 34.0522, lng: -118.2437, kw: 'los angeles usa america 미서부 할리우드', th: ['act','food','relax'], tag: '할리우드·산타모니카 · 캘리포니아 햇살' },
-    { ap: 'SFO', name: '샌프란시스코', ctry: '미국', reg: '미주', cc: 'US', flag: '🇺🇸', lat: 37.7749, lng: -122.4194, kw: 'san francisco usa america 금문교 요세미티', th: ['relax','act'], tag: '금문교·케이블카 · 요세미티 국립공원 관문' },
-    { ap: 'YVR', name: '밴쿠버', ctry: '캐나다', reg: '미주', cc: 'CA', flag: '🇨🇦', lat: 49.2827, lng: -123.1207, kw: 'vancouver canada america 로키', th: ['relax','act'], tag: '바다와 숲이 공존 · 캐나다 로키 여행 기점' },
-  ];
+  // Extended Global & Extra-Domestic Destinations Directory (loaded from D.world_catalog: 69 countries, 250+ cities)
+  const WORLD_INDEX = Array.isArray(D.world_catalog) ? D.world_catalog : [];
+  const WORLD_BY_ID = new Map(WORLD_INDEX.map((w) => [w.id, w]));
+  const WORLD_DYN = new Map();
+  const WORLD_GRAD = {
+    jp: ['#0f4c81', '#0284c7'],
+    sea: ['#0f766e', '#06b6d4'],
+    asia: ['#b45309', '#dc2626'],
+    me_sa: ['#92400e', '#d97706'],
+    eu_w: ['#1e3a8a', '#4f46e5'],
+    eu_s: ['#0369a1', '#0ea5e9'],
+    eu_ce: ['#312e81', '#7c3aed'],
+    eu_ne: ['#0f172a', '#0284c7'],
+    am: ['#1d4ed8', '#2563eb'],
+    oc_af: ['#115e59', '#059669'],
+    kr: ['#be123c', '#f43f5e'],
+  };
+  const WG_LS_KEY = 'tg_wg_live_v1';
+  const WG_TTL_MS = 7 * 24 * 3600 * 1000;
+  const wgShardCache = new Map();
+  const wgShardInflight = new Map();
+  const wgGuideCache = new Map();
+  const wgGuideInflight = new Map();
+  const geoSearchCache = new Map();
 
-  function openGlobalCityModal(g) {
-    if (!g) return;
+  function ccToFlag(cc) {
+    const s = String(cc || '').trim().toUpperCase();
+    if (!/^[A-Z]{2}$/.test(s)) return '🌐';
+    return String.fromCodePoint(0x1f1e6 + s.charCodeAt(0) - 65, 0x1f1e6 + s.charCodeAt(1) - 65);
+  }
+  function distKm(la1, ln1, la2, ln2) {
+    if ([la1, ln1, la2, ln2].some((v) => typeof v !== 'number' || Number.isNaN(v))) return null;
+    const R = 6371;
+    const toR = (x) => (x * Math.PI) / 180;
+    const dLa = toR(la2 - la1);
+    const dLn = toR(ln2 - ln1);
+    const a = Math.sin(dLa / 2) ** 2 + Math.cos(toR(la1)) * Math.cos(toR(la2)) * Math.sin(dLn / 2) ** 2;
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
+  }
+  function nearestAirport(lat, lng, cc) {
+    if (String(cc || '').toUpperCase() === 'KR') return '';
+    if (typeof lat !== 'number' || typeof lng !== 'number') return '';
+    let bestAp = '';
+    let bestD = 900;
+    for (const c of Object.values(CLIMATE)) {
+      if (!c || !c.airport || c.lat == null) continue;
+      const d = distKm(lat, lng, c.lat, c.lng);
+      if (d != null && d < bestD) { bestD = d; bestAp = c.airport; }
+    }
+    for (const w of WORLD_INDEX) {
+      if (!w.ap || w.lat == null) continue;
+      const d = distKm(lat, lng, w.lat, w.lng);
+      if (d != null && d < bestD) { bestD = d; bestAp = w.ap; }
+    }
+    return bestD <= 450 ? bestAp : '';
+  }
+  function getWorldCity(id, obj) {
+    if (obj && obj.name) {
+      const k = obj.id || id || `dyn:${obj.name}`;
+      if (!obj.id) obj.id = k;
+      if (!obj.flag) obj.flag = ccToFlag(obj.cc);
+      WORLD_DYN.set(k, obj);
+      return obj;
+    }
+    if (!id) return null;
+    if (WORLD_BY_ID.has(id)) return WORLD_BY_ID.get(id);
+    if (WORLD_DYN.has(id)) return WORLD_DYN.get(id);
+    const byAp = WORLD_INDEX.find((w) => w.ap && w.ap === id);
+    if (byAp) return byAp;
+    return null;
+  }
+  function readWgLs() {
+    try { return JSON.parse(localStorage.getItem(WG_LS_KEY) || '{}') || {}; } catch (_) { return {}; }
+  }
+  function writeWgLs(id, rec) {
+    try {
+      const all = readWgLs();
+      all[id] = { ts: Date.now(), rec };
+      const keys = Object.keys(all);
+      if (keys.length > 35) {
+        keys.sort((a, b) => (all[a].ts || 0) - (all[b].ts || 0));
+        for (const k of keys.slice(0, keys.length - 35)) delete all[k];
+      }
+      localStorage.setItem(WG_LS_KEY, JSON.stringify(all));
+    } catch (_) {}
+  }
+  async function fetchJsonSafe(url, ms = 11000) {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const t = ctrl ? setTimeout(() => ctrl.abort(), ms) : null;
+    try {
+      const r = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+      if (!r.ok) return null;
+      return await r.json();
+    } catch (_) {
+      return null;
+    } finally {
+      if (t) clearTimeout(t);
+    }
+  }
+  function cleanWikiJs(s, maxLen = 135) {
+    if (!s) return '';
+    let x = String(s)
+      .replace(/<!--[\s\S]*?-->/g, '')
+      .replace(/<ref[^>]*>[\s\S]*?<\/ref>/gi, '')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\{\{[^{}]*\}\}/g, '')
+      .replace(/\{\{[^{}]*\}\}/g, '')
+      .replace(/\[https?:\/\/[^\s\]]+\s+([^\]]+)\]/g, '$1')
+      .replace(/\[https?:\/\/[^\s\]]+\]/g, '')
+      .replace(/\[\[(?:[^|\]]*\|)?([^\]]+)\]\]/g, '$1')
+      .replace(/'''|''/g, '')
+      .replace(/\s+/g, ' ')
+      .replace(/^[\s·\-,;:]+|[\s·\-,;:]+$/g, '');
+    if (x.length > maxLen) x = x.slice(0, maxLen - 1).replace(/\s+\S*$/, '').replace(/[.,;:\- ]+$/, '') + '…';
+    return x;
+  }
+  function parseWvWikitextJs(wt, clat, clng) {
+    const spots = [], foods = [], stays = [];
+    if (!wt) return { sp: spots, fd: foods, st: stays };
+    const secs = [];
+    const hRe = /^(={2,3})\s*([^=\n]+?)\s*\1\s*$/gm;
+    let hm;
+    while ((hm = hRe.exec(wt)) !== null) secs.push({ p: hm.index, l: hm[1].length, t: hm[2].trim().toLowerCase() });
+    const secAt = (pos) => {
+      let h2 = '', h3 = '';
+      for (const s of secs) {
+        if (s.p > pos) break;
+        if (s.l === 2) { h2 = s.t; h3 = ''; }
+        else if (s.l === 3) h3 = s.t;
+      }
+      return [h2, h3];
+    };
+    const tierOf = (h3) => (/splurge|luxury|expensive|upscale/i.test(h3) ? 'L' : (/budget|cheap|backpacker|inexpensive/i.test(h3) ? 'V' : 'M'));
+    const tRe = /\{\{\s*(see|do|eat|drink|sleep|listing|marker)\s*\|/gi;
+    let tm;
+    const n = wt.length;
+    while ((tm = tRe.exec(wt)) !== null) {
+      const tname = tm[1].toLowerCase();
+      let i = tm.index + tm[0].length, depth = 2;
+      while (i < n && depth > 0) {
+        if (wt[i] === '{' && wt[i + 1] === '{') { depth += 2; i += 2; }
+        else if (wt[i] === '}' && wt[i + 1] === '}') { depth -= 2; i += 2; }
+        else i += 1;
+      }
+      if (depth !== 0) continue;
+      const inner = wt.slice(tm.index + tm[0].length, i - 2);
+      const params = {};
+      let buf = '', bd = 0, cd = 0;
+      const pushPart = (p) => {
+        const eq = p.indexOf('=');
+        if (eq > 0) params[p.slice(0, eq).trim().toLowerCase()] = p.slice(eq + 1).trim();
+      };
+      for (let j = 0; j < inner.length; j++) {
+        const c2 = inner.slice(j, j + 2);
+        if (c2 === '[[') { bd++; buf += c2; j++; }
+        else if (c2 === ']]' && bd > 0) { bd--; buf += c2; j++; }
+        else if (c2 === '{{') { cd++; buf += c2; j++; }
+        else if (c2 === '}}' && cd > 0) { cd--; buf += c2; j++; }
+        else if (inner[j] === '|' && bd === 0 && cd === 0) { pushPart(buf); buf = ''; }
+        else buf += inner[j];
+      }
+      pushPart(buf);
+      const name = cleanWikiJs(params.name, 70);
+      if (!name || name.length < 2) continue;
+      const [h2, h3] = secAt(tm.index);
+      if (/get in|get around|go next|get out|stay safe|cope|connect/.test(h2)) continue;
+      const pt = (params.type || '').toLowerCase();
+      let kind = '', sub = '';
+      if (tname === 'see' || pt === 'see') { kind = 'sp'; sub = 'S'; }
+      else if (tname === 'do' || pt === 'do') { kind = 'sp'; sub = 'D'; }
+      else if (tname === 'eat' || tname === 'drink' || pt === 'eat' || pt === 'drink') { kind = 'fd'; sub = tierOf(h3); }
+      else if (tname === 'sleep' || pt === 'sleep') { kind = 'st'; sub = tierOf(h3); }
+      else if (h2.includes('see') || h2.includes('sight')) { kind = 'sp'; sub = 'S'; }
+      else if (h2.includes('do') || h2.includes('activit')) { kind = 'sp'; sub = 'D'; }
+      else if (h2.includes('eat') || h2.includes('drink')) { kind = 'fd'; sub = tierOf(h3); }
+      else if (h2.includes('sleep') || h2.includes('stay')) { kind = 'st'; sub = tierOf(h3); }
+      if (!kind) continue;
+      const it = { n: name, t: sub };
+      const alt = cleanWikiJs(params.alt, 40);
+      if (alt && alt.toLowerCase() !== name.toLowerCase()) it.a = alt;
+      const fla = parseFloat(params.lat || ''), fln = parseFloat(params.long || params.lon || '');
+      if (!Number.isNaN(fla) && !Number.isNaN(fln)) {
+        const dk = (typeof clat === 'number' && typeof clng === 'number') ? distKm(clat, clng, fla, fln) : 0;
+        if (dk == null || dk <= 90) { it.la = Math.round(fla * 1e4) / 1e4; it.ln = Math.round(fln * 1e4) / 1e4; }
+      }
+      const d = cleanWikiJs(params.content, 130);
+      if (d) it.d = d;
+      const pr = cleanWikiJs(params.price, 26);
+      if (pr) it.p = pr;
+      const u = (params.url || '').trim();
+      if (/^https?:\/\/\S{4,140}$/.test(u)) it.u = u;
+      if (kind === 'sp') spots.push(it);
+      else if (kind === 'fd') foods.push(it);
+      else stays.push(it);
+    }
+    const dedupe = (arr, lim) => {
+      const m = new Map();
+      for (const it of arr) {
+        const k = it.n.toLowerCase().replace(/[^a-z0-9가-힣]/g, '');
+        if (!k) continue;
+        const sc = (it.la != null ? 3 : 0) + (it.d ? 2 : 0) + (it.p ? 1 : 0);
+        if (!m.has(k) || sc > m.get(k).sc) m.set(k, { sc, it });
+      }
+      return [...m.values()].sort((a, b) => b.sc - a.sc).map((x) => x.it).slice(0, lim);
+    };
+    return { sp: dedupe(spots, 10), fd: dedupe(foods, 8), st: dedupe(stays, 10) };
+  }
+  async function loadWorldShard(sh) {
+    if (!sh || location.protocol === 'file:') return null;
+    if (wgShardCache.has(sh)) return wgShardCache.get(sh);
+    if (wgShardInflight.has(sh)) return wgShardInflight.get(sh);
+    const p = fetchJsonSafe(`./world_guides/${encodeURIComponent(sh)}.json`, 8000).then((d) => {
+      const cmap = (d && d.cities) ? d.cities : {};
+      wgShardCache.set(sh, cmap);
+      wgShardInflight.delete(sh);
+      return cmap;
+    });
+    wgShardInflight.set(sh, p);
+    return p;
+  }
+  async function fetchLiveWorldGuide(g) {
+    const cleanQ = String(g.en || g.name || '').replace(/\s*\([^)]*\)/g, '').split('·')[0].trim();
+    if (g.lat == null || g.lng == null) {
+      let gd = await fetchJsonSafe(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cleanQ)}&count=1&language=ko`, 7000);
+      if (!gd || !gd.results || !gd.results.length) {
+        gd = await fetchJsonSafe(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cleanQ)}&count=1&language=en`, 7000);
+      }
+      const hit = gd && gd.results && gd.results[0];
+      if (hit) {
+        g.lat = Math.round(hit.latitude * 1e4) / 1e4;
+        g.lng = Math.round(hit.longitude * 1e4) / 1e4;
+        if (!g.cc && hit.country_code) { g.cc = hit.country_code; g.flag = ccToFlag(hit.country_code); }
+        if (!g.ctry && hit.country) g.ctry = hit.country;
+        if (!g.dom && String(hit.country_code || '').toUpperCase() === 'KR') g.dom = 1;
+        if (!g.ap && !g.dom) g.ap = nearestAirport(g.lat, g.lng, g.cc);
+        WORLD_DYN.set(g.id, g);
+      }
+    }
+    let wvTitle = g.wv || '';
+    if (!wvTitle && g.lat != null && g.lng != null) {
+      const wg = await fetchJsonSafe(`https://en.wikivoyage.org/w/api.php?action=query&list=geosearch&gscoord=${g.lat}|${g.lng}&gsradius=10000&gslimit=3&format=json&origin=*`, 8000);
+      wvTitle = wg?.query?.geosearch?.[0]?.title || '';
+    }
+    if (!wvTitle) {
+      const ws = await fetchJsonSafe(`https://en.wikivoyage.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(cleanQ)}&srlimit=1&format=json&origin=*`, 8000);
+      wvTitle = ws?.query?.search?.[0]?.title || '';
+    }
+    let sp = [], fd = [], st = [], resolvedWv = wvTitle;
+    if (wvTitle) {
+      const wp = await fetchJsonSafe(`https://en.wikivoyage.org/w/api.php?action=parse&page=${encodeURIComponent(wvTitle)}&prop=wikitext&redirects=1&format=json&origin=*`, 10000);
+      const wt = wp?.parse?.wikitext?.['*'] || '';
+      if (wp?.parse?.title) resolvedWv = wp.parse.title;
+      if (wt) {
+        const parsed = parseWvWikitextJs(wt, g.lat, g.lng);
+        sp = parsed.sp; fd = parsed.fd; st = parsed.st;
+        if (sp.length < 3 || fd.length < 2 || st.length < 2) {
+          const chs = [];
+          const rRe = new RegExp(`\\[\\[(${resolvedWv.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/[^|\\]]+)`, 'g');
+          let rm;
+          while ((rm = rRe.exec(wt)) !== null && chs.length < 2) {
+            const t = rm[1].split('#')[0].trim();
+            if (!chs.includes(t)) chs.push(t);
+          }
+          for (const ch of chs) {
+            const cp = await fetchJsonSafe(`https://en.wikivoyage.org/w/api.php?action=parse&page=${encodeURIComponent(ch)}&prop=wikitext&redirects=1&format=json&origin=*`, 8000);
+            const cwt = cp?.parse?.wikitext?.['*'] || '';
+            if (!cwt) continue;
+            const cRes = parseWvWikitextJs(cwt, g.lat, g.lng);
+            sp = sp.concat(cRes.sp).slice(0, 10);
+            fd = fd.concat(cRes.fd).slice(0, 8);
+            st = st.concat(cRes.st).slice(0, 10);
+          }
+        }
+      }
+    }
+    // Korean Wikipedia intro + nearby landmarks
+    const koBase = String(g.name || '').replace(/\s*\([^)]*\)/g, '').split('·')[0].trim();
+    let sum = '';
+    const ks = [];
+    const koIntro = await fetchJsonSafe(`https://ko.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&exsentences=2&redirects=1&titles=${encodeURIComponent(koBase)}&format=json&origin=*`, 7000);
+    const kPages = koIntro?.query?.pages || {};
+    for (const [pid, po] of Object.entries(kPages)) {
+      if (pid === '-1') continue;
+      const ext = String(po.extract || '').replace(/\s+/g, ' ').trim();
+      if (ext.length >= 15 && !/동음이의|다음과 같은/.test(ext)) {
+        sum = ext.length > 160 ? ext.slice(0, 159).replace(/\s+\S*$/, '') + '…' : ext;
+        break;
+      }
+    }
+    if (g.lat != null && g.lng != null) {
+      const kGeo = await fetchJsonSafe(`https://ko.wikipedia.org/w/api.php?action=query&list=geosearch&gscoord=${g.lat}|${g.lng}&gsradius=${g.dom ? 10000 : 8000}&gslimit=14&format=json&origin=*`, 7000);
+      const skipRe = /(시청|구청|군청|초등학교|중학교|고등학교|대학교|병원|선거구|전투|역|공항|구|동|읍|면|리|군|시)$/;
+      for (const h of (kGeo?.query?.geosearch || [])) {
+        const t = String(h.title || '').trim();
+        if (!t || t === koBase || t.length > 34 || skipRe.test(t)) continue;
+        ks.push({ n: t, la: Math.round(h.lat * 1e4) / 1e4, ln: Math.round(h.lon * 1e4) / 1e4 });
+        if (ks.length >= 6) break;
+      }
+    }
+    return { wv: resolvedWv || '', sum, ks, sp, fd, st, live: true };
+  }
+  async function loadWorldGuide(g) {
+    if (!g || !g.id) return { sp: [], fd: [], st: [], ks: [] };
+    if (wgGuideCache.has(g.id)) return wgGuideCache.get(g.id);
+    if (wgGuideInflight.has(g.id)) return wgGuideInflight.get(g.id);
+    const p = (async () => {
+      if (g.sh) {
+        const shard = await loadWorldShard(g.sh);
+        if (shard && shard[g.id]) {
+          const rec = shard[g.id];
+          if ((rec.sp && rec.sp.length) || (rec.fd && rec.fd.length) || (rec.st && rec.st.length) || (rec.ks && rec.ks.length)) {
+            wgGuideCache.set(g.id, rec);
+            wgGuideInflight.delete(g.id);
+            return rec;
+          }
+        }
+      }
+      const ls = readWgLs();
+      if (ls[g.id] && Date.now() - (ls[g.id].ts || 0) < WG_TTL_MS && ls[g.id].rec) {
+        wgGuideCache.set(g.id, ls[g.id].rec);
+        wgGuideInflight.delete(g.id);
+        return ls[g.id].rec;
+      }
+      const liveRec = await fetchLiveWorldGuide(g);
+      wgGuideCache.set(g.id, liveRec);
+      if (liveRec.sp.length || liveRec.fd.length || liveRec.st.length || liveRec.ks.length || liveRec.sum) {
+        writeWgLs(g.id, liveRec);
+      }
+      wgGuideInflight.delete(g.id);
+      return liveRec;
+    })();
+    wgGuideInflight.set(g.id, p);
+    return p;
+  }
+  async function searchGlobalGeo(q) {
+    const k = q.trim().toLowerCase();
+    if (k.length < 2) return [];
+    if (geoSearchCache.has(k)) return geoSearchCache.get(k);
+    const d = await fetchJsonSafe(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q.trim())}&count=8&language=ko`, 6000);
+    const out = [];
+    const seen = new Set();
+    for (const r of (d?.results || [])) {
+      if (!r || !r.name || r.latitude == null) continue;
+      const fc = String(r.feature_code || '');
+      if (fc === 'PCLI' || fc === 'CONT') continue;
+      const cleanN = r.name.replace(/\s*(국제공항|공항|International Airport|Airport)$/i, '').trim();
+      const key = `${cleanN.toLowerCase()}:${r.country_code || ''}`;
+      if (!cleanN || seen.has(key)) continue;
+      seen.add(key);
+      const isKr = String(r.country_code || '').toUpperCase() === 'KR';
+      const obj = {
+        id: `geo_${r.id}`,
+        name: cleanN,
+        en: cleanN,
+        ctry: r.country || r.country_code || '',
+        reg: r.country || '글로벌',
+        cc: r.country_code || '',
+        flag: ccToFlag(r.country_code),
+        ap: nearestAirport(r.latitude, r.longitude, r.country_code),
+        lat: Math.round(r.latitude * 1e4) / 1e4,
+        lng: Math.round(r.longitude * 1e4) / 1e4,
+        kw: `${r.admin1 || ''} ${r.country || ''}`,
+        th: ['relax', 'act'],
+        tag: `${[r.admin1, r.country].filter(Boolean).join(' · ') || '전 세계 실시간 검색 여행지'}`,
+        dom: isKr ? 1 : 0,
+        isGeo: true,
+      };
+      out.push(obj);
+      if (out.length >= 6) break;
+    }
+    geoSearchCache.set(k, out);
+    return out;
+  }
+  function computeWorldAiPick(g, guide) {
+    const theme = (typeof WIZ !== 'undefined' && WIZ.theme) || 'relax';
+    const wallet = (typeof WIZ !== 'undefined' && WIZ.wallet) || 'normal';
+    const prefTier = (wallet === 'rich' || theme === 'hocance') ? 'L' : (wallet === 'save' ? 'V' : 'M');
+    const stays = (guide && guide.st) || [];
+    const foods = (guide && guide.fd) || [];
+    const spots = (guide && guide.sp) || [];
+    const ks = (guide && guide.ks) || [];
+    const pickStay = stays.find((s) => s.t === prefTier) || stays[0] || null;
+    const pickFoods = [...foods].sort((a, b) => (b.t === prefTier ? 1 : 0) - (a.t === prefTier ? 1 : 0)).slice(0, 2);
+    const pickSpots = spots.length ? spots.slice(0, 2) : ks.slice(0, 2).map((x) => ({ n: x.n, la: x.la, ln: x.ln, t: 'S' }));
+    const thArr = Array.isArray(g.th) ? g.th : [];
+    const thMatch = thArr.includes(theme);
+    let score = thMatch ? (thArr[0] === theme ? 88 : 82) : 72;
+    if (spots.length >= 4 && foods.length >= 3 && stays.length >= 3) score += 6;
+    else if (spots.length || ks.length) score += 2;
+    const tierKo = prefTier === 'L' ? '💎 고오오급' : (prefTier === 'V' ? '💰 가성비' : '✨ 추천·중급');
+    const thKo = { relax: '힐링·휴양', act: '액티비티', fest: '축제·야경', food: '미식·맛집', hocance: '호캉스' }[theme] || '맞춤';
+    const reason = pickStay
+      ? `${thKo} 취향 기준 ${tierKo} 숙소(${pickStay.n})와 핵심 좌표 기반 동선을 우선 매칭했어요.`
+      : `${g.name}의 대표 명소와 ${thKo} 포인트를 기준으로 동선을 구성했습니다.`;
+    return {
+      score: Math.min(96, score),
+      prefTier,
+      tierKo,
+      thKo,
+      pickStay,
+      pickFoods,
+      pickSpots,
+      reason,
+      pickFoodSet: new Set(pickFoods.map((x) => x.n)),
+      pickSpotSet: new Set(pickSpots.map((x) => x.n)),
+    };
+  }
+  function orderByNearest(items, startLa, startLn) {
+    if (!items.length || typeof startLa !== 'number' || typeof startLn !== 'number') return [...items];
+    const withC = items.filter((x) => typeof x.la === 'number' && typeof x.ln === 'number');
+    const noC = items.filter((x) => typeof x.la !== 'number' || typeof x.ln !== 'number');
+    const out = [];
+    let cLa = startLa, cLn = startLn;
+    const rem = [...withC];
+    while (rem.length) {
+      let bi = 0, bd = Infinity;
+      for (let i = 0; i < rem.length; i++) {
+        const d = distKm(cLa, cLn, rem[i].la, rem[i].ln);
+        if (d != null && d < bd) { bd = d; bi = i; }
+      }
+      const next = rem.splice(bi, 1)[0];
+      out.push(next);
+      cLa = next.la; cLn = next.ln;
+    }
+    return out.concat(noC);
+  }
+  function buildWorldRoute(g, guide, days, presetStay) {
+    const nDays = Math.max(1, Math.min(7, Number(days) || 3));
+    const ai = computeWorldAiPick(g, guide);
+    const stay = presetStay || ai.pickStay;
+    const baseLa = stay?.la ?? g.lat;
+    const baseLn = stay?.ln ?? g.lng;
+    const rawSpots = ((guide && guide.sp) || []).length
+      ? [...guide.sp]
+      : ((guide && guide.ks) || []).map((k) => ({ n: k.n, la: k.la, ln: k.ln, t: 'S', d: '한국어 위키백과 주변 명소' }));
+    const spots = orderByNearest(rawSpots, baseLa, baseLn);
+    const foods = orderByNearest([...((guide && guide.fd) || [])], baseLa, baseLn);
+    let si = 0, fi = 0;
+    const nextSpot = () => (spots.length ? spots[si++ % spots.length] : null);
+    const nextFood = () => (foods.length ? foods[fi++ % foods.length] : null);
+    const usedSpot = () => (si < spots.length ? spots[si++] : null);
+    const usedFood = () => (fi < foods.length ? foods[fi++] : null);
+    const planDays = [];
+    for (let d = 1; d <= nDays; d++) {
+      const steps = [];
+      const isFirst = d === 1;
+      const isLast = d === nDays;
+      if (isFirst) {
+        steps.push({ time: '11:00', cat: 'flight', n: g.dom ? `${g.name} 도착` : `${g.name}${g.ap ? `(${g.ap})` : ''} 도착`, d: g.dom ? 'KTX·자차·터미널 이동' : '공항 → 시내 이동 및 짐 보관', la: g.lat, ln: g.lng });
+        const s1 = usedSpot() || nextSpot();
+        if (s1) steps.push({ time: '13:30', cat: 'act', ...s1 });
+        if (stay) steps.push({ time: '15:30', cat: 'stay', n: `${stay.n} 체크인`, rawName: stay.n, d: stay.d || '숙소 휴식 및 짐 정리', la: stay.la, ln: stay.ln });
+        const s2 = usedSpot();
+        if (s2) steps.push({ time: '17:00', cat: 'act', ...s2 });
+        const f1 = usedFood() || nextFood();
+        if (f1) steps.push({ time: '19:00', cat: 'food', ...f1 });
+      } else if (isLast) {
+        const s1 = usedSpot();
+        if (s1) steps.push({ time: '10:00', cat: 'act', ...s1 });
+        if (stay) steps.push({ time: '11:30', cat: 'stay', n: `${stay.n} 체크아웃`, rawName: stay.n, d: '짐 보관 후 마지막 일정', la: stay.la, ln: stay.ln });
+        const f1 = usedFood();
+        if (f1) steps.push({ time: '12:30', cat: 'food', ...f1 });
+        steps.push({ time: '15:00', cat: 'flight', n: g.dom ? `${g.name} 출발 · 귀가` : `${g.name} → 귀국`, d: g.dom ? '교통편 확인 후 복귀' : '출발 3시간 전 공항 도착 권장', la: g.lat, ln: g.lng });
+      } else {
+        const s1 = usedSpot() || (spots.length > 2 ? nextSpot() : null);
+        if (s1) steps.push({ time: '09:30', cat: 'act', ...s1 });
+        const f1 = usedFood() || (foods.length > 1 ? nextFood() : null);
+        if (f1) steps.push({ time: '12:30', cat: 'food', ...f1 });
+        const s2 = usedSpot();
+        if (s2) steps.push({ time: '14:30', cat: 'act', ...s2 });
+        const s3 = usedSpot();
+        if (s3) steps.push({ time: '17:00', cat: 'act', ...s3 });
+        const f2 = usedFood();
+        if (f2) steps.push({ time: '19:00', cat: 'food', ...f2 });
+        if (steps.length < 2) {
+          steps.push({ time: '10:30', cat: 'act', n: `${g.name} 자유 탐색 · 카페`, d: g.dom ? '네이버지도에서 주변 명소 탐색' : '구글맵에서 주변 명소·카페 탐색', la: g.lat, ln: g.lng });
+        }
+      }
+      planDays.push({ day: d, steps });
+    }
+    return { stay, days: planDays, ai };
+  }
+  function saveWorldPlanToVault(g, guide, presetStay = null) {
     const { d1 } = defaultDatesForMonth(S.month);
     const start = S.date || d1;
     const end = addDays(start, S.nights);
+    const totalDays = S.nights + 1;
+    const isDom = !!g.dom;
+    const qCity = `${String(g.en || g.name).replace(/\s*\([^)]*\)/g, '')} ${g.ctry || ''}`.trim();
+    const { stay, days } = buildWorldRoute(g, guide, Math.min(totalDays, 7), presetStay);
+    const items = [];
+    let seq = 1;
+    for (const dy of days) {
+      for (const st of dy.steps) {
+        const mapQ = st.rawName ? `${st.rawName} ${g.en || g.name}` : (st.la != null ? `${st.la},${st.ln}` : `${st.n} ${g.en || g.name}`);
+        let mapUrl = isDom ? linkNaverMap(`${g.name} ${st.rawName || st.n}`) : linkGoogleMap(mapQ);
+        if (st.cat === 'flight' && !isDom && g.ap && dy.day === 1) mapUrl = linkNaverFlights(g.ap, start, end);
+        if (st.cat === 'stay' && st.rawName) mapUrl = linkBooking(`${st.rawName} ${qCity}`, start, end, S.pax);
+        items.push({
+          id: `wg_${Date.now()}_${seq++}`,
+          day: dy.day,
+          time: st.time,
+          cat: st.cat,
+          name: st.n,
+          note: `${st.d ? st.d.slice(0, 90) + ' · ' : ''}${st.p ? `참고 ${st.p} · ` : ''}실시간 조회`,
+          cost: 0,
+          mapUrl,
+        });
+      }
+    }
+    if (totalDays > 7) {
+      for (let d = 8; d <= totalDays; d++) {
+        items.push({
+          id: `wg_${Date.now()}_${seq++}`,
+          day: d,
+          time: d === totalDays ? '15:00' : '10:30',
+          cat: d === totalDays ? 'flight' : 'act',
+          name: d === totalDays ? `${g.name} → 귀국` : `${g.name} 자유 일정`,
+          note: '실시간 조회',
+          cost: 0,
+          mapUrl: isDom ? linkNaverMap(g.name) : linkGoogleMap(qCity),
+        });
+      }
+    }
+    const newPlan = {
+      title: `${g.flag || '🌏'} ${g.name} ${S.nights}박 ${totalDays}일${presetStay ? ' (숙소기준)' : ''}`,
+      dest: g.name,
+      days: totalDays,
+      date: start,
+      items,
+      meta: { tp: isDom ? 'dom' : 'ovs', id: g.id, date: start, nights: S.nights, pax: S.pax, style: presetStay?.t === 'L' ? 'luxury' : 'value', stayMode: 'single', isGlobal: true, stayName: stay?.n || '' },
+    };
+    upsertSavedPlan(newPlan, { setActive: true, idOverride: `global:${g.id}:${start}:${S.nights}` });
+    S.planExpandedId = S.activePlanId;
+    S.date = start;
+    persist();
+    updateHeaderBadges();
+    if (S.detail) S.detail.fromWiz = false;
+    closeModal();
+    closeDetail();
+    closeOnboard();
+    S.tab = 'plan';
+    S.planView = 'detail';
+    renderMain();
+    showToast(`✨ ${g.name} ${totalDays}일 맞춤 동선(${items.length}건)이 내 일정에 저장됐습니다!`);
+  }
+  function openGlobalCityModal(g, opts = {}) {
+    if (!g) return;
+    const city = getWorldCity(g.id || g.ap, g);
+    if (!city) return;
+    const fromWiz = opts.fromWiz != null ? !!opts.fromWiz : $('#onboardOverlay')?.classList.contains('open');
+    closeModal();
+    if ($('#onboardOverlay')?.classList.contains('open')) closeOnboard();
+    openDetail('world', city.id, opts.subtab || 'overview', { worldObj: city, fromWiz });
+  }
+  function renderWorldDetail(id, subtab) {
+    const g = getWorldCity(id, S.detail?.worldObj);
+    if (!g) { closeDetail(); return; }
+    const heroEl = $('#detailHero');
+    const tabsEl = $('#detailSubtabs');
+    const bodyEl = $('#detailBody');
+    const isDom = !!g.dom;
+    const grad = WORLD_GRAD[g.sh] || (isDom ? WORLD_GRAD.kr : WORLD_GRAD.eu_s);
+    const savedFlag = isCitySaved('world', g.id);
+    const { d1 } = defaultDatesForMonth(S.month);
+    const start = S.date || d1;
+    const end = addDays(start, S.nights);
+    const days = S.nights + 1;
     const ap = g.ap || '';
-    const qName = `${g.name.replace(/\s*\([^)]*\)/g, '')} ${g.ctry || ''}`.trim();
-    const fltLinks = ap ? `
-      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;">
-        <a class="btn primary sm" href="${linkNaverFlights(ap, start, end)}" target="_blank" rel="noopener noreferrer" style="justify-content:center;">네이버 항공권 ↗</a>
-        <a class="btn soft sm" href="${linkSkyscanner(ap, start, end)}" target="_blank" rel="noopener noreferrer" style="justify-content:center;">스카이스캐너 ↗</a>
-        <a class="btn sm" href="${linkGoogleFlights(ap, start, end)}" target="_blank" rel="noopener noreferrer" style="justify-content:center;">구글 항공 ↗</a>
-        <a class="btn sm" href="${linkKayak(ap, start, end)}" target="_blank" rel="noopener noreferrer" style="justify-content:center;">카약 ↗</a>
-      </div>
-    ` : `
-      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;">
-        <a class="btn primary sm" href="https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights to ${qName} on ${start} through ${end}`)}" target="_blank" rel="noopener noreferrer" style="justify-content:center;">구글 항공 ↗</a>
-        <a class="btn soft sm" href="https://flight.naver.com/" target="_blank" rel="noopener noreferrer" style="justify-content:center;">네이버 항공권 ↗</a>
+    const qEn = `${String(g.en || g.name).replace(/\s*\([^)]*\)/g, '')} ${g.ctry || ''}`.trim();
+    const qKo = `${String(g.name).replace(/\s*\([^)]*\)/g, '')} ${g.ctry || ''}`.trim();
+    const guide = wgGuideCache.get(g.id) || null;
+    const loading = !guide;
+    const sp = guide?.sp || [];
+    const fd = guide?.fd || [];
+    const st = guide?.st || [];
+    const ks = guide?.ks || [];
+    const ai = computeWorldAiPick(g, guide || {});
+    const totalSpots = sp.length || ks.length;
+    const tierLbl = (t) => (t === 'L' ? '💎 고오오급' : (t === 'V' ? '💰 가성비' : '✨ 추천·중급'));
+    const mapFor = (label, la, ln) => isDom
+      ? linkNaverMap(`${g.name} ${label}`)
+      : (la != null && ln != null ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${label}`)}&center=${la},${ln}` : linkGoogleMap(`${label} ${g.en || g.name}`));
+
+    heroEl.style.background = `linear-gradient(145deg, ${grad[0]}, ${grad[1]})`;
+    heroEl.innerHTML = `
+      <div class="detail-hero-inner">
+        <div class="detail-nav">
+          <button class="detail-back" id="btnCloseDetail" type="button">${S.detail?.fromWiz ? '← 추천 TOP 5' : '← 뒤로'}</button>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <span class="badge" style="background:rgba(15,23,42,.42);color:#fff;border-color:rgba(255,255,255,.22);font-size:10px;">${isDom ? '국내 확장' : '글로벌 가이드'}</span>
+            <button class="detail-back" id="btnDetailSave" type="button">${savedFlag ? '♥ 찜됨' : '♡ 찜'}</button>
+          </div>
+        </div>
+        <div class="detail-hero-title">
+          <div style="min-width:0;">
+            <h1>${g.flag || '🌏'} ${esc(g.name)} <span style="font-size:13px;font-weight:600;opacity:.88;">${esc(g.ctry || '')}${ap ? ` · ${ap}` : ''}</span></h1>
+            <p>“${esc(g.tag || `${g.name} 추천 숙소·맛집·동선`)}”</p>
+          </div>
+          <div style="text-align:right;flex:none;">
+            <div style="font-size:10px;opacity:.85;">✦ AI 매칭</div>
+            <div style="font-size:18px;font-weight:900;color:#fde68a;">${ai.score}점</div>
+          </div>
+        </div>
+        <button class="ai-plan-cta" id="btnWorldAutoPlan" type="button">
+          <span class="ai-plan-cta-main">
+            <span class="ai-plan-cta-title">✨ ${esc(g.name)} ${S.nights}박 ${days}일 자동 일정</span>
+            <span class="ai-plan-cta-sub">${loading ? '숙소·맛집·명소 불러오는 중…' : `숙소 ${st.length} · 맛집 ${fd.length} · 명소 ${totalSpots} 기반 최적 동선`}</span>
+          </span>
+          <span class="ai-plan-cta-pill">AI가 다 해주는 코스 →</span>
+        </button>
       </div>
     `;
-    const wxStrip = ap ? `<div class="wx-strip" data-wx-strip hidden style="margin-top:8px;">${Array.from({ length: Math.min(S.nights + 1, 7) }, (_, i) => {
-      const ds = addDays(start, i);
-      return `<span class="wx-strip-item" data-wx-item hidden>${Number(ds.slice(5, 7))}/${Number(ds.slice(8, 10))}${wxSlotHtml('ovs', ap, ds, 'mini')}</span>`;
-    }).join('')}</div>` : '';
 
-    openModal(`${g.flag || '🌏'} ${g.name}`, `
-      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
-        ${g.ctry ? `<span class="badge brand">${esc(g.ctry)}${ap ? ` · ${ap}` : ''}</span>` : ''}
-        <span class="badge">글로벌 실시간 연동</span>
-      </div>
-      ${g.tag ? `<p style="margin:0 0 10px;font-size:13px;color:var(--ink-2);line-height:1.5;">“${esc(g.tag)}”</p>` : ''}
-      <div class="card" style="margin-bottom:10px;">
-        <div style="font-size:11.5px;color:var(--muted);font-weight:700;">설정 일정 (${S.nights}박 ${S.nights + 1}일 · 성인 ${S.pax}명)</div>
-        <div style="font-size:16px;font-weight:900;margin:3px 0 8px;">${fmtDateDot(start)} ~ ${fmtDateDot(end)}</div>
-        <div style="font-size:12px;font-weight:800;margin-bottom:6px;">✈ 실시간 항공권 최저가 조회</div>
-        ${fltLinks}
-        ${wxStrip}
-      </div>
-      <div class="card" style="margin-bottom:10px;">
-        <div style="font-size:12px;font-weight:800;margin-bottom:6px;">🏨 실시간 숙소 · 🍜 맛집 · ⭐ 명소</div>
-        <div style="display:flex;flex-wrap:wrap;gap:6px;">
-          <a class="btn sm primary" href="${linkBooking(qName, start, end, S.pax)}" target="_blank" rel="noopener noreferrer">Booking ↗</a>
-          <a class="btn sm soft" href="${linkAgoda(qName, start, end, S.pax)}" target="_blank" rel="noopener noreferrer">Agoda ↗</a>
-          <a class="btn sm soft" href="${linkTripCom(qName, start, end, S.pax)}" target="_blank" rel="noopener noreferrer">Trip.com ↗</a>
-          <a class="btn sm" href="${linkGoogleMap(`${qName} 맛집`)}" target="_blank" rel="noopener noreferrer">🍜 구글맵 맛집</a>
-          <a class="btn sm" href="${linkGoogleMap(`${qName} 가볼만한곳`)}" target="_blank" rel="noopener noreferrer">⭐ 명소</a>
+    const tabs = [
+      { k: 'overview', l: '🗺 개요·동선' },
+      { k: 'stay', l: `🏨 숙소${loading ? '' : ` (${st.length})`}` },
+      { k: 'food', l: `🍜 맛집${loading ? '' : ` (${fd.length})`}` },
+      { k: 'spot', l: `⭐ 즐길거리${loading ? '' : ` (${totalSpots})`}` },
+    ];
+    const activeTab = tabs.some((t) => t.k === subtab) ? subtab : 'overview';
+    if (S.detail) S.detail.subtab = activeTab;
+    tabsEl.innerHTML = tabs.map((t) => `<button class="subtab ${activeTab === t.k ? 'active' : ''}" data-subtab="${t.k}" type="button">${t.l}</button>`).join('');
+
+    const stayBookLinks = (name) => isDom ? `
+      <a class="btn sm primary" href="${linkYeogi('', start, end, S.pax)}" target="_blank" rel="noopener noreferrer">여기어때 ↗</a>
+      <a class="btn sm soft" href="${linkNaverMap(`${g.name} ${name}`)}" target="_blank" rel="noopener noreferrer">네이버지도 ↗</a>
+      <a class="btn sm" href="${linkBooking(`${name} ${g.name}`, start, end, S.pax)}" target="_blank" rel="noopener noreferrer">Booking ↗</a>
+    ` : `
+      <a class="btn sm primary" href="${linkBooking(`${name} ${qEn}`, start, end, S.pax)}" target="_blank" rel="noopener noreferrer">Booking ↗</a>
+      <a class="btn sm soft" href="${linkTripCom(`${name} ${qEn}`, start, end, S.pax)}" target="_blank" rel="noopener noreferrer">Trip.com ↗</a>
+      <a class="btn sm" href="${linkGoogleHotels(`${name} ${qEn}`, start, end, S.pax)}" target="_blank" rel="noopener noreferrer" title="열린 페이지에서 날짜 재확인">Google 호텔 ↗</a>
+    `;
+
+    let html = '';
+    if (activeTab === 'overview') {
+      const wxStrip = (g.lat != null && g.lng != null) ? `<div class="wx-strip" data-wx-strip hidden style="margin-top:8px;">${Array.from({ length: Math.min(days, 7) }, (_, i) => {
+        const ds = addDays(start, i);
+        return `<span class="wx-strip-item" data-wx-item hidden>${Number(ds.slice(5, 7))}/${Number(ds.slice(8, 10))}${wxSlotHtml('world', g.id, ds, 'mini')}</span>`;
+      }).join('')}</div>` : '';
+
+      const aiCard = `
+        <div class="wg-aipick-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <span class="no1-crown" style="font-size:10px;padding:2px 8px 2px 3px;"><em class="no1-ai-tag" style="font-size:8.8px;">✦ AI PICK</em> ${esc(ai.thKo)} · ${esc(ai.tierKo)}</span>
+            <span class="badge brand" style="font-size:10px;">매칭 ${ai.score}점</span>
+          </div>
+          <div style="font-size:12px;color:var(--ink-2);line-height:1.4;">${esc(ai.reason)}</div>
+          ${loading ? `<div style="font-size:11.2px;color:var(--muted);">⏳ 추천 숙소·맛집·명소 데이터를 불러오는 중입니다…</div>` : `
+            ${ai.pickStay ? `<div class="wg-aipick-row"><b>🏨 숙소</b><span>${esc(ai.pickStay.n)} (${tierLbl(ai.pickStay.t)})</span></div>` : ''}
+            ${ai.pickFoods[0] ? `<div class="wg-aipick-row"><b>🍜 맛집</b><span>${esc(ai.pickFoods[0].n)}${ai.pickFoods[1] ? `, ${esc(ai.pickFoods[1].n)}` : ''}</span></div>` : ''}
+            ${ai.pickSpots[0] ? `<div class="wg-aipick-row"><b>⭐ 명소</b><span>${esc(ai.pickSpots[0].n)}${ai.pickSpots[1] ? `, ${esc(ai.pickSpots[1].n)}` : ''}</span></div>` : ''}
+          `}
         </div>
+      `;
+
+      const tripBox = isDom ? `
+        <div class="card" style="margin-bottom:10px;">
+          <div style="font-size:11.5px;color:var(--muted);font-weight:700;">설정 일정 (${S.nights}박 ${days}일 · 성인 ${S.pax}명)</div>
+          <div style="font-size:15.5px;font-weight:900;margin:2px 0 8px;">${fmtDateDot(start)} ~ ${fmtDateDot(end)}</div>
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;">
+            <a class="btn primary sm" href="${linkNaverMap(`${g.name} 가볼만한곳`)}" target="_blank" rel="noopener noreferrer" style="justify-content:center;">🗺 네이버지도 탐색 ↗</a>
+            <a class="btn soft sm" href="${linkYeogi('', start, end, S.pax)}" target="_blank" rel="noopener noreferrer" style="justify-content:center;">🏨 여기어때 숙소 ↗</a>
+            <a class="btn sm" href="${linkBooking(qKo, start, end, S.pax)}" target="_blank" rel="noopener noreferrer" style="justify-content:center;">Booking 숙소 ↗</a>
+            <a class="btn sm" href="https://www.letskorail.com/" target="_blank" rel="noopener noreferrer" style="justify-content:center;">🚄 코레일 KTX ↗</a>
+          </div>
+          ${wxStrip}
+        </div>
+      ` : `
+        <div class="card" style="margin-bottom:10px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <div>
+              <div style="font-size:11px;color:var(--muted);font-weight:700;">설정 일정 (${S.nights}박 ${days}일 · 성인 ${S.pax}명)${ap ? ` · 최근접 공항 ${ap}` : ''}</div>
+              <div style="font-size:15.5px;font-weight:900;margin-top:1px;">${fmtDateDot(start)} ~ ${fmtDateDot(end)}</div>
+            </div>
+            ${ap ? `<button class="mini-btn" type="button" data-copy-url="${esc(linkNaverFlights(ap, start, end, 1))}">🕵️ 1인 링크 복사</button>` : ''}
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px;">
+            ${ap ? `
+              <a class="btn primary sm" href="${linkNaverFlights(ap, start, end)}" target="_blank" rel="noopener noreferrer" style="justify-content:center;">네이버 항공권 ↗</a>
+              <a class="btn soft sm" href="${linkSkyscanner(ap, start, end)}" target="_blank" rel="noopener noreferrer" style="justify-content:center;">스카이스캐너 ↗</a>
+              <a class="btn sm" href="${linkGoogleFlights(ap, start, end)}" target="_blank" rel="noopener noreferrer" style="justify-content:center;">구글 항공 ↗</a>
+              <a class="btn sm" href="${linkKayak(ap, start, end)}" target="_blank" rel="noopener noreferrer" style="justify-content:center;">카약 ↗</a>
+            ` : `
+              <a class="btn primary sm" href="https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights to ${qEn} on ${start} through ${end}`)}" target="_blank" rel="noopener noreferrer" style="justify-content:center;">구글 항공 ↗</a>
+              <a class="btn soft sm" href="https://flight.naver.com/" target="_blank" rel="noopener noreferrer" style="justify-content:center;">네이버 항공권 ↗</a>
+            `}
+          </div>
+          ${wxStrip}
+        </div>
+      `;
+
+      const introBox = guide?.sum ? `
+        <div class="card" style="margin-bottom:10px;font-size:12.2px;color:var(--ink-2);line-height:1.5;">
+          <div style="font-size:11px;font-weight:900;color:var(--brand);margin-bottom:3px;">📖 여행지 한눈에 (한국어 위키백과)</div>
+          ${esc(guide.sum)}
+        </div>
+      ` : '';
+
+      let routeHtml = '';
+      if (loading) {
+        routeHtml = `<div class="wg-skel">🧭 <strong>${esc(g.name)}</strong>의 검증된 숙소·맛집·명소를 불러와<br>최적 동선과 <strong>✦ AI PICK</strong>을 계산하고 있습니다…</div>`;
+      } else {
+        const previewDays = Math.min(days, 5);
+        const rt = buildWorldRoute(g, guide, previewDays, null);
+        const catIco = { flight: isDom ? '🚄' : '✈️', stay: '🏨', act: '⭐', food: '🍜' };
+        routeHtml = `
+          <div class="sec-head" style="margin-top:4px;">
+            <div>
+              <h2 class="sec-title">🗺 AI 추천 핵심 동선 (${previewDays}일)</h2>
+              <p class="sec-sub">실제 좌표 기반 최단거리 순으로 배치${days > 5 ? ` (저장 시 전체 ${days}일 생성)` : ''}</p>
+            </div>
+          </div>
+          ${rt.days.map((dy) => {
+            const ds = addDays(start, dy.day - 1);
+            let rows = '';
+            for (let i = 0; i < dy.steps.length; i++) {
+              const cur = dy.steps[i];
+              const mUrl = mapFor(cur.rawName || cur.n, cur.la, cur.ln);
+              rows += `
+                <div class="wg-route-step">
+                  <span class="wg-route-time">${cur.time}</span>
+                  <div style="min-width:0;">
+                    <div class="wg-route-name">${catIco[cur.cat] || '📍'} ${esc(cur.n)}</div>
+                    ${cur.d ? `<div class="wg-route-sub">${esc(cur.d)}</div>` : ''}
+                  </div>
+                  ${navIcoHtml(mUrl, isDom, cur.rawName || cur.n)}
+                </div>
+              `;
+              if (i < dy.steps.length - 1) {
+                const nxt = dy.steps[i + 1];
+                const km = distKm(cur.la, cur.ln, nxt.la, nxt.ln);
+                const dirU = linkDirections(
+                  cur.la != null ? `${cur.la},${cur.ln}` : `${cur.rawName || cur.n} ${g.en || g.name}`,
+                  nxt.la != null ? `${nxt.la},${nxt.ln}` : `${nxt.rawName || nxt.n} ${g.en || g.name}`,
+                  'transit',
+                  isDom
+                );
+                const etaTxt = km != null ? `직선 약 ${km < 1 ? `${Math.round(km * 1000)}m` : `${km.toFixed(1)}km`} <small>참고</small>` : `경로 확인`;
+                rows += `
+                  <div class="transit-hop-wrap" style="margin:3px 0 3px 16px;">
+                    <span class="transit-hop-txt">${km != null && km <= 1.2 ? '🚶' : '🚇'} <strong>${esc((cur.rawName || cur.n).slice(0, 10))} → ${esc((nxt.rawName || nxt.n).slice(0, 12))}</strong></span>
+                    <span class="transit-hop-right"><span class="transit-hop-eta">${etaTxt}</span>${navIcoHtml(dirU, isDom, '길찾기')}</span>
+                  </div>
+                `;
+              }
+            }
+            return `
+              <div class="wg-route-day">
+                <div class="wg-route-day-hd">
+                  <span>Day ${dy.day} · ${fmtDateShort(ds)} ${wxSlotHtml('world', g.id, ds, 'icon')}</span>
+                  <span class="badge" style="font-size:10px;">${dy.steps.length}곳</span>
+                </div>
+                ${rows}
+              </div>
+            `;
+          }).join('')}
+        `;
+      }
+      html = aiCard + tripBox + introBox + routeHtml;
+    } else if (activeTab === 'stay') {
+      const selTier = S.worldStayTier || 'all';
+      const filtered = selTier === 'all' ? st : st.filter((x) => x.t === selTier);
+      const cntL = st.filter((x) => x.t === 'L').length;
+      const cntM = st.filter((x) => x.t === 'M').length;
+      const cntV = st.filter((x) => x.t === 'V').length;
+      html = `
+        <div class="card" style="margin-bottom:10px;">
+          <div style="font-size:12px;font-weight:800;margin-bottom:6px;">🏨 ${esc(g.name)} 실시간 숙소 최저가 (${fmtDateDot(start)} ~ ${fmtDateDot(end)})</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">${stayBookLinks('')}<a class="btn sm" href="${linkAirbnb(isDom ? g.name : qEn, start, end, S.pax)}" target="_blank" rel="noopener noreferrer">Airbnb ↗</a></div>
+        </div>
+        <div class="chip-strip" style="margin-bottom:10px;">
+          ${[
+            ['all', `전체 (${st.length})`],
+            ['L', `💎 고오오급 (${cntL})`],
+            ['M', `✨ 추천·중급 (${cntM})`],
+            ['V', `💰 가성비 (${cntV})`],
+          ].map(([k, l]) => `<button class="chip ${selTier === k ? 'brand active' : ''}" type="button" data-wtier="${k}">${l}</button>`).join('')}
+        </div>
+        ${loading ? `<div class="wg-skel">🏨 추천 숙소 목록을 불러오는 중입니다…</div>` : (
+          filtered.length ? `<div class="wg-poi-list">${filtered.map((s) => {
+            const origIdx = st.indexOf(s);
+            const isPick = ai.pickStay && ai.pickStay.n === s.n;
+            const km = distKm(g.lat, g.lng, s.la, s.ln);
+            return `
+              <div class="wg-poi-card ${isPick ? 'is-pick' : ''}">
+                <div class="wg-poi-head">
+                  <div style="min-width:0;">
+                    <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:3px;">
+                      ${isPick ? `<span class="no1-crown" style="font-size:9px;padding:1px 6px 1px 2px;"><em class="no1-ai-tag" style="font-size:8px;">✦ AI PICK</em> 추천</span>` : ''}
+                      <span class="badge ${s.t === 'L' ? 'gold' : (s.t === 'V' ? 'good' : 'brand')}" style="font-size:9.8px;">${tierLbl(s.t)}</span>
+                      <span class="badge" style="font-size:9.5px;">실시간 확인</span>
+                      ${km != null ? `<span style="font-size:10px;color:var(--muted);">중심 ${km.toFixed(1)}km</span>` : ''}
+                    </div>
+                    <div class="wg-poi-title">${esc(s.n)}</div>
+                    ${s.a ? `<div class="wg-poi-alt">${esc(s.a)}</div>` : ''}
+                  </div>
+                  ${navIcoHtml(mapFor(s.n, s.la, s.ln), isDom, s.n)}
+                </div>
+                ${s.d ? `<div class="wg-poi-desc">${esc(s.d)}</div>` : ''}
+                ${s.p ? `<div style="font-size:10px;color:var(--muted);">※ Wikivoyage 과거 기록 참고 (선택일 아님): ${esc(s.p)}</div>` : ''}
+                <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:2px;">
+                  <button class="btn sm primary" type="button" data-wstay-plan="${origIdx}">✨ 이 숙소로 일정</button>
+                  <a class="btn sm soft" href="${isDom ? linkNaverMap(`${g.name} ${s.n}`) : linkBooking(`${s.n} ${qEn}`, start, end, S.pax)}" target="_blank" rel="noopener noreferrer">${isDom ? '네이버 ↗' : 'Booking ↗'}</a>
+                  ${!isDom ? `<a class="btn sm" href="${linkTripCom(`${s.n} ${qEn}`, start, end, S.pax)}" target="_blank" rel="noopener noreferrer">Trip.com ↗</a><a class="btn sm" href="${linkGoogleHotels(`${s.n} ${qEn}`, start, end, S.pax)}" target="_blank" rel="noopener noreferrer" title="열린 페이지에서 날짜 재확인">Google ↗</a>` : ''}
+                </div>
+              </div>
+            `;
+          }).join('')}</div>` : `<div class="notice">해당 등급의 수집된 숙소가 없습니다. 위 실시간 버튼에서 ${esc(g.name)} 전체 숙소를 확인하세요.</div>`
+        )}
+      `;
+    } else if (activeTab === 'food') {
+      html = `
+        <div class="card" style="margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <span style="font-size:12px;font-weight:800;">🍜 ${esc(g.name)} 실시간 평점·리뷰</span>
+          <a class="btn sm primary" href="${isDom ? linkNaverMap(`${g.name} 맛집`) : linkGoogleMap(`${qEn} best restaurants`)}" target="_blank" rel="noopener noreferrer">${isDom ? '네이버지도 맛집 ↗' : '구글맵 맛집 ↗'}</a>
+        </div>
+        ${loading ? `<div class="wg-skel">🍜 추천 맛집 목록을 불러오는 중입니다…</div>` : (
+          fd.length ? `<div class="wg-poi-list">${fd.map((f, idx) => {
+            const isPick = ai.pickFoodSet.has(f.n);
+            return `
+              <div class="wg-poi-card ${isPick ? 'is-pick' : ''}">
+                <div class="wg-poi-head">
+                  <div style="min-width:0;">
+                    <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:3px;">
+                      ${isPick ? `<span class="no1-crown" style="font-size:9px;padding:1px 6px 1px 2px;"><em class="no1-ai-tag" style="font-size:8px;">✦ AI PICK</em></span>` : ''}
+                      <span class="badge" style="font-size:9.8px;">${f.t === 'L' ? '💎 여유' : (f.t === 'V' ? '💰 가성비' : '🍽 보통')}</span>
+                      ${f.p ? `<span class="badge" style="font-size:9.5px;">참고 ${esc(f.p)}</span>` : ''}
+                      ${crowdBadgeHtml('food', f.n, { cc: g.cc || 'KR' })}
+                    </div>
+                    <div class="wg-poi-title">${esc(f.n)}</div>
+                    ${f.a ? `<div class="wg-poi-alt">${esc(f.a)}</div>` : ''}
+                  </div>
+                  ${navIcoHtml(mapFor(f.n, f.la, f.ln), isDom, f.n)}
+                </div>
+                ${f.d ? `<div class="wg-poi-desc">${esc(f.d)}</div>` : ''}
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px;">
+                  <a class="btn sm soft" href="${mapFor(f.n, f.la, f.ln)}" target="_blank" rel="noopener noreferrer">${isDom ? '네이버 리뷰 ↗' : '구글맵 리뷰 ↗'}</a>
+                  <button class="btn sm" type="button" data-wadd="food:${idx}">+ 내 일정</button>
+                </div>
+              </div>
+            `;
+          }).join('')}</div>` : `<div class="notice">${esc(g.name)}의 Wikivoyage 등록 맛집이 아직 없습니다. 위 버튼에서 실시간 평점순 맛집을 확인하세요.</div>`
+        )}
+      `;
+    } else {
+      html = `
+        <div class="card" style="margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <span style="font-size:12px;font-weight:800;">⭐ ${esc(g.name)} 명소 · 즐길거리</span>
+          <a class="btn sm primary" href="${isDom ? linkNaverMap(`${g.name} 가볼만한곳`) : linkGoogleMap(`${qEn} things to do`)}" target="_blank" rel="noopener noreferrer">${isDom ? '네이버지도 ↗' : '구글맵 명소 ↗'}</a>
+        </div>
+        ${loading ? `<div class="wg-skel">⭐ 대표 명소·즐길거리를 불러오는 중입니다…</div>` : (
+          sp.length ? `<div class="wg-poi-list">${sp.map((s, idx) => {
+            const isPick = ai.pickSpotSet.has(s.n);
+            const km = distKm(g.lat, g.lng, s.la, s.ln);
+            return `
+              <div class="wg-poi-card ${isPick ? 'is-pick' : ''}">
+                <div class="wg-poi-head">
+                  <div style="min-width:0;">
+                    <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:3px;">
+                      ${isPick ? `<span class="no1-crown" style="font-size:9px;padding:1px 6px 1px 2px;"><em class="no1-ai-tag" style="font-size:8px;">✦ AI PICK</em></span>` : ''}
+                      <span class="badge ${s.t === 'D' ? 'good' : 'brand'}" style="font-size:9.8px;">${s.t === 'D' ? '🎢 체험·액티비티' : '🏛 명소·볼거리'}</span>
+                      ${km != null ? `<span style="font-size:10px;color:var(--muted);">중심 ${km.toFixed(1)}km</span>` : ''}
+                    </div>
+                    <div class="wg-poi-title">${esc(s.n)}</div>
+                    ${s.a ? `<div class="wg-poi-alt">${esc(s.a)}</div>` : ''}
+                  </div>
+                  ${navIcoHtml(mapFor(s.n, s.la, s.ln), isDom, s.n)}
+                </div>
+                ${s.d ? `<div class="wg-poi-desc">${esc(s.d)}</div>` : ''}
+                ${s.p ? `<div style="font-size:10px;color:var(--muted);">※ Wikivoyage 과거 기록 참고 (선택일 아님): ${esc(s.p)}</div>` : ''}
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px;">
+                  <a class="btn sm soft" href="${mapFor(s.n, s.la, s.ln)}" target="_blank" rel="noopener noreferrer">${isDom ? '네이버지도 ↗' : '구글맵 ↗'}</a>
+                  <button class="btn sm" type="button" data-wadd="spot:${idx}">+ 내 일정</button>
+                </div>
+              </div>
+            `;
+          }).join('')}</div>` : `<div class="notice">${esc(g.name)}의 영문 Wikivoyage 등록 명소가 적습니다.${ks.length ? ' 아래 한국어 위키백과 주변 명소와 지도를 함께 확인하세요.' : ''}</div>`
+        )}
+        ${ks.length ? `
+          <div class="card" style="margin-top:10px;">
+            <div style="font-size:12px;font-weight:900;margin-bottom:2px;">🇰🇷 한국어 위키백과 주변 명소 (${ks.length})</div>
+            <div style="font-size:10.5px;color:var(--muted);">누르면 바로 지도에서 위치·리뷰를 확인합니다.</div>
+            <div class="wg-ko-chips">
+              ${ks.map((k) => `<a class="wg-ko-chip" href="${mapFor(k.n, k.la, k.ln)}" target="_blank" rel="noopener noreferrer">📍 ${esc(k.n)}</a>`).join('')}
+            </div>
+          </div>
+        ` : ''}
+      `;
+    }
+
+    html += `
+      <div class="notice" style="margin-top:12px;font-size:10.5px;">
+        ※ <strong>출처:</strong> Wikivoyage (CC BY-SA 4.0${guide?.wv ? ` · ${esc(guide.wv)}` : ''}) · 한국어 위키백과 · Open-Meteo${guide?.live ? ' (실시간 로드)' : ' (사전 수집 샤드)'}.<br>
+        ※ 임의 가격을 생성하지 않으며, 표기된 참고 요금 외 실시간 항공·숙소 최저가는 예약 버튼에서 확인하세요.
       </div>
-      <button class="btn primary full" id="btnAddGlobalTrip" type="button" style="min-height:42px;">+ 내 일정에 여행지 담기</button>
-      <div style="font-size:10.5px;color:var(--muted);margin-top:8px;line-height:1.4;">
-        ※ 정밀 수집 도시(해외 13·국내 22) 외 글로벌 확장 여행지입니다. 항공·숙소 요금은 위 버튼에서 실시간 최저가를 확인하세요. (일별 예상 날씨는 출발 15일 전부터 Open-Meteo로 자동 표시됩니다.)
-      </div>
-    `);
-    hydrateWeatherSlots($('#modalBody'));
-    const addBtn = $('#btnAddGlobalTrip');
-    if (addBtn) addBtn.onclick = () => {
-      const days = S.nights + 1;
-      const newPlan = {
-        title: `${g.flag || '🌏'} ${g.name} ${S.nights}박 ${days}일`,
-        dest: g.name,
-        days,
-        date: start,
-        items: [
-          { id: `gp_${Date.now()}_1`, day: 1, time: '09:00', cat: 'flight', name: `인천(ICN) → ${g.name}${ap ? `(${ap})` : ''}`, note: `${fmtDateDot(start)}~${fmtDateDot(end)} · 실시간 항공권 확인`, cost: 0, mapUrl: ap ? linkNaverFlights(ap, start, end) : linkGoogleMap(qName) },
-          { id: `gp_${Date.now()}_2`, day: 1, time: '15:00', cat: 'stay', name: `${g.name} 숙소 체크인`, note: 'Booking·Agoda에서 실시간 예약 후 메모 수정', cost: 0, mapUrl: linkBooking(qName, start, end, S.pax) },
-          { id: `gp_${Date.now()}_3`, day: days, time: '14:00', cat: 'flight', name: `${g.name} → 귀국`, note: '출발 3시간 전 공항 도착 권장', cost: 0, mapUrl: linkGoogleMap(`${qName} airport`) },
-        ],
-        meta: { tp: 'ovs', id: ap || g.name, date: start, nights: S.nights, pax: S.pax, style: 'value', stayMode: 'single', isGlobal: true },
-      };
-      upsertSavedPlan(newPlan, { setActive: true, idOverride: `global:${ap || g.name}:${start}:${S.nights}` });
-      S.planExpandedId = S.activePlanId;
-      S.date = start;
-      persist();
-      updateHeaderBadges();
-      closeModal();
-      closeOnboard();
-      S.tab = 'plan';
-      renderMain();
-      showToast(`🧳 ${g.name} 일정을 내 일정에 추가했습니다!`);
+    `;
+    bodyEl.innerHTML = html;
+
+    // Bind events
+    $('#btnCloseDetail').onclick = () => closeDetail();
+    $('#btnDetailSave').onclick = () => toggleSaveCity('world', g.id, g.name);
+    const autoBtn = $('#btnWorldAutoPlan');
+    if (autoBtn) autoBtn.onclick = async () => {
+      const rec = wgGuideCache.get(g.id) || await loadWorldGuide(g);
+      saveWorldPlanToVault(g, rec, null);
     };
+    tabsEl.querySelectorAll('[data-subtab]').forEach((b) => {
+      b.onclick = () => {
+        if (!S.detail) return;
+        S.detail.subtab = b.dataset.subtab;
+        renderDetail();
+        const sc = $('.detail-body') || $('#detailBody');
+        if (sc) sc.scrollTop = 0;
+      };
+    });
+    bodyEl.querySelectorAll('[data-wtier]').forEach((b) => {
+      b.onclick = () => { S.worldStayTier = b.dataset.wtier; renderDetail(); };
+    });
+    bodyEl.querySelectorAll('[data-wstay-plan]').forEach((b) => {
+      b.onclick = () => {
+        const s = st[Number(b.dataset.wstayPlan)];
+        if (s) saveWorldPlanToVault(g, guide || {}, s);
+      };
+    });
+    bodyEl.querySelectorAll('[data-wadd]').forEach((b) => {
+      b.onclick = () => {
+        const [kind, ix] = b.dataset.wadd.split(':');
+        const it = kind === 'food' ? fd[Number(ix)] : sp[Number(ix)];
+        if (!it) return;
+        if (!S.plan || !Array.isArray(S.plan.items) || !S.plan.items.length) {
+          saveWorldPlanToVault(g, guide || {}, null);
+          return;
+        }
+        S.plan.items.push({
+          id: `wa_${Date.now()}`,
+          day: Math.min(S.plan.days || 1, 1),
+          time: kind === 'food' ? '18:30' : '14:00',
+          cat: kind === 'food' ? 'food' : 'act',
+          name: it.n,
+          note: `${g.name} · ${it.d ? it.d.slice(0, 70) : '실시간 조회'}`,
+          cost: 0,
+          mapUrl: mapFor(it.n, it.la, it.ln),
+        });
+        persist();
+        updateHeaderBadges();
+        showToast(`+ ${it.n}을(를) 현재 일정에 추가했습니다`);
+      };
+    });
+    bodyEl.querySelectorAll('[data-copy-url]').forEach((btn) => {
+      btn.onclick = () => {
+        const u = btn.dataset.copyUrl;
+        if (!u) return;
+        const done = () => showToast('🕵️ 1인 조회 링크 복사됨 — 시크릿/비공개 탭에 붙여넣으세요');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(u).then(done).catch(() => copyText(u, '🕵️ 1인 조회 링크 복사됨'));
+        } else copyText(u, '🕵️ 1인 조회 링크 복사됨');
+      };
+    });
+    hydrateWeatherSlots(bodyEl);
+
+    if (loading) {
+      loadWorldGuide(g).then(() => {
+        if (S.detail && S.detail.type === 'world' && S.detail.id === g.id) {
+          renderWorldDetail(g.id, S.detail.subtab);
+        }
+      });
+    }
   }
 
   // Witty editorial one-liners for all 35 destinations (13 overseas + 22 domestic)
@@ -777,20 +1604,20 @@
     return `https://www.kayak.co.kr/flights/ICN-${ap}/${d1}/${d2}`;
   }
   function linkBooking(query, d1, d2, pax = S.pax) {
-    return `https://www.booking.com/searchresults.html?ss=${encodeURIComponent(query)}&checkin=${d1}&checkout=${d2}&group_adults=${pax}&no_rooms=${Math.ceil(pax / 2)}`;
+    return `https://www.booking.com/searchresults.ko.html?ss=${encodeURIComponent(query)}&checkin=${d1}&checkout=${d2}&group_adults=${pax}&no_rooms=${Math.ceil(pax / 2)}&selected_currency=KRW`;
   }
   function linkAirbnb(query, d1, d2, pax = S.pax) {
     return `https://www.airbnb.co.kr/s/${encodeURIComponent(query)}/homes?checkin=${d1}&checkout=${d2}&adults=${pax}`;
   }
   function linkGoogleHotels(query, d1, d2, pax = S.pax) {
-    return `https://www.google.com/travel/hotels?q=${encodeURIComponent(query + ' hotels')}&ts=&ap=MAE&checkin=${d1}&checkout=${d2}&adults=${pax}`;
+    return `https://www.google.com/travel/search?q=${encodeURIComponent(query)}&hl=ko&gl=KR&curr=KRW`;
   }
   function linkTripCom(query, d1, d2, pax = S.pax) {
-    return `https://kr.trip.com/hotels/list?keyword=${encodeURIComponent(query)}&checkin=${d1.replace(/-/g, '/')}&checkout=${d2.replace(/-/g, '/')}&adult=${pax}&crn=${Math.ceil(pax / 2)}`;
+    return `https://kr.trip.com/hotels/list?keyword=${encodeURIComponent(query)}&checkin=${d1.replace(/-/g, '/')}&checkout=${d2.replace(/-/g, '/')}&adult=${pax}&crn=${Math.ceil(pax / 2)}&curr=KRW`;
   }
   function linkAgoda(query, d1, d2, pax = S.pax) {
-    const los = Math.max(1, Math.round((new Date(d2) - new Date(d1)) / 86400000));
-    return `https://www.agoda.com/ko-kr/search?textToSearch=${encodeURIComponent(query)}&checkIn=${d1}&los=${los}&rooms=${Math.ceil(pax / 2)}&adults=${pax}`;
+    // Agoda textToSearch without internal city ID redirects to homepage with reset dates; route to Google Hotels multi-OTA card instead.
+    return linkGoogleHotels(query, d1, d2, pax);
   }
   function linkYeogi(baseUrl, d1, d2, pax = S.pax) {
     if (!baseUrl) return `https://www.yeogi.com/domestic-accommodations?checkIn=${d1}&checkOut=${d2}&personal=${pax}`;
@@ -1401,12 +2228,12 @@
 
     openModal('어디로, 언제 떠나시나요?', `
       <div class="field" style="margin-bottom:8px;">
-        <label>통합 검색 (전 세계 도시 · 국내 · 숙소 · 맛집 · 즐길거리)</label>
-        <input class="input" id="globalSearchInput" type="search" placeholder="예: 미야코지마, 푸꾸옥, 파리, 유럽, 오사카, 제주..." autocomplete="off">
+        <label>통합 검색 (전 세계 69개국 285곳+ · 실시간 도시 · 숙소 · 맛집 · 즐길거리)</label>
+        <input class="input" id="globalSearchInput" type="search" placeholder="예: 미야코지마, 푸꾸옥, 산토리니, 할슈타트, 울릉도, 유럽..." autocomplete="off">
       </div>
       <div id="searchQuickWrap">
         <div class="sr-quick-chips">
-          ${['미야코지마', '푸꾸옥', '유럽', '파리', '발리', '오사카', '제주', '춘천'].map((kw) => `<button class="chip" type="button" data-qchip="${kw}" style="font-size:11px;padding:4px 10px;">${kw}</button>`).join('')}
+          ${['미야코지마', '푸꾸옥', '유럽', '발리', '산토리니', '할슈타트', '보라보라', '칸쿤', '울릉도', '오사카', '제주'].map((kw) => `<button class="chip" type="button" data-qchip="${kw}" style="font-size:11px;padding:4px 10px;">${kw}</button>`).join('')}
         </div>
       </div>
       <div id="globalSearchResults"></div>
@@ -1471,9 +2298,9 @@
       if (quickWrap) quickWrap.hidden = true;
 
       const groups = [
-        { k: 'ovs', title: '✈️ 앱 정밀 추천 도시 (최저가·숙소·맛집 완비)', items: [], max: 6 },
-        { k: 'world', title: '🌏 전 세계 확장 여행지 (실시간 항공·숙소·날씨)', items: [], max: 20 },
-        { k: 'dom', title: '🗺 국내 여행지', items: [], max: 6 },
+        { k: 'ovs', title: '✈️ 앱 정밀 추천 도시 (항공·숙소·맛집·교통 완비)', items: [], max: 6 },
+        { k: 'world', title: `🌏 전 세계 대표 여행지 (${WORLD_INDEX.filter((x) => !x.dom).length}곳 · 숙소·맛집·동선·AI PICK)`, items: [], max: 24 },
+        { k: 'dom', title: '🗺 국내 여행지 (정밀 22 + 추가 22)', items: [], max: 14 },
         { k: 'food', title: '🍜 맛집', items: [], max: 5 },
         { k: 'spot', title: '⭐ 즐길거리 · 축제', items: [], max: 5 },
         { k: 'stay', title: '🏨 숙소', items: [], max: 4 },
@@ -1498,9 +2325,21 @@
           }
         }
       }
+      const curTheme = (typeof WIZ !== 'undefined' && WIZ.theme) || 'relax';
+      const worldHits = [];
       for (const w of WORLD_INDEX) {
-        if (`${w.name} ${w.ctry} ${w.reg} ${w.ap} ${w.kw} ${w.tag}`.toLowerCase().includes(q)) {
-          byK.world.items.push({ isWorld: true, badge: `${w.ap} · 실시간`, label: `${w.flag} ${w.name} (${w.ctry})`, sub: w.tag, action: () => openGlobalCityModal(w) });
+        if (`${w.name} ${w.en || ''} ${w.ctry} ${w.reg} ${w.ap || ''} ${w.kw || ''} ${w.tag || ''}`.toLowerCase().includes(q)) {
+          const exact = w.name.toLowerCase().startsWith(q) || (w.en || '').toLowerCase().startsWith(q) ? 50 : 0;
+          const thSc = (w.th || [])[0] === curTheme ? 20 : ((w.th || []).includes(curTheme) ? 10 : 0);
+          worldHits.push({ w, sc: exact + thSc });
+        }
+      }
+      worldHits.sort((a, b) => b.sc - a.sc);
+      for (const { w } of worldHits) {
+        if (w.dom) {
+          byK.dom.items.push({ isWorld: true, badge: '국내 확장', label: `📍 ${w.name}`, sub: w.tag, action: () => openGlobalCityModal(w, { fromWiz: false }) });
+        } else {
+          byK.world.items.push({ isWorld: true, badge: w.ap ? `${w.ap} · 가이드` : '가이드', label: `${w.flag} ${w.name} (${w.ctry})`, sub: w.tag, action: () => openGlobalCityModal(w, { fromWiz: false }) });
         }
       }
       for (const dk of getAllDomesticKeys()) {
@@ -1550,13 +2389,17 @@
         const shown = g.items.slice(0, g.max);
         const cntLbl = g.items.length > g.max ? `${shown.length}/${g.items.length}` : `${g.items.length}`;
         html += `<div><div class="sr-group-title">${g.title} (${cntLbl})</div><div class="sr-list">`;
-        for (const it of shown) {
+        for (let si = 0; si < shown.length; si++) {
+          const it = shown[si];
           const idx = flatActions.length;
           flatActions.push(it.action);
+          const aiTag = (si === 0 && (g.k === 'ovs' || g.k === 'world' || g.k === 'dom') && g.items.length >= 2)
+            ? `<span class="sr-ai-pill">✦ AI PICK</span>`
+            : '';
           html += `
             <button class="sr-card ${it.isWorld ? 'world' : ''}" type="button" data-hit="${idx}">
               <div class="sr-card-main">
-                <div class="sr-card-title">${esc(it.label)}</div>
+                <div class="sr-card-title">${esc(it.label)}${aiTag}</div>
                 <div class="sr-card-sub">${esc(it.sub)}</div>
               </div>
               <span class="badge ${it.isWorld ? 'brand' : ''}" style="flex:none;">${esc(it.badge)}</span>
@@ -1565,18 +2408,20 @@
         }
         html += `</div></div>`;
       }
-      // Always provide live global fallback for any city/island not in WORLD_INDEX
+      // Live Open-Meteo global geocoding slot (populated asynchronously for any place on Earth)
+      html += `<div id="liveGeoResults"></div>`;
+      // Always provide live global fallback for any city/island not in catalog
       const fbIdx = flatActions.length;
-      flatActions.push(() => openGlobalCityModal({ ap: '', name: rawQ, ctry: '', flag: '🌐', tag: `'${rawQ}' 실시간 항공·숙소·맛집 바로 조회` }));
+      flatActions.push(() => openGlobalCityModal({ id: `dyn:${rawQ}`, ap: '', name: rawQ, en: rawQ, ctry: '', flag: '🌐', tag: `'${rawQ}' 실시간 숙소·맛집·동선·AI PICK` }, { fromWiz: false }));
       html += `
         <div>
-          <div class="sr-group-title">🌐 찾으시는 곳이 없나요?</div>
+          <div class="sr-group-title">🌐 목록에 없는 작은 도시·섬인가요?</div>
           <button class="sr-card world" type="button" data-hit="${fbIdx}">
             <div class="sr-card-main">
-              <div class="sr-card-title">“${esc(rawQ)}” 전 세계 실시간 바로 검색</div>
-              <div class="sr-card-sub">구글 항공 · 네이버 항공 · Booking.com · 구글맵에서 즉시 조회</div>
+              <div class="sr-card-title">“${esc(rawQ)}” 숙소·맛집·동선·AI PICK 실시간 생성</div>
+              <div class="sr-card-sub">Open-Meteo 좌표 · Wikivoyage · 위키백과 · Booking/네이버 실시간 연동</div>
             </div>
-            <span class="badge brand" style="flex:none;">열기 ↗</span>
+            <span class="badge brand" style="flex:none;">생성 ↗</span>
           </button>
         </div>
       `;
@@ -1584,6 +2429,40 @@
       resEl.querySelectorAll('[data-hit]').forEach((btn) => {
         btn.onclick = () => flatActions[Number(btn.dataset.hit)]();
       });
+      if (rawQ.length >= 2) {
+        const mySeq = (inp._geoSeq = (inp._geoSeq || 0) + 1);
+        clearTimeout(inp._geoTimer);
+        inp._geoTimer = setTimeout(async () => {
+          const hits = await searchGlobalGeo(rawQ);
+          if (inp._geoSeq !== mySeq) return;
+          const slot = $('#liveGeoResults');
+          if (!slot || !hits.length) return;
+          const existingNames = new Set([
+            ...OVS_CODES.map((c) => (CLIMATE[c]?.name || '').toLowerCase()),
+            ...getAllDomesticKeys().map((k) => k.toLowerCase()),
+            ...WORLD_INDEX.map((w) => w.name.replace(/\s*\([^)]*\)/g, '').split('·')[0].trim().toLowerCase()),
+          ]);
+          const fresh = hits.filter((h) => !existingNames.has(h.name.toLowerCase()));
+          if (!fresh.length) return;
+          slot.innerHTML = `
+            <div class="sr-group-title">🛰 전 세계 실시간 지명 검색 (Open-Meteo) (${fresh.length})</div>
+            <div class="sr-list">
+              ${fresh.map((h, i) => `
+                <button class="sr-card world" type="button" data-geohit="${i}">
+                  <div class="sr-card-main">
+                    <div class="sr-card-title">${esc(h.flag)} ${esc(h.name)} ${h.ctry ? `(${esc(h.ctry)})` : ''}</div>
+                    <div class="sr-card-sub">${esc(h.tag)} · 실시간 숙소·맛집·동선</div>
+                  </div>
+                  <span class="badge brand" style="flex:none;">${h.dom ? '국내' : (h.ap || '실시간')}</span>
+                </button>
+              `).join('')}
+            </div>
+          `;
+          slot.querySelectorAll('[data-geohit]').forEach((b) => {
+            b.onclick = () => openGlobalCityModal(fresh[Number(b.dataset.geohit)], { fromWiz: false });
+          });
+        }, 320);
+      }
     };
     inp.addEventListener('input', runSearch);
     $('#modalBody').querySelectorAll('[data-qchip]').forEach((b) => {
@@ -1756,13 +2635,13 @@
               </div>
               <div class="no1-price-box">
                 <strong>${fmtWon(no1.totalWithFoodPerPax)}</strong>
-                <span>1인 · ${S.nights}박${S.nights + 1}일 총예산</span>
+                <span>1인 · ${S.nights}박${S.nights + 1}일 참고</span>
               </div>
             </div>
             <div class="no1-foot">
               <div class="no1-tags">
                 <span class="no1-tag">${no1.climate.ideal ? '☀ ' : ''}${no1.climate.tmax}°C · ${Math.round(no1.climate.rain)}mm</span>
-                <span class="no1-tag">식비·보통 추정 포함</span>
+                <span class="no1-tag">숙소 표본·식비 추정</span>
               </div>
               <button class="no1-cta" data-no1-plan="ovs:${no1.code}" type="button">✨ AI가 다 해주는 일정</button>
             </div>
@@ -1816,7 +2695,7 @@
                     </div>
                     <div class="vc-price">
                       <strong>${fmtWon(b.totalWithFoodPerPax)}</strong>
-                      <small>/1인·${S.nights}박</small>
+                      <small>/1인·참고</small>
                     </div>
                   </div>
                   <div class="cost-bar" title="항공 ${pF}% / 숙소 ${pS}% / 교통 ${pT}% / 식비(추정) ${pFd}%">
@@ -2228,7 +3107,35 @@
       pill: '3테마',
       body: ovsThemesHtml,
     });
-    return no1Section + quickBar + ttTeaser + valueFold + ovsThemeFold + recFold + allFold;
+    const ovsWorld = WORLD_INDEX.filter((w) => !w.dom);
+    const wRegs = ['일본', '베트남', '태국', '인도네시아', '필리핀', '말레이시아', '인도차이나', '중국', '대만', '홍콩', '중앙아시아', '남아시아', '중동', '괌·사이판·하와이', '유럽', '미주', '중남미', '호주·뉴질랜드', '아프리카'];
+    const curWReg = S.worldRegFilter && wRegs.includes(S.worldRegFilter) ? S.worldRegFilter : '유럽';
+    const wList = ovsWorld.filter((w) => w.reg === curWReg);
+    const worldBrowseBody = `
+      <div class="chip-strip" style="margin:6px 0 9px;">
+        ${wRegs.map((rk) => `<button class="chip ${curWReg === rk ? 'brand active' : ''}" type="button" data-wreg-tab="${esc(rk)}" style="font-size:11px;">${esc(rk === '홍콩' ? '마카오' : rk)} (${ovsWorld.filter((w) => w.reg === rk).length})</button>`).join('')}
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;">
+        ${wList.map((w, i) => `
+          <button class="sr-card world" type="button" data-open-world="${esc(w.id)}" style="padding:9px 10px;">
+            <div class="sr-card-main">
+              <div class="sr-card-title" style="font-size:12.2px;">${esc(w.flag)} ${esc(w.name)}${i === 0 ? '<span class="sr-ai-pill">PICK</span>' : ''}</div>
+              <div class="sr-card-sub" style="font-size:10.2px;">${esc(w.ctry)}${w.ap ? ` · ${w.ap}` : ''}</div>
+            </div>
+          </button>
+        `).join('')}
+      </div>
+      <p class="sec-sub" style="margin-top:8px;font-size:10.5px;">※ 각 도시를 누르면 <strong>숙소·맛집·명소·최적 동선·AI PICK</strong>이 열립니다 (Wikivoyage·위키백과·Open-Meteo).</p>
+    `;
+    const worldFold = foldBanner('worldDir', {
+      color: '#06b6d4',
+      icon: '🌍',
+      title: `전 세계 대표 여행지 · ${ovsWorld.length}곳`,
+      sub: '유럽·일본 소도시·동남아·미주·오세아니아·중동·아프리카',
+      pill: `${ovsWorld.length}곳`,
+      body: worldBrowseBody,
+    });
+    return no1Section + quickBar + ttTeaser + valueFold + ovsThemeFold + worldFold + recFold + allFold;
   }
 
   function getDomValueBundle(key, nights = S.nights, pax = S.pax) {
@@ -2299,13 +3206,13 @@
               </div>
               <div class="no1-price-box">
                 <strong>${fmtWon(domNo1.totalWithFoodPerPax)}</strong>
-                <span>1인 · ${S.nights}박${S.nights + 1}일 총예산</span>
+                <span>1인 · ${S.nights}박${S.nights + 1}일 참고</span>
               </div>
             </div>
             <div class="no1-foot">
               <div class="no1-tags">
                 ${domNo1.festCount > 0 ? `<span class="no1-tag">🎉 추천 축제 ${domNo1.festCount}건</span>` : ''}
-                <span class="no1-tag">🏨${fmtMan(domNo1.perPax)} + 🍽${fmtMan(domNo1.foodPerPax)}(추정)</span>
+                <span class="no1-tag">🏨${fmtMan(domNo1.perPax)}(표본) + 🍽${fmtMan(domNo1.foodPerPax)}(추정)</span>
               </div>
               <button class="no1-cta" data-no1-plan="dom:${esc(domNo1.key)}" type="button">✨ AI가 다 해주는 일정</button>
             </div>
@@ -2355,7 +3262,7 @@
                     </div>
                     <div class="vc-price">
                       <strong>${fmtWon(b.totalWithFoodPerPax)}</strong>
-                      <small>/1인·${S.nights}박</small>
+                      <small>/1인·참고</small>
                     </div>
                   </div>
                   <div class="cost-bar" title="숙소 ${pS}% / 식비(추정) ${pFd}%">
@@ -2502,7 +3409,7 @@
           </div>
           <div class="city-right">
             <div class="price-main ${minP && minP < 9e9 ? 'coral' : 'muted'}">${minP && minP < 9e9 ? fmtWon(minP) + '~' : '실시간'}</div>
-            <div style="font-size:11px;color:var(--muted);">${minP && minP < 9e9 ? '가성비 최저' : '3종 숙소'}</div>
+            <div style="font-size:10px;color:var(--muted);">${minP && minP < 9e9 ? '1박 표본 참고' : '3종 숙소'}</div>
           </div>
         </div>
       `;
@@ -2530,7 +3437,7 @@
               </div>
               <div class="rec-price">
                 <strong>${minP && minP < 9e9 ? fmtWon(minP) + '~' : '실시간'}</strong>
-                <span>가성비 1박 최저</span>
+                <span>1박 표본 참고</span>
               </div>
             </div>
           </div>
@@ -2697,7 +3604,27 @@
       pill: `${filteredFests.length}건`,
       body: festSection,
     });
-    return domNo1Section + domQuickBar + domValFold + domThemeFold + domPopFold + domFestFold;
+    const extraDomList = WORLD_INDEX.filter((w) => w.dom);
+    const extraDomFold = foldBanner('extraDomDir', {
+      color: '#14b8a6',
+      icon: '🧭',
+      title: `국내 숨은·추가 여행지 ${extraDomList.length}곳`,
+      sub: '울릉도·거제·포항·안동·순천·목포·군산·단양 등 (숙소·맛집·동선)',
+      pill: `${extraDomList.length}곳`,
+      body: `
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:6px;">
+          ${extraDomList.map((w, i) => `
+            <button class="sr-card world" type="button" data-open-world="${esc(w.id)}" style="padding:9px 10px;">
+              <div class="sr-card-main">
+                <div class="sr-card-title" style="font-size:12.2px;">📍 ${esc(w.name)}${i === 0 ? '<span class="sr-ai-pill">PICK</span>' : ''}</div>
+                <div class="sr-card-sub" style="font-size:10.2px;">${esc(w.tag)}</div>
+              </div>
+            </button>
+          `).join('')}
+        </div>
+      `,
+    });
+    return domNo1Section + domQuickBar + domValFold + domThemeFold + domPopFold + extraDomFold + domFestFold;
   }
 
   /* =========================================================================
@@ -3893,10 +4820,11 @@
         <h2 class="sec-title">📊 데이터 출처 및 수집 시각</h2>
       </div>
       <div class="notice">
-        <div><strong>앱 버전:</strong> v4.7 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
+        <div><strong>앱 버전:</strong> v4.8 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
         <div style="margin-top:4px;"><strong>원칙:</strong> 검증·수집된 가격과 공시 통계만 표시하며, 미수집 항목은 추정·보간하지 않고 '미수집'으로 표기합니다.</div>
         <div style="margin-top:6px;">
           • <strong>데이터 수집 시각:</strong> ${esc(D.meta?.at || '확인 불가')} ${liveApplied ? '(live.js 최신 자동갱신 적용됨)' : '(내장 검증 데이터 기준)'}<br>
+          • <strong>전 세계 250개 확장 여행지 · 실시간 검색:</strong> Wikivoyage (CC BY-SA 4.0) · 한국어 위키백과 · Open-Meteo Geocoding (69개국 228개 해외 + 22개 국내 추가, 숙소·맛집·명소·좌표 기반 최적 동선)<br>
           • <strong>땡처리 · 공동구매 항공권:</strong> 땡처리닷컴 공개 블록·공동구매 좌석 (${esc(TTANG_DATA.meta?.at || '수집 대기')}, 잔여석 1석↑ 확정·왕복 총액만 수집, 1일 4회 자동 갱신) + 주요 여행사 10곳 바로가기<br>
           • <strong>해외 운임:</strong> 아비아세일즈 캐시 (ICN 출발 직항 1인 왕복 최저가, 실제 예약가와 차이 가능)<br>
           • <strong>해외 숙소(13개 도시):</strong> ${esc(OVS_HOTELS_META.source || 'Xotelo API')} (${esc(OVS_HOTELS_META.collected_at || '')}, ${esc(OVS_HOTELS_META.chk_in || '')}~${esc(OVS_HOTELS_META.chk_out || '')} 표본)<br>
@@ -3921,21 +4849,28 @@
   /* =========================================================================
      11. SLIDE-IN DETAIL VIEW (Overseas & Domestic)
      ========================================================================= */
-  function openDetail(type, id, subtab) {
+  let _detailSeq = 0;
+  let _pendingBacks = 0;
+  function openDetail(type, id, subtab, opts = {}) {
     S.ovsFoodCat = '전체';
     S.ovsSpotCat = '전체';
     S.ovsStayTier = 'all';
     S.domStayTier = 'all';
     S.domFoodTier = 'all';
+    S.worldStayTier = 'all';
     if (type === 'ovs' && S.date && MONTHS.includes(S.date.slice(0, 7))) {
       S.month = S.date.slice(0, 7);
     }
+    const seq = ++_detailSeq;
     S.detail = {
+      seq,
       type,
       id,
-      subtab: subtab || (type === 'ovs' ? 'flight' : 'stay'),
+      subtab: subtab || (type === 'ovs' ? 'flight' : (type === 'world' ? 'overview' : 'stay')),
+      worldObj: opts.worldObj || null,
+      fromWiz: !!opts.fromWiz,
     };
-    try { history.pushState({ detail: S.detail }, ''); } catch (_) {}
+    try { history.pushState({ detail: { type, id, subtab: S.detail.subtab, seq } }, ''); } catch (_) {}
     renderDetail();
     const bodyEl = $('.detail-body') || $('#detailBody');
     if (bodyEl) bodyEl.scrollTop = 0;
@@ -3946,18 +4881,26 @@
 
   function closeDetail(fromPop = false) {
     if (!S.detail) return;
+    const closedSeq = S.detail.seq;
+    const backToWiz = !!S.detail.fromWiz;
     S.detail = null;
     $('#detailOverlay').classList.remove('open');
     $('#detailOverlay').setAttribute('aria-hidden', 'true');
     document.body.style.overflow = '';
-    if (!fromPop && history.state && history.state.detail) {
-      try { history.back(); } catch (_) {}
+    if (!fromPop && history.state && history.state.detail && history.state.detail.seq === closedSeq) {
+      _pendingBacks++;
+      try { history.back(); } catch (_) { _pendingBacks = Math.max(0, _pendingBacks - 1); }
     }
+    if (backToWiz) openOnboard('result');
   }
 
   function renderDetail() {
     if (!S.detail) return;
     const { type, id, subtab } = S.detail;
+    if (type === 'world') {
+      renderWorldDetail(id, subtab);
+      return;
+    }
     const heroEl = $('#detailHero');
     const tabsEl = $('#detailSubtabs');
     const bodyEl = $('#detailBody');
@@ -3997,7 +4940,7 @@
             const dr = resolvePlanDraft({ tp: 'ovs', id, date: S.date || dd1, nights: S.nights, pax: S.pax, style: 'value', stayMode: 'auto' });
             const fEst = getFoodPerPaxDay('ovs', id, S.planFoodTier || 'normal') * S.pax * dr.days;
             const pp = Math.round((dr.collectedTotal + fEst) / Math.max(S.pax, 1));
-            const sub = `${pp > 0 ? `1인 약 ${fmtMan(pp)}원` : '실시간 계산'}${dr.flightTotal === 0 ? '(항공별도)' : ''} · ${dr.splitUsed ? '숙소 2곳 이동' : '1곳 연박'} · 자동저장`;
+            const sub = `${pp > 0 ? `1인 약 ${fmtMan(pp)}원(참고)` : '실시간 계산'}${dr.flightTotal === 0 ? '(항공별도)' : ''} · 숙소 표본·식비 추정 · 자동저장`;
             return `<button class="ai-plan-cta" id="btnDetailAutoPlan" type="button">
               <span class="ai-plan-cta-main">
                 <span class="ai-plan-cta-title">✨ ${esc(c.name)} ${S.nights}박 ${S.nights + 1}일</span>
@@ -4059,7 +5002,7 @@
             const dr = resolvePlanDraft({ tp: 'dom', id, date: S.date || dd1, nights: S.nights, pax: S.pax, style: 'value', stayMode: 'auto' });
             const fEst = getFoodPerPaxDay('dom', id, S.planFoodTier || 'normal') * S.pax * dr.days;
             const pp = Math.round((dr.collectedTotal + fEst) / Math.max(S.pax, 1));
-            const sub = `${pp > 0 ? `1인 약 ${fmtMan(pp)}원` : '실시간 계산'}(${id === '제주' ? '항공별도' : '교통별도'}) · ${dr.splitUsed ? '숙소 2곳 이동' : '1곳 연박'} · 자동저장`;
+            const sub = `${pp > 0 ? `1인 약 ${fmtMan(pp)}원(참고)` : '실시간 계산'}(${id === '제주' ? '항공별도' : '교통별도'}) · 숙소 표본·식비 추정`;
             return `<button class="ai-plan-cta" id="btnDetailAutoPlan" type="button">
               <span class="ai-plan-cta-main">
                 <span class="ai-plan-cta-title">✨ ${esc(id)} ${S.nights}박 ${S.nights + 1}일</span>
@@ -4402,23 +5345,30 @@
     const cost = OVS_COSTS[code] || {};
     const { luxList, valList, uniqList, unqRe } = bucketOvsHotels(hotels);
     const curTier = S.ovsStayTier || 'all';
-    const metaSub = `Xotelo(TripAdvisor) · ${esc(OVS_HOTELS_META.chk_in || '')}~${esc(OVS_HOTELS_META.chk_out || '')} 표본 · 수집 ${esc(OVS_HOTELS_META.collected_at || '')} · 1USD=${Math.round(usdKrw).toLocaleString()}원 환산`;
+    const sampleIn = OVS_HOTELS_META.chk_in || '';
+    const sampleOut = OVS_HOTELS_META.chk_out || '';
+    const isExactSample = Boolean(sampleIn && d1 === sampleIn && d2 === sampleOut);
+    const shortRange = `${fmtDateShort(d1).replace(/\([^)]*\)/, '')}~${fmtDateShort(d2).replace(/\([^)]*\)/, '')}`;
+    const metaSub = `등급 분류·목록: Xotelo(TripAdvisor) · 표본일 ${esc(sampleIn)}~${esc(sampleOut)} (수집 ${esc(OVS_HOTELS_META.collected_at || '')})`;
 
     const renderOvsCard = (h, kind, idx = 0) => {
       const perNight = Math.round((h.min_usd * usdKrw) / 100) * 100;
       const totalN = perNight * S.nights;
-      const bkU = linkBooking(`${h.name} ${c.name}`, d1, d2, S.pax);
-      const agU = linkAgoda(`${h.name} ${c.name}`, d1, d2, S.pax);
+      const bkU = linkBooking(`${h.name}`, d1, d2, S.pax);
+      const trU = linkTripCom(`${h.name} ${c.name}`, d1, d2, S.pax);
+      const ghU = linkGoogleHotels(`${h.name} ${c.name}`, d1, d2, S.pax);
       const pid = `xhotel_${code}_${h.key}`;
       const savedP = isPlaceSaved(pid);
       const isUnqStyle = unqRe.test(`${h.type || ''} ${h.name || ''}`);
       const borderCol = kind === 'luxury' ? '#b45309' : (kind === 'unique' ? '#7c3aed' : '#10b981');
-      const priceCol = kind === 'luxury' ? '#f59e0b' : (kind === 'unique' ? 'var(--brand)' : 'var(--good)');
       const badgeHtml = kind === 'luxury'
         ? '<span class="badge gold" style="margin-right:5px;">💎 고오오급</span>'
         : (kind === 'value'
           ? `<span class="badge good" style="margin-right:5px;">💰 가성비 ${idx + 1}</span>`
           : `<span class="badge brand" style="margin-right:5px;">${isUnqStyle ? '✨ 이색·감성' : '⭐ 인기·고평점'}</span>`);
+      const refLine = isExactSample
+        ? `※ Xotelo 수집 참고가 (${esc(sampleIn.slice(5))}~${esc(sampleOut.slice(5))} · 세전·실시간 변동 가능): ${(h.otas || []).slice(0, 3).map((o) => `${esc(o.ota)} 약 ${fmtMan(Math.round((o.usd * usdKrw) / 100) * 100)}`).join(' · ')}`
+        : `※ 과거 표본 참고 (${esc(sampleIn.slice(5))}~${esc(sampleOut.slice(5))} · 선택일 아님 · 세전): 1박 약 ${fmtMan(perNight)} (${esc(h.best_ota || 'OTA')})`;
       return `
         <div class="place-card" style="border-left:3.5px solid ${borderCol};">
           <div style="display:flex;gap:12px;align-items:flex-start;">
@@ -4433,22 +5383,21 @@
                     <span class="badge">${esc(h.type)}</span>
                   </div>
                 </div>
-                <div class="place-price">
-                  <strong style="color:${priceCol};">${fmtWon(perNight)}</strong>
-                  <span>1박 ($${h.min_usd}) · ${S.nights}박 ${fmtWon(totalN)}</span>
-                </div>
+                <a class="place-price" href="${bkU}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
+                  <strong style="font-size:13px;color:var(--brand);">실시간 확인 ↗</strong>
+                  <span>${esc(shortRange)} 기준</span>
+                </a>
               </div>
-              <div class="ota-pills">
-                ${(h.otas || []).map((o, oi2) => `<span class="ota-pill ${oi2 === 0 ? 'best' : ''}">${esc(o.ota)} ${fmtWon(Math.round((o.usd * usdKrw) / 100) * 100)}</span>`).join('')}
-              </div>
+              <div style="font-size:10.5px;color:var(--muted);margin-top:5px;line-height:1.35;">${refLine}</div>
             </div>
           </div>
           <div class="place-actions">
-            <button class="btn sm primary" data-plan-stay="${esc(JSON.stringify({ tp: 'ovs', id: code, name: h.name, perNight, area: c.name, ota: h.best_ota || 'OTA', tier: kind, url: bkU }))}" type="button">✨ 이 숙소로 일정</button>
+            <button class="btn sm primary" data-plan-stay="${esc(JSON.stringify({ tp: 'ovs', id: code, name: h.name, perNight: isExactSample ? perNight : 0, area: c.name, ota: '실시간 조회', tier: kind, url: bkU }))}" type="button">✨ 이 숙소로 일정</button>
             <a class="btn sm soft" href="${bkU}" target="_blank" rel="noopener noreferrer">Booking ↗</a>
-            <a class="btn sm" href="${agU}" target="_blank" rel="noopener noreferrer">Agoda ↗</a>
-            <button class="btn sm" data-add-plan="${esc(JSON.stringify({ cat: 'stay', name: h.name, note: `${c.name} · ${h.best_ota} 기준 1박 ${fmtWon(perNight)}`, cost: totalN, mapUrl: linkGoogleMap(h.name + ' ' + c.name) }))}" type="button">+ 담기</button>
-            <button class="mini-btn ${savedP ? 'active-heart' : ''}" data-save-place="${esc(JSON.stringify({ id: pid, kind: '해외숙소', name: h.name, city: c.name, price: perNight, url: bkU }))}" type="button">${savedP ? '♥' : '♡'}</button>
+            <a class="btn sm" href="${trU}" target="_blank" rel="noopener noreferrer">Trip.com ↗</a>
+            <a class="btn sm" href="${ghU}" target="_blank" rel="noopener noreferrer" title="열린 페이지에서 날짜 재확인">Google ↗</a>
+            <button class="btn sm" data-add-plan="${esc(JSON.stringify({ cat: 'stay', name: h.name, note: `${c.name} · ${shortRange} 실시간 확인 필요 (참고 표본 1박 약 ${fmtMan(perNight)})`, cost: 0, mapUrl: bkU }))}" type="button">+ 담기</button>
+            <button class="mini-btn ${savedP ? 'active-heart' : ''}" data-save-place="${esc(JSON.stringify({ id: pid, kind: '해외숙소', name: h.name, city: c.name, url: bkU }))}" type="button">${savedP ? '♥' : '♡'}</button>
           </div>
         </div>
       `;
@@ -4509,16 +5458,16 @@
     }
 
     return `
-      <div class="card" style="margin-bottom:12px;">
-        <div style="font-size:15px;font-weight:800;margin-bottom:3px;">🌐 ${esc(c.name)} 글로벌 5대 OTA 실시간 검색</div>
-        <div style="font-size:12.5px;color:var(--muted);margin-bottom:10px;">${fmtDateShort(d1)} ~ ${fmtDateShort(d2)} (${S.nights}박 ${S.nights + 1}일 · 성인 ${S.pax}명 · 객실 ${Math.ceil(S.pax / 2)}실)</div>
+      <div class="card" style="margin-bottom:10px;">
+        <div style="font-size:15px;font-weight:800;margin-bottom:3px;">🌐 ${esc(c.name)} 실시간 숙소 최저가 검색</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">🗓️ ${fmtDateShort(d1)} ~ ${fmtDateShort(d2)} (${S.nights}박 ${S.nights + 1}일 · 성인 ${S.pax}명 · 객실 ${Math.ceil(S.pax / 2)}실)</div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;">
           <a class="btn primary sm" href="${linkBooking(c.name, d1, d2, S.pax)}" target="_blank" rel="noopener noreferrer">Booking.com ↗</a>
-          <a class="btn soft sm" href="${linkAgoda(c.name, d1, d2, S.pax)}" target="_blank" rel="noopener noreferrer">Agoda ↗</a>
           <a class="btn soft sm" href="${linkTripCom(c.name, d1, d2, S.pax)}" target="_blank" rel="noopener noreferrer">Trip.com ↗</a>
           <a class="btn sm" href="${linkAirbnb(c.name, d1, d2, S.pax)}" target="_blank" rel="noopener noreferrer">Airbnb ↗</a>
-          <a class="btn sm" href="${linkGoogleHotels(c.name, d1, d2, S.pax)}" target="_blank" rel="noopener noreferrer">Google 호텔 ↗</a>
+          <a class="btn sm" href="${linkGoogleHotels(c.name + ' hotels', d1, d2, S.pax)}" target="_blank" rel="noopener noreferrer" title="열린 페이지에서 날짜 재확인">Google 호텔 ↗</a>
         </div>
+        <div style="font-size:10.5px;color:var(--muted);margin-top:7px;line-height:1.4;">※ 숙소 요금은 날짜·잔여객실·세금에 따라 실시간 변동되므로, 타 날짜 표본가를 선택일 가격처럼 표시하지 않습니다. Booking·Trip·Airbnb는 선택 날짜·인원이 자동 입력됩니다(Google 호텔은 열린 화면에서 날짜 재확인).</div>
       </div>
 
       ${cost.airport_note ? `
@@ -4544,15 +5493,16 @@
                       ${st.price_jpy ? `<span class="badge">¥${Number(st.price_jpy).toLocaleString()}</span>` : ''}
                     </div>
                   </div>
-                  <div class="place-price">
-                    <strong>${fmtWon(st.price_per_night)}</strong>
-                    <span>1박 기준</span>
-                  </div>
+                  <a class="place-price" href="${linkBooking(st.name + ' ' + c.name, d1, d2)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
+                    <strong style="font-size:12.5px;color:var(--brand);">실시간 확인 ↗</strong>
+                    <span>${esc(shortRange)} 기준</span>
+                  </a>
                 </div>
+                <div style="font-size:10px;color:var(--muted);margin-top:4px;">※ 과거 라쿠텐 표본 참고 (선택일 아님): 1박 ${fmtWon(st.price_per_night)}</div>
                 <div class="place-actions">
-                  <button class="btn sm primary" data-plan-stay="${esc(JSON.stringify({ tp: 'ovs', id: code, name: st.name, perNight: st.price_per_night || 0, area: c.name, ota: '라쿠텐', tier: 'value', url: linkBooking(st.name + ' ' + c.name, d1, d2) }))}" type="button">✨ 이 숙소로 일정</button>
-                  <a class="btn sm" href="${linkBooking(st.name + ' ' + c.name, d1, d2)}" target="_blank" rel="noopener noreferrer">부킹닷컴</a>
-                  <button class="btn sm soft" data-add-plan="${esc(JSON.stringify({ cat: 'stay', name: st.name, note: `${c.name} 라쿠텐`, cost: st.price_per_night || 0, mapUrl: linkGoogleMap(st.name + ' ' + c.name) }))}" type="button">+ 담기</button>
+                  <button class="btn sm primary" data-plan-stay="${esc(JSON.stringify({ tp: 'ovs', id: code, name: st.name, perNight: 0, area: c.name, ota: '실시간 조회', tier: 'value', url: linkBooking(st.name + ' ' + c.name, d1, d2) }))}" type="button">✨ 이 숙소로 일정</button>
+                  <a class="btn sm" href="${linkBooking(st.name + ' ' + c.name, d1, d2)}" target="_blank" rel="noopener noreferrer">Booking ↗</a>
+                  <button class="btn sm soft" data-add-plan="${esc(JSON.stringify({ cat: 'stay', name: st.name, note: `${c.name} · ${shortRange} 실시간 확인 필요`, cost: 0, mapUrl: linkBooking(st.name + ' ' + c.name, d1, d2) }))}" type="button">+ 담기</button>
                 </div>
               </div>
             `).join('')}
@@ -4695,19 +5645,23 @@
     const luxList = cur.luxury || [];
     const uniqList = cur.unique || [];
 
+    const shortRange = `${fmtDateShort(d1).replace(/\([^)]*\)/, '')}~${fmtDateShort(d2).replace(/\([^)]*\)/, '')}`;
+    const xIn = DOM_LIVE.meta?.chk_in || '';
+    const xOut = DOM_LIVE.meta?.chk_out || '';
+    const isExactXot = Boolean(xIn && d1 === xIn && d2 === xOut);
+    const seedCi = D.meta?.ci || '';
+    const seedAt = D.meta?.at || '';
+
     const renderCuratedCard = (st, kind) => {
       const isLux = kind === 'luxury';
-      const bkUrl = linkBooking(`${st.name} ${key}`, d1, d2, S.pax);
+      const bkUrl = linkBooking(`${st.name}`, d1, d2, S.pax);
       const ySearch = `https://www.yeogi.com/domestic-accommodations?keyword=${encodeURIComponent(st.name)}&checkIn=${d1}&checkOut=${d2}&personal=${S.pax}`;
       const pid = `domcur_${kind}_${key}_${st.name}`;
       const savedP = isPlaceSaved(pid);
       const rate = getDomCuratedRate(st);
-      const priceHtml = rate
-        ? `<strong style="color:${isLux ? '#f59e0b' : 'var(--brand)'};">${fmtWon(rate.krw)}</strong><span>1박 · ${esc(rate.ota)}</span>`
-        : `<strong style="font-size:12.5px;color:var(--muted);">요금 미수집</strong><span>실시간 확인</span>`;
-      const otaCompareLine = (rate && rate.otas && rate.otas.length > 1)
-        ? `<div style="font-size:11px;color:var(--muted);margin-top:3px;">비교: ${rate.otas.slice(0, 3).map((o) => `${esc(o.ota)} ${fmtWon(o.usd ? Math.round((o.usd * (FX.rates.KRW || 1340.71)) / 100) * 100 : o.krw)}`).join(' · ')}</div>`
-        : '';
+      const refLine = rate
+        ? `<div style="font-size:10.5px;color:var(--muted);margin-top:4px;line-height:1.35;">※ ${isExactXot ? `Xotelo 수집 참고가 (${esc(xIn.slice(5))}~${esc(xOut.slice(5))} · 세전·실시간 변동 가능)` : `과거 표본 참고 (${esc(xIn.slice(5))}~${esc(xOut.slice(5))} · 선택일 아님 · 세전)`}: 1박 약 ${fmtMan(rate.krw)} (${esc(rate.ota)})</div>`
+        : `<div style="font-size:10.5px;color:var(--muted);margin-top:4px;">※ 요금 미수집 · 아래 버튼에서 ${esc(shortRange)} 실시간 확인</div>`;
       return `
         <div class="place-card" style="border-left:3.5px solid ${isLux ? '#b45309' : '#7c3aed'};">
           <div class="place-top">
@@ -4717,22 +5671,29 @@
               </div>
               <div class="place-loc">📍 ${esc(st.area || key)} · 출처: ${esc(st.src || '검증 큐레이션')}</div>
             </div>
-            <div class="place-price">${priceHtml}</div>
+            <a class="place-price" href="${ySearch}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
+              <strong style="font-size:12.5px;color:var(--coral);">실시간 확인 ↗</strong>
+              <span>${esc(shortRange)} 기준</span>
+            </a>
           </div>
           <div style="font-size:13px;color:var(--ink-2);line-height:1.5;">${esc(st.desc)}</div>
-          ${otaCompareLine}
+          ${refLine}
           <div class="place-actions">
-            <button class="btn sm primary" data-plan-stay="${esc(JSON.stringify({ tp: 'dom', id: key, name: st.name, perNight: rate ? rate.krw : 0, area: st.area || key, ota: rate ? rate.ota : 'OTA', tier: kind, url: bkUrl, isXot: true }))}" type="button">✨ 이 숙소로 일정</button>
-            <a class="btn sm soft" href="${bkUrl}" target="_blank" rel="noopener noreferrer">부킹 ↗</a>
+            <button class="btn sm primary" data-plan-stay="${esc(JSON.stringify({ tp: 'dom', id: key, name: st.name, perNight: isExactXot && rate ? rate.krw : 0, area: st.area || key, ota: '실시간 조회', tier: kind, url: ySearch, isXot: true }))}" type="button">✨ 이 숙소로 일정</button>
             <a class="btn sm coral" href="${ySearch}" target="_blank" rel="noopener noreferrer">여기어때 ↗</a>
-            <a class="btn sm" href="${linkNaverMap(`${key} ${st.name}`)}" target="_blank" rel="noopener noreferrer">네이버지도</a>
-            <button class="mini-btn ${savedP ? 'active-heart' : ''}" data-save-place="${esc(JSON.stringify({ id: pid, kind: isLux ? '고오오급숙소' : '이색숙소', name: st.name, city: key, price: rate ? rate.krw : undefined, url: bkUrl }))}" type="button">${savedP ? '♥' : '♡'}</button>
+            <a class="btn sm soft" href="${bkUrl}" target="_blank" rel="noopener noreferrer">Booking ↗</a>
+            ${navIcoHtml(linkNaverMap(`${key} ${st.name}`), true, st.name)}
+            <button class="mini-btn ${savedP ? 'active-heart' : ''}" data-save-place="${esc(JSON.stringify({ id: pid, kind: isLux ? '고오오급숙소' : '이색숙소', name: st.name, city: key, url: ySearch }))}" type="button">${savedP ? '♥' : '♡'}</button>
           </div>
         </div>
       `;
     };
 
     const tierBar = `
+      <div class="notice" style="margin-bottom:10px;font-size:11px;">
+        <strong>🗓️ 선택 일정: ${fmtDateShort(d1)} ~ ${fmtDateShort(d2)} (${S.nights}박 ${S.nights + 1}일 · 성인 ${S.pax}명)</strong><br>
+        숙소 요금은 날짜·잔여객실·쿠폰에 따라 실시간 변동되므로, 엉뚱한 과거/타 날짜 가격을 선택일 가격처럼 표시하지 않습니다. <strong>여기어때·Booking</strong> 버튼 클릭 시 선택 날짜·인원이 자동 입력됩니다.
+      </div>
       <div class="chip-strip" style="margin-bottom:12px;">
         <button class="chip coral ${S.domStayTier === 'all' ? 'active' : ''}" data-staytier="all" type="button">전체 3종</button>
         <button class="chip brand ${S.domStayTier === 'luxury' ? 'active' : ''}" data-staytier="luxury" type="button">💎 고오오급 (${luxList.length})</button>
@@ -4776,9 +5737,15 @@
         <div class="item-list" style="margin-bottom:14px;">
           ${valShown.length ? valShown.map((st, idx) => {
             const isXot = st.source === 'xotelo' || !st.url;
-            const bookUrl = isXot ? linkBooking(`${st.name} ${key}`, d1, d2, S.pax) : linkYeogi(st.url, d1, d2, S.pax);
+            const yeogiUrl = isXot
+              ? `https://www.yeogi.com/domestic-accommodations?keyword=${encodeURIComponent(st.name)}&checkIn=${d1}&checkOut=${d2}&personal=${S.pax}`
+              : linkYeogi(st.url, d1, d2, S.pax);
+            const bkUrl = linkBooking(`${st.name}`, d1, d2, S.pax);
             const pid = `domstay_${key}_${st.name}`;
             const savedP = isPlaceSaved(pid);
+            const valRef = isXot
+              ? `※ 과거 표본 참고 (${esc(xIn.slice(5))}~${esc(xOut.slice(5))} · 세전 · 선택일 아님): 1박 약 ${fmtMan(st.price)} (${esc(st.ota || 'OTA')})`
+              : `※ 과거 표본 참고 (${esc(seedCi ? seedCi.slice(5) : '12-18')} 1박 · ${esc(seedAt ? seedAt.slice(5, 10) : '12-04')} 수집 · 선택일 아님): ${fmtWon(st.price)}`;
             return `
               <div class="place-card">
                 <div class="place-top">
@@ -4790,16 +5757,18 @@
                       ${st.cnt ? `<span class="badge">후기 ${Number(st.cnt).toLocaleString()}</span>` : ''}
                     </div>
                   </div>
-                  <div class="place-price">
-                    <strong style="color:var(--coral);">${fmtWon(st.price)}</strong>
-                    <span>${isXot ? `1박 · ${esc(st.ota || 'OTA')}` : '1박 수집가'}</span>
-                  </div>
+                  <a class="place-price" href="${yeogiUrl}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
+                    <strong style="font-size:12.5px;color:var(--coral);">실시간 확인 ↗</strong>
+                    <span>${esc(shortRange)} 기준</span>
+                  </a>
                 </div>
+                <div style="font-size:10.5px;color:var(--muted);margin-top:4px;line-height:1.35;">${valRef}</div>
                 <div class="place-actions">
-                  <button class="btn sm primary" data-plan-stay="${esc(JSON.stringify({ tp: 'dom', id: key, name: st.name, perNight: st.price || 0, area: st.loc || key, ota: st.ota || '여기어때', tier: 'value', url: bookUrl, isXot }))}" type="button">✨ 이 숙소로 일정</button>
-                  <a class="btn sm ${isXot ? 'soft' : 'coral'}" href="${bookUrl}" target="_blank" rel="noopener noreferrer">${isXot ? '부킹 ↗' : '여기어때 ↗'}</a>
-                  <a class="btn sm" href="${linkNaverMap(`${key} ${st.name}`)}" target="_blank" rel="noopener noreferrer">네이버지도</a>
-                  <button class="mini-btn ${savedP ? 'active-heart' : ''}" data-save-place="${esc(JSON.stringify({ id: pid, kind: '가성비숙소', name: st.name, city: key, price: st.price, url: bookUrl }))}" type="button">${savedP ? '♥' : '♡'}</button>
+                  <button class="btn sm primary" data-plan-stay="${esc(JSON.stringify({ tp: 'dom', id: key, name: st.name, perNight: 0, area: st.loc || key, ota: '실시간 조회', tier: 'value', url: yeogiUrl, isXot }))}" type="button">✨ 이 숙소로 일정</button>
+                  <a class="btn sm coral" href="${yeogiUrl}" target="_blank" rel="noopener noreferrer">여기어때 ↗</a>
+                  <a class="btn sm soft" href="${bkUrl}" target="_blank" rel="noopener noreferrer">Booking ↗</a>
+                  ${navIcoHtml(linkNaverMap(`${key} ${st.name}`), true, st.name)}
+                  <button class="mini-btn ${savedP ? 'active-heart' : ''}" data-save-place="${esc(JSON.stringify({ id: pid, kind: '가성비숙소', name: st.name, city: key, url: yeogiUrl }))}" type="button">${savedP ? '♥' : '♡'}</button>
                 </div>
               </div>
             `;
@@ -5564,6 +6533,12 @@
         S.openFolds[k] = !S.openFolds[k];
         renderMain();
       };
+    });
+    main.querySelectorAll('[data-wreg-tab]').forEach((b) => {
+      b.onclick = () => { S.worldRegFilter = b.dataset.wregTab; renderMain(); };
+    });
+    main.querySelectorAll('[data-open-world]').forEach((b) => {
+      b.onclick = () => { const w = getWorldCity(b.dataset.openWorld); if (w) openGlobalCityModal(w, { fromWiz: false }); };
     });
     main.querySelectorAll('[data-scope]').forEach((b) => {
       b.onclick = () => { S.scope = b.dataset.scope; persist(); renderMain(); };
@@ -7817,12 +8792,17 @@
 
   function getDestCoords(tp, id) {
     if (!tp || !id) return null;
+    if (tp === 'world') {
+      const wi = getWorldCity(id);
+      if (wi && wi.lat != null && wi.lng != null) return { lat: wi.lat, lng: wi.lng, name: wi.name };
+      return null;
+    }
     if (tp === 'ovs') {
       const c = CLIMATE[id];
       if (c && c.lat != null && c.lng != null) return { lat: c.lat, lng: c.lng, name: c.name };
       const ex = EXTRA_AIRPORT_COORDS[id];
       if (ex) return ex;
-      const wi = WORLD_INDEX.find((w) => w.ap === id);
+      const wi = getWorldCity(id);
       if (wi && wi.lat != null && wi.lng != null) return { lat: wi.lat, lng: wi.lng, name: wi.name };
     } else if (tp === 'dom') {
       const dc = DOM_COORDS[id];
@@ -8058,9 +9038,12 @@
   const WIZ_REGIONS = [
     { k: '일본', l: '🇯🇵 일본' }, { k: '대만', l: '🇹🇼 대만' }, { k: '홍콩', l: '🇭🇰 홍콩·마카오' },
     { k: '베트남', l: '🇻🇳 베트남' }, { k: '태국', l: '🇹🇭 태국' }, { k: '필리핀', l: '🇵🇭 필리핀' },
-    { k: '싱가포르', l: '🇸🇬 싱가포르' }, { k: '중국', l: '🇨🇳 중국' }, { k: '발리', l: '🇮🇩 발리' },
-    { k: '말레이시아', l: '🇲🇾 말레이시아' }, { k: '괌·사이판·하와이', l: '🏝️ 괌·사이판·하와이' },
-    { k: '유럽', l: '🇪🇺 유럽' }, { k: '미주', l: '🇺🇸 미주' }, { k: '호주·뉴질랜드', l: '🇦🇺 호주·뉴질랜드' },
+    { k: '싱가포르', l: '🇸🇬 싱가포르' }, { k: '중국', l: '🇨🇳 중국' }, { k: '인도네시아', l: '🇮🇩 발리·인도네시아' },
+    { k: '말레이시아', l: '🇲🇾 말레이시아' }, { k: '인도차이나', l: '🇰🇭 캄보디아·라오스' }, { k: '중앙아시아', l: '🇲🇳 몽골·중앙아시아' },
+    { k: '남아시아', l: '🇲🇻 몰디브·인도·네팔' }, { k: '중동', l: '🇦🇪 중동·코카서스' },
+    { k: '괌·사이판·하와이', l: '🏝️ 괌·사이판·하와이' }, { k: '유럽', l: '🇪🇺 유럽' },
+    { k: '미주', l: '🇺🇸 미국·캐나다' }, { k: '중남미', l: '🇲🇽 중남미' },
+    { k: '호주·뉴질랜드', l: '🇦🇺 오세아니아·남태평양' }, { k: '아프리카', l: '🇪🇬 아프리카' },
   ];
   const WIZ_OVS_THEMES = {
     TYO: ['act','food','fest','hocance'], OSA: ['food','act','fest'], FUK: ['relax','food'],
@@ -8139,16 +9122,14 @@
       }).filter(Boolean);
       cands.push(...ovsBundles);
 
-      const needWorld = WIZ.regions.some((r) => !['일본','대만','홍콩','베트남','태국','필리핀','싱가포르','중국'].includes(r)) || (ovsBundles.length < 5 && WIZ.scope === 'ovs');
-      if (needWorld) {
-        for (const w of WORLD_INDEX) {
-          if (WIZ.regions.length && !WIZ.regions.includes(w.reg)) continue;
-          cands.push({ tp: 'ovs', id: w.ap, name: w.name, sub: w.ctry, flag: w.flag, price: 0, flight: 0, cl: {}, tt: null, th: w.th || [], line: w.tag, isWorld: true, worldObj: w });
-        }
+      for (const w of WORLD_INDEX) {
+        if (w.dom) continue;
+        if (WIZ.regions.length && !WIZ.regions.includes(w.reg)) continue;
+        cands.push({ tp: 'world', id: w.id, name: w.name, sub: w.ctry, flag: w.flag, price: 0, flight: 0, cl: {}, tt: null, th: w.th || [], line: w.tag, isWorld: true, worldObj: w });
       }
     }
 
-    if (WIZ.scope === 'dom' || WIZ.scope === 'both') {
+    if ((WIZ.scope === 'dom' || WIZ.scope === 'both') && !WIZ.regions.length) {
       for (const dk of getAllDomesticKeys()) {
         const meta = DOM_META[dk] || { badge: '국내', tag: '' };
         const dr = resolvePlanDraft({ tp: 'dom', id: dk, date: start, nights, pax, style: wizWalletToStyle(), stayMode: WIZ.theme === 'hocance' ? 'single' : 'auto' });
@@ -8158,6 +9139,10 @@
         const price = stayPP > 0 ? (stayPP + transitPP + foodPP) : 0;
         const fests = getDomesticFestivals(dk, ym);
         cands.push({ tp: 'dom', id: dk, name: dk, sub: meta.badge || '국내', flag: '📍', price, flight: 0, cl: { ideal: true }, tt: null, festCnt: fests.length, th: WIZ_DOM_THEMES[dk] || [], line: NO1_COPY[dk] || WIT[dk] || meta.tag, isWorld: false });
+      }
+      for (const w of WORLD_INDEX) {
+        if (!w.dom) continue;
+        cands.push({ tp: 'world', id: w.id, name: w.name, sub: '국내 확장', flag: '📍', price: 0, flight: 0, cl: { ideal: true }, tt: null, festCnt: 0, th: w.th || [], line: w.tag, isWorld: true, worldObj: w });
       }
     }
 
@@ -8210,8 +9195,8 @@
 
     cands.sort((a, b) => b.score - a.score || (a.price || 9e9) - (b.price || 9e9));
     if (WIZ.scope === 'both' && !WIZ.regions.length) {
-      const ovs = cands.filter((x) => x.tp === 'ovs');
-      const dom = cands.filter((x) => x.tp === 'dom');
+      const ovs = cands.filter((x) => x.tp === 'ovs' || (x.tp === 'world' && !x.worldObj?.dom));
+      const dom = cands.filter((x) => x.tp === 'dom' || (x.tp === 'world' && x.worldObj?.dom));
       const mix = [];
       let oi = 0, di = 0;
       while (mix.length < limit && (oi < ovs.length || di < dom.length)) {
@@ -8267,7 +9252,7 @@
     if (WIZ.step === 'gate') {
       shell.innerHTML = `
         <div class="ob-gate-center">
-          <span class="ob-logo-pill">✈️ 여행 길잡이 <span class="badge brand" style="font-size:9.5px;">v4.7</span></span>
+          <span class="ob-logo-pill">✈️ 여행 길잡이 <span class="badge brand" style="font-size:9.5px;">v4.8</span></span>
           <h1 class="ob-h1">이번 여행,<br>어떻게 시작할까요?</h1>
           <p class="ob-sub">질문 5개만 톡톡 고르면 예산·일정·테마에 딱 맞는 <strong>AI PICK TOP 3</strong>와 <strong>TOP 5</strong>를 바로 조합해 드립니다.</p>
           <div class="ob-stack" style="margin-top:8px;">
@@ -8305,8 +9290,8 @@
         <p class="ob-sub" style="margin:6px 0 14px;">국내·해외를 고르고, 해외면 끌리는 나라를 콕 찍어줘요 (안 골라도 OK!).</p>
         <div class="ob-stack">
           ${[
-            { k: 'dom', i: '🇰🇷', t: '국내 여행', d: '제주·부산·강릉·춘천 등 22개 지역 · 숙소 3종 & 주차' },
-            { k: 'ovs', i: '✈️', t: '해외 여행', d: '일본·동남아·중화권 + 미야코지마·푸꾸옥·유럽·미주' },
+            { k: 'dom', i: '🇰🇷', t: '국내 여행', d: '정밀 22 + 추가 22 (총 44곳) · 울릉도·거제·안동·순천까지' },
+            { k: 'ovs', i: '✈️', t: '해외 여행', d: '전 세계 69개국 241곳+ · 숙소·맛집·동선·AI PICK 완비' },
             { k: 'both', i: '🎲', t: '둘 다 상관없어', d: '국내와 해외를 함께 비교해서 최고의 가성비·테마 조합' },
           ].map((o) => `
             <button class="ob-choice ${WIZ.scope === o.k ? 'active' : ''}" type="button" data-wscope="${o.k}">
@@ -8464,7 +9449,7 @@
         else hs.sort((a, b) => (a.min_usd || 0) - (b.min_usd || 0));
         stayOpts = hs.slice(0, 6).map((h) => {
           const pn = Math.round((h.min_usd * usdKrw) / 100) * 100;
-          return { name: h.name, perNight: pn, sub: `★${h.rating} · 1박 ${fmtMan(pn)}`, ota: h.best_ota || 'OTA' };
+          return { name: h.name, perNight: 0, sub: `★${h.rating} · 실시간 확인 (표본 약 ${fmtMan(pn)})`, ota: '실시간 조회' };
         });
         foodOpts = ((D.ovs_food && D.ovs_food[pid]) || []).slice(0, 8).map((f) => ({ name: f.name, sub: f.menu || f.cat }));
         spotOpts = (OVS_SPOTS_DATA[pid] || []).slice(0, 8).map((s) => ({ name: s.name, sub: s.cat }));
@@ -8607,7 +9592,7 @@
                 </div>
                 <div style="text-align:right;flex:none;">
                   <div style="font-size:${isTop3 ? 16 : 14}px;font-weight:900;color:${isTop3 ? '#f59e0b' : 'var(--brand)'};">${r.price > 0 ? fmtWon(r.price) : '실시간 조회'}</div>
-                  <div style="font-size:9.5px;color:var(--muted);">${r.price > 0 ? `1인·${n}박 (식비 추정)` : '운임·숙소 미수집'}</div>
+                  <div style="font-size:9.5px;color:var(--muted);">${r.price > 0 ? `1인·${n}박 참고 (표본·추정)` : '실시간 · 가이드 완비'}</div>
                 </div>
               </div>
               <div style="font-size:12px;color:var(--ink-2);line-height:1.4;">“${esc(r.line)}”</div>
@@ -8616,7 +9601,7 @@
               </div>
               <div style="display:flex;gap:6px;margin-top:2px;">
                 ${r.isWorld
-                  ? `<button class="btn primary sm" type="button" data-wres-det="${i}" style="flex:1;justify-content:center;">🌏 실시간 항공·숙소·날씨 보기</button>`
+                  ? `<button class="btn primary sm" type="button" data-wres-det="${i}" style="flex:1;justify-content:center;">✨ AI PICK · 숙소·맛집·동선 보기</button>`
                   : `<button class="btn primary sm" type="button" data-wres-plan="${i}" style="flex:1;justify-content:center;">✨ AI가 다 해주는 일정</button>
                      <button class="btn soft sm" type="button" data-wres-det="${i}">상세</button>`}
               </div>
@@ -8687,6 +9672,10 @@
   });
 
   window.addEventListener('popstate', () => {
+    if (_pendingBacks > 0) {
+      _pendingBacks--;
+      return;
+    }
     if ($('#modalBackdrop').classList.contains('open')) {
       closeModal();
     } else if (S.detail) {
