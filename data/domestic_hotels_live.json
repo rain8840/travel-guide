@@ -1,6 +1,6 @@
 {
   "meta": {
-    "collected_at": "2026-12-16 11:59 KST",
+    "collected_at": "2026-12-17 07:41 KST",
     "chk_in": "2027-01-15",
     "chk_out": "2027-01-18",
     "fx": {
@@ -14,37 +14,15 @@
     "total_count": 62
   },
   "by_key": {
-    "g297892-d25208423": {
-      "min_usd": 711.0,
-      "min_krw": 953200,
-      "best_ota": "Trip.com",
-      "otas": [
-        {
-          "ota": "Trip.com",
-          "usd": 711.0,
-          "krw": 953200
-        },
-        {
-          "ota": "JW Marriott",
-          "usd": 728.0,
-          "krw": 976000
-        },
-        {
-          "ota": "Agoda.com",
-          "usd": 759.0,
-          "krw": 1017600
-        }
-      ]
-    },
     "g297892-d10205958": {
-      "min_usd": 108.0,
-      "min_krw": 144800,
+      "min_usd": 107.0,
+      "min_krw": 143500,
       "best_ota": "Agoda.com",
       "otas": [
         {
           "ota": "Agoda.com",
-          "usd": 108.0,
-          "krw": 144800
+          "usd": 107.0,
+          "krw": 143500
         },
         {
           "ota": "Booking.com",
@@ -55,138 +33,6 @@
           "ota": "Trip.com",
           "usd": 118.0,
           "krw": 158200
-        }
-      ]
-    },
-    "g297884-d19421008": {
-      "min_usd": 55.0,
-      "min_krw": 73700,
-      "best_ota": "Trip.com",
-      "otas": [
-        {
-          "ota": "Trip.com",
-          "usd": 55.0,
-          "krw": 73700
-        },
-        {
-          "ota": "Agoda.com",
-          "usd": 65.0,
-          "krw": 87100
-        },
-        {
-          "ota": "Booking.com",
-          "usd": 66.0,
-          "krw": 88500
-        }
-      ]
-    },
-    "g317126-d2150257": {
-      "min_usd": 435.0,
-      "min_krw": 583200,
-      "best_ota": "Trip.com",
-      "otas": [
-        {
-          "ota": "Trip.com",
-          "usd": 435.0,
-          "krw": 583200
-        },
-        {
-          "ota": "Booking.com",
-          "usd": 487.0,
-          "krw": 652900
-        },
-        {
-          "ota": "Agoda.com",
-          "usd": 487.0,
-          "krw": 652900
-        }
-      ]
-    },
-    "g317126-d13399849": {
-      "min_usd": 111.0,
-      "min_krw": 148800,
-      "best_ota": "Trip.com",
-      "otas": [
-        {
-          "ota": "Trip.com",
-          "usd": 111.0,
-          "krw": 148800
-        },
-        {
-          "ota": "Agoda.com",
-          "usd": 124.0,
-          "krw": 166200
-        },
-        {
-          "ota": "Booking.com",
-          "usd": 131.0,
-          "krw": 175600
-        }
-      ]
-    },
-    "g297884-d12369399": {
-      "min_usd": 217.0,
-      "min_krw": 290900,
-      "best_ota": "Trip.com",
-      "otas": [
-        {
-          "ota": "Trip.com",
-          "usd": 217.0,
-          "krw": 290900
-        },
-        {
-          "ota": "Agoda.com",
-          "usd": 249.0,
-          "krw": 333800
-        },
-        {
-          "ota": "Booking.com",
-          "usd": 296.0,
-          "krw": 396900
-        }
-      ]
-    },
-    "g297884-d26668822": {
-      "min_usd": 366.0,
-      "min_krw": 490700,
-      "best_ota": "Trip.com",
-      "otas": [
-        {
-          "ota": "Trip.com",
-          "usd": 366.0,
-          "krw": 490700
-        },
-        {
-          "ota": "Booking.com",
-          "usd": 419.0,
-          "krw": 561800
-        },
-        {
-          "ota": "Agoda.com",
-          "usd": 419.0,
-          "krw": 561800
-        }
-      ]
-    },
-    "g297892-d301723": {
-      "min_usd": 214.0,
-      "min_krw": 286900,
-      "best_ota": "Trip.com",
-      "otas": [
-        {
-          "ota": "Trip.com",
-          "usd": 214.0,
-          "krw": 286900
-        },
-        {
-          "ota": "Agoda.com",
-          "usd": 219.0,
-          "krw": 293600
-        },
-        {
-          "ota": "Booking.com",
-          "usd": 268.0,
-          "krw": 359300
         }
       ]
     },
@@ -202,8 +48,8 @@
         },
         {
           "ota": "Agoda.com",
-          "usd": 330.0,
-          "krw": 442400
+          "usd": 328.0,
+          "krw": 439800
         },
         {
           "ota": "Booking.com",
@@ -212,20 +58,174 @@
         }
       ]
     },
+    "g297884-d12369399": {
+      "min_usd": 210.0,
+      "min_krw": 281500,
+      "best_ota": "Trip.com",
+      "otas": [
+        {
+          "ota": "Trip.com",
+          "usd": 210.0,
+          "krw": 281500
+        },
+        {
+          "ota": "Agoda.com",
+          "usd": 273.0,
+          "krw": 366000
+        },
+        {
+          "ota": "Booking.com",
+          "usd": 291.0,
+          "krw": 390100
+        }
+      ]
+    },
+    "g297884-d19421008": {
+      "min_usd": 54.0,
+      "min_krw": 72400,
+      "best_ota": "Trip.com",
+      "otas": [
+        {
+          "ota": "Trip.com",
+          "usd": 54.0,
+          "krw": 72400
+        },
+        {
+          "ota": "Agoda.com",
+          "usd": 65.0,
+          "krw": 87100
+        },
+        {
+          "ota": "Booking.com",
+          "usd": 66.0,
+          "krw": 88500
+        }
+      ]
+    },
+    "g297892-d25208423": {
+      "min_usd": 710.0,
+      "min_krw": 951900,
+      "best_ota": "Trip.com",
+      "otas": [
+        {
+          "ota": "Trip.com",
+          "usd": 710.0,
+          "krw": 951900
+        },
+        {
+          "ota": "JW Marriott",
+          "usd": 720.0,
+          "krw": 965300
+        },
+        {
+          "ota": "Agoda.com",
+          "usd": 756.0,
+          "krw": 1013600
+        }
+      ]
+    },
+    "g317126-d2150257": {
+      "min_usd": 435.0,
+      "min_krw": 583200,
+      "best_ota": "Trip.com",
+      "otas": [
+        {
+          "ota": "Trip.com",
+          "usd": 435.0,
+          "krw": 583200
+        },
+        {
+          "ota": "Agoda.com",
+          "usd": 485.0,
+          "krw": 650200
+        },
+        {
+          "ota": "Booking.com",
+          "usd": 487.0,
+          "krw": 652900
+        }
+      ]
+    },
+    "g297892-d301723": {
+      "min_usd": 212.0,
+      "min_krw": 284200,
+      "best_ota": "Trip.com",
+      "otas": [
+        {
+          "ota": "Trip.com",
+          "usd": 212.0,
+          "krw": 284200
+        },
+        {
+          "ota": "Agoda.com",
+          "usd": 218.0,
+          "krw": 292300
+        },
+        {
+          "ota": "Booking.com",
+          "usd": 228.0,
+          "krw": 305700
+        }
+      ]
+    },
+    "g297884-d26668822": {
+      "min_usd": 366.0,
+      "min_krw": 490700,
+      "best_ota": "Trip.com",
+      "otas": [
+        {
+          "ota": "Trip.com",
+          "usd": 366.0,
+          "krw": 490700
+        },
+        {
+          "ota": "Agoda.com",
+          "usd": 417.0,
+          "krw": 559100
+        },
+        {
+          "ota": "Booking.com",
+          "usd": 419.0,
+          "krw": 561800
+        }
+      ]
+    },
+    "g317126-d13399849": {
+      "min_usd": 111.0,
+      "min_krw": 148800,
+      "best_ota": "Trip.com",
+      "otas": [
+        {
+          "ota": "Trip.com",
+          "usd": 111.0,
+          "krw": 148800
+        },
+        {
+          "ota": "Agoda.com",
+          "usd": 123.0,
+          "krw": 164900
+        },
+        {
+          "ota": "Booking.com",
+          "usd": 129.0,
+          "krw": 173000
+        }
+      ]
+    },
     "g297884-d20462150": {
-      "min_usd": 234.0,
-      "min_krw": 313700,
+      "min_usd": 253.0,
+      "min_krw": 339200,
       "best_ota": "Vio.com",
       "otas": [
         {
           "ota": "Vio.com",
-          "usd": 234.0,
-          "krw": 313700
+          "usd": 253.0,
+          "krw": 339200
         },
         {
           "ota": "Agoda.com",
-          "usd": 258.0,
-          "krw": 345900
+          "usd": 257.0,
+          "krw": 344600
         },
         {
           "ota": "Booking.com",
@@ -234,54 +234,32 @@
         }
       ]
     },
-    "g317126-d3155421": {
-      "min_usd": 117.0,
-      "min_krw": 156900,
-      "best_ota": "Agoda.com",
-      "otas": [
-        {
-          "ota": "Agoda.com",
-          "usd": 117.0,
-          "krw": 156900
-        },
-        {
-          "ota": "Trip.com",
-          "usd": 118.0,
-          "krw": 158200
-        },
-        {
-          "ota": "Booking.com",
-          "usd": 128.0,
-          "krw": 171600
-        }
-      ]
-    },
     "g317126-d1187583": {
-      "min_usd": 114.0,
-      "min_krw": 152800,
+      "min_usd": 113.0,
+      "min_krw": 151500,
       "best_ota": "Agoda.com",
       "otas": [
         {
           "ota": "Agoda.com",
-          "usd": 114.0,
-          "krw": 152800
+          "usd": 113.0,
+          "krw": 151500
         }
       ]
     },
     "g294197-d301253": {
-      "min_usd": 362.0,
-      "min_krw": 485300,
+      "min_usd": 361.0,
+      "min_krw": 484000,
       "best_ota": "Trip.com",
       "otas": [
         {
           "ota": "Trip.com",
-          "usd": 362.0,
-          "krw": 485300
+          "usd": 361.0,
+          "krw": 484000
         },
         {
           "ota": "Agoda.com",
-          "usd": 391.0,
-          "krw": 524200
+          "usd": 390.0,
+          "krw": 522900
         },
         {
           "ota": "Booking.com",
@@ -290,47 +268,42 @@
         }
       ]
     },
-    "g294197-d8587847": {
-      "min_usd": 576.0,
-      "min_krw": 772300,
-      "best_ota": "Agoda.com",
+    "g317126-d3155421": {
+      "min_usd": 120.0,
+      "min_krw": 160900,
+      "best_ota": "Trip.com",
       "otas": [
         {
-          "ota": "Agoda.com",
-          "usd": 576.0,
-          "krw": 772300
-        },
-        {
           "ota": "Trip.com",
-          "usd": 593.0,
-          "krw": 795000
+          "usd": 120.0,
+          "krw": 160900
         },
         {
-          "ota": "FourSeasons.com",
-          "usd": 607.0,
-          "krw": 813800
+          "ota": "Booking.com",
+          "usd": 128.0,
+          "krw": 171600
         }
       ]
     },
-    "g294197-d12310284": {
-      "min_usd": 461.0,
-      "min_krw": 618100,
-      "best_ota": "Vio.com",
+    "g294197-d4777444": {
+      "min_usd": 229.0,
+      "min_krw": 307000,
+      "best_ota": "Trip.com",
       "otas": [
         {
-          "ota": "Vio.com",
-          "usd": 461.0,
-          "krw": 618100
+          "ota": "Trip.com",
+          "usd": 229.0,
+          "krw": 307000
         },
         {
           "ota": "Agoda.com",
-          "usd": 469.0,
-          "krw": 628800
+          "usd": 234.0,
+          "krw": 313700
         },
         {
-          "ota": "Trip.com",
-          "usd": 469.0,
-          "krw": 628800
+          "ota": "Booking.com",
+          "usd": 258.0,
+          "krw": 345900
         }
       ]
     },
@@ -346,35 +319,25 @@
         },
         {
           "ota": "Agoda.com",
-          "usd": 216.0,
-          "krw": 289600
+          "usd": 215.0,
+          "krw": 288300
         },
         {
           "ota": "Booking.com",
-          "usd": 234.0,
-          "krw": 313700
+          "usd": 225.0,
+          "krw": 301700
         }
       ]
     },
-    "g294197-d4777444": {
-      "min_usd": 224.0,
-      "min_krw": 300300,
-      "best_ota": "Trip.com",
+    "g2018513-d2331542": {
+      "min_usd": 294.0,
+      "min_krw": 394200,
+      "best_ota": "Agoda.com",
       "otas": [
         {
-          "ota": "Trip.com",
-          "usd": 224.0,
-          "krw": 300300
-        },
-        {
-          "ota": "Booking.com",
-          "usd": 258.0,
-          "krw": 345900
-        },
-        {
           "ota": "Agoda.com",
-          "usd": 258.0,
-          "krw": 345900
+          "usd": 294.0,
+          "krw": 394200
         }
       ]
     },
@@ -390,8 +353,8 @@
         },
         {
           "ota": "Agoda.com",
-          "usd": 123.0,
-          "krw": 164900
+          "usd": 115.0,
+          "krw": 154200
         }
       ]
     },
@@ -406,143 +369,53 @@
           "krw": 89800
         },
         {
-          "ota": "Vio.com",
-          "usd": 68.0,
-          "krw": 91200
-        }
-      ]
-    },
-    "g2018513-d2331542": {
-      "min_usd": 296.0,
-      "min_krw": 396900,
-      "best_ota": "Agoda.com",
-      "otas": [
-        {
-          "ota": "Agoda.com",
-          "usd": 296.0,
-          "krw": 396900
-        }
-      ]
-    },
-    "g2024831-d1790875": {
-      "min_usd": 98.0,
-      "min_krw": 131400,
-      "best_ota": "Agoda.com",
-      "otas": [
-        {
-          "ota": "Agoda.com",
-          "usd": 98.0,
-          "krw": 131400
-        },
-        {
           "ota": "Trip.com",
-          "usd": 99.0,
-          "krw": 132700
-        },
-        {
-          "ota": "Vio.com",
-          "usd": 102.0,
-          "krw": 136800
+          "usd": 69.0,
+          "krw": 92500
         }
       ]
     },
-    "g297888-d34593553": {
-      "min_usd": 225.0,
-      "min_krw": 301700,
-      "best_ota": "Trip.com",
-      "otas": [
-        {
-          "ota": "Trip.com",
-          "usd": 225.0,
-          "krw": 301700
-        },
-        {
-          "ota": "Booking.com",
-          "usd": 226.0,
-          "krw": 303000
-        },
-        {
-          "ota": "Agoda.com",
-          "usd": 226.0,
-          "krw": 303000
-        }
-      ]
-    },
-    "g1143545-d325145": {
-      "min_usd": 109.0,
-      "min_krw": 146100,
+    "g294197-d12310284": {
+      "min_usd": 446.0,
+      "min_krw": 598000,
       "best_ota": "Vio.com",
       "otas": [
         {
           "ota": "Vio.com",
-          "usd": 109.0,
-          "krw": 146100
+          "usd": 446.0,
+          "krw": 598000
         },
         {
           "ota": "Trip.com",
-          "usd": 109.0,
-          "krw": 146100
+          "usd": 469.0,
+          "krw": 628800
         },
         {
           "ota": "Booking.com",
-          "usd": 110.0,
-          "krw": 147500
+          "usd": 474.0,
+          "krw": 635500
         }
       ]
     },
-    "g297888-d308055": {
-      "min_usd": 199.0,
-      "min_krw": 266800,
-      "best_ota": "Trip.com",
+    "g294197-d8587847": {
+      "min_usd": 529.0,
+      "min_krw": 709200,
+      "best_ota": "Vio.com",
       "otas": [
+        {
+          "ota": "Vio.com",
+          "usd": 529.0,
+          "krw": 709200
+        },
         {
           "ota": "Trip.com",
-          "usd": 199.0,
-          "krw": 266800
+          "usd": 585.0,
+          "krw": 784300
         },
         {
-          "ota": "Booking.com",
-          "usd": 203.0,
-          "krw": 272200
-        },
-        {
-          "ota": "Agoda.com",
-          "usd": 203.0,
-          "krw": 272200
-        }
-      ]
-    },
-    "g1143545-d28730103": {
-      "min_usd": 108.0,
-      "min_krw": 144800,
-      "best_ota": "Booking.com",
-      "otas": [
-        {
-          "ota": "Booking.com",
-          "usd": 108.0,
-          "krw": 144800
-        }
-      ]
-    },
-    "g1074108-d3155415": {
-      "min_usd": 198.0,
-      "min_krw": 265500,
-      "best_ota": "Trip.com",
-      "otas": [
-        {
-          "ota": "Trip.com",
-          "usd": 198.0,
-          "krw": 265500
-        },
-        {
-          "ota": "Agoda.com",
-          "usd": 206.0,
-          "krw": 276200
-        },
-        {
-          "ota": "Booking.com",
-          "usd": 218.0,
-          "krw": 292300
+          "ota": "FourSeasons.com",
+          "usd": 600.0,
+          "krw": 804400
         }
       ]
     },
@@ -558,8 +431,8 @@
         },
         {
           "ota": "Agoda.com",
-          "usd": 156.0,
-          "krw": 209200
+          "usd": 155.0,
+          "krw": 207800
         },
         {
           "ota": "Trip.com",
@@ -568,54 +441,176 @@
         }
       ]
     },
-    "g1074108-d34517918": {
-      "min_usd": 88.0,
-      "min_krw": 118000,
-      "best_ota": "Agoda.com",
+    "g297888-d308055": {
+      "min_usd": 198.0,
+      "min_krw": 265500,
+      "best_ota": "Trip.com",
       "otas": [
         {
+          "ota": "Trip.com",
+          "usd": 198.0,
+          "krw": 265500
+        },
+        {
           "ota": "Agoda.com",
-          "usd": 88.0,
-          "krw": 118000
+          "usd": 201.0,
+          "krw": 269500
+        },
+        {
+          "ota": "Booking.com",
+          "usd": 202.0,
+          "krw": 270800
+        }
+      ]
+    },
+    "g1143545-d28730103": {
+      "min_usd": 108.0,
+      "min_krw": 144800,
+      "best_ota": "Booking.com",
+      "otas": [
+        {
+          "ota": "Booking.com",
+          "usd": 108.0,
+          "krw": 144800
+        }
+      ]
+    },
+    "g297888-d34593553": {
+      "min_usd": 224.0,
+      "min_krw": 300300,
+      "best_ota": "Trip.com",
+      "otas": [
+        {
+          "ota": "Trip.com",
+          "usd": 224.0,
+          "krw": 300300
+        },
+        {
+          "ota": "Agoda.com",
+          "usd": 225.0,
+          "krw": 301700
+        },
+        {
+          "ota": "Booking.com",
+          "usd": 226.0,
+          "krw": 303000
+        }
+      ]
+    },
+    "g1074108-d3155415": {
+      "min_usd": 198.0,
+      "min_krw": 265500,
+      "best_ota": "Trip.com",
+      "otas": [
+        {
+          "ota": "Trip.com",
+          "usd": 198.0,
+          "krw": 265500
+        },
+        {
+          "ota": "Agoda.com",
+          "usd": 205.0,
+          "krw": 274800
+        },
+        {
+          "ota": "Booking.com",
+          "usd": 218.0,
+          "krw": 292300
         }
       ]
     },
     "g1074108-d17807234": {
-      "min_usd": 75.0,
-      "min_krw": 100600,
-      "best_ota": "Trip.com",
+      "min_usd": 76.0,
+      "min_krw": 101900,
+      "best_ota": "Agoda.com",
       "otas": [
-        {
-          "ota": "Trip.com",
-          "usd": 75.0,
-          "krw": 100600
-        },
         {
           "ota": "Agoda.com",
           "usd": 76.0,
           "krw": 101900
+        },
+        {
+          "ota": "Trip.com",
+          "usd": 77.0,
+          "krw": 103200
+        }
+      ]
+    },
+    "g1074108-d34517918": {
+      "min_usd": 87.0,
+      "min_krw": 116600,
+      "best_ota": "Agoda.com",
+      "otas": [
+        {
+          "ota": "Agoda.com",
+          "usd": 87.0,
+          "krw": 116600
+        }
+      ]
+    },
+    "g2024831-d1790875": {
+      "min_usd": 97.0,
+      "min_krw": 130000,
+      "best_ota": "Agoda.com",
+      "otas": [
+        {
+          "ota": "Agoda.com",
+          "usd": 97.0,
+          "krw": 130000
+        },
+        {
+          "ota": "Trip.com",
+          "usd": 99.0,
+          "krw": 132700
+        },
+        {
+          "ota": "Vio.com",
+          "usd": 100.0,
+          "krw": 134100
         }
       ]
     },
     "g317129-d12726637": {
-      "min_usd": 196.0,
-      "min_krw": 262800,
+      "min_usd": 199.0,
+      "min_krw": 266800,
       "best_ota": "Trip.com",
       "otas": [
         {
           "ota": "Trip.com",
-          "usd": 196.0,
-          "krw": 262800
+          "usd": 199.0,
+          "krw": 266800
         },
         {
           "ota": "Agoda.com",
-          "usd": 202.0,
-          "krw": 270800
+          "usd": 201.0,
+          "krw": 269500
         },
         {
           "ota": "Booking.com",
           "usd": 214.0,
           "krw": 286900
+        }
+      ]
+    },
+    "g1143545-d325145": {
+      "min_usd": 107.0,
+      "min_krw": 143500,
+      "best_ota": "Vio.com",
+      "otas": [
+        {
+          "ota": "Vio.com",
+          "usd": 107.0,
+          "krw": 143500
+        },
+        {
+          "ota": "Agoda.com",
+          "usd": 109.0,
+          "krw": 146100
+        },
+        {
+          "ota": "Trip.com",
+          "usd": 109.0,
+          "krw": 146100
         }
       ]
     },
@@ -630,14 +625,36 @@
           "krw": 264100
         },
         {
-          "ota": "Vio.com",
+          "ota": "Agoda.com",
           "usd": 198.0,
           "krw": 265500
         },
         {
+          "ota": "Vio.com",
+          "usd": 198.0,
+          "krw": 265500
+        }
+      ]
+    },
+    "g674638-d33636438": {
+      "min_usd": 176.0,
+      "min_krw": 236000,
+      "best_ota": "Trip.com",
+      "otas": [
+        {
+          "ota": "Trip.com",
+          "usd": 176.0,
+          "krw": 236000
+        },
+        {
+          "ota": "Agoda.com",
+          "usd": 202.0,
+          "krw": 270800
+        },
+        {
           "ota": "Booking.com",
-          "usd": 199.0,
-          "krw": 266800
+          "usd": 214.0,
+          "krw": 286900
         }
       ]
     },
@@ -653,35 +670,13 @@
         },
         {
           "ota": "Vio.com",
-          "usd": 90.0,
-          "krw": 120700
+          "usd": 91.0,
+          "krw": 122000
         },
         {
           "ota": "Booking.com",
-          "usd": 96.0,
-          "krw": 128700
-        }
-      ]
-    },
-    "g674638-d658814": {
-      "min_usd": 342.0,
-      "min_krw": 458500,
-      "best_ota": "Trip.com",
-      "otas": [
-        {
-          "ota": "Trip.com",
-          "usd": 342.0,
-          "krw": 458500
-        },
-        {
-          "ota": "Vio.com",
-          "usd": 360.0,
-          "krw": 482700
-        },
-        {
-          "ota": "Agoda.com",
-          "usd": 386.0,
-          "krw": 517500
+          "usd": 94.0,
+          "krw": 126000
         }
       ]
     },
@@ -702,16 +697,48 @@
         },
         {
           "ota": "IHG",
-          "usd": 229.0,
-          "krw": 307000
+          "usd": 226.0,
+          "krw": 303000
+        }
+      ]
+    },
+    "g674638-d658814": {
+      "min_usd": 342.0,
+      "min_krw": 458500,
+      "best_ota": "Trip.com",
+      "otas": [
+        {
+          "ota": "Trip.com",
+          "usd": 342.0,
+          "krw": 458500
+        },
+        {
+          "ota": "Vio.com",
+          "usd": 360.0,
+          "krw": 482700
+        },
+        {
+          "ota": "Booking.com",
+          "usd": 405.0,
+          "krw": 543000
         }
       ]
     },
     "g612377-d1219386": {
-      "min_usd": 87.0,
-      "min_krw": 116600,
-      "best_ota": "Agoda.com",
+      "min_usd": 85.0,
+      "min_krw": 114000,
+      "best_ota": "Trip.com",
       "otas": [
+        {
+          "ota": "Trip.com",
+          "usd": 85.0,
+          "krw": 114000
+        },
+        {
+          "ota": "Booking.com",
+          "usd": 87.0,
+          "krw": 116600
+        },
         {
           "ota": "Agoda.com",
           "usd": 87.0,
@@ -720,24 +747,36 @@
       ]
     },
     "g2024864-d12635726": {
-      "min_usd": 154.0,
-      "min_krw": 206500,
+      "min_usd": 152.0,
+      "min_krw": 203800,
       "best_ota": "Trip.com",
       "otas": [
         {
           "ota": "Trip.com",
-          "usd": 154.0,
-          "krw": 206500
-        },
-        {
-          "ota": "Booking.com",
-          "usd": 166.0,
-          "krw": 222600
+          "usd": 152.0,
+          "krw": 203800
         },
         {
           "ota": "Agoda.com",
-          "usd": 171.0,
-          "krw": 229300
+          "usd": 170.0,
+          "krw": 227900
+        },
+        {
+          "ota": "Booking.com",
+          "usd": 188.0,
+          "krw": 252100
+        }
+      ]
+    },
+    "g612375-d506541": {
+      "min_usd": 122.0,
+      "min_krw": 163600,
+      "best_ota": "Agoda.com",
+      "otas": [
+        {
+          "ota": "Agoda.com",
+          "usd": 122.0,
+          "krw": 163600
         }
       ]
     },
@@ -750,28 +789,6 @@
           "ota": "Booking.com",
           "usd": 237.0,
           "krw": 317700
-        }
-      ]
-    },
-    "g674638-d33636438": {
-      "min_usd": 177.0,
-      "min_krw": 237300,
-      "best_ota": "Trip.com",
-      "otas": [
-        {
-          "ota": "Trip.com",
-          "usd": 177.0,
-          "krw": 237300
-        },
-        {
-          "ota": "Agoda.com",
-          "usd": 203.0,
-          "krw": 272200
-        },
-        {
-          "ota": "Booking.com",
-          "usd": 214.0,
-          "krw": 286900
         }
       ]
     },
@@ -792,64 +809,30 @@
         },
         {
           "ota": "Booking.com",
-          "usd": 114.0,
-          "krw": 152800
-        }
-      ]
-    },
-    "g612375-d506541": {
-      "min_usd": 124.0,
-      "min_krw": 166200,
-      "best_ota": "Agoda.com",
-      "otas": [
-        {
-          "ota": "Agoda.com",
-          "usd": 124.0,
-          "krw": 166200
+          "usd": 123.0,
+          "krw": 164900
         }
       ]
     },
     "g612375-d2150226": {
-      "min_usd": 59.0,
-      "min_krw": 79100,
+      "min_usd": 61.0,
+      "min_krw": 81800,
       "best_ota": "Agoda.com",
       "otas": [
         {
           "ota": "Agoda.com",
-          "usd": 59.0,
-          "krw": 79100
+          "usd": 61.0,
+          "krw": 81800
+        },
+        {
+          "ota": "Booking.com",
+          "usd": 63.0,
+          "krw": 84500
         },
         {
           "ota": "Trip.com",
           "usd": 77.0,
           "krw": 103200
-        },
-        {
-          "ota": "Booking.com",
-          "usd": 102.0,
-          "krw": 136800
-        }
-      ]
-    },
-    "g844468-d12820307": {
-      "min_usd": 105.0,
-      "min_krw": 140800,
-      "best_ota": "Agoda.com",
-      "otas": [
-        {
-          "ota": "Agoda.com",
-          "usd": 105.0,
-          "krw": 140800
-        },
-        {
-          "ota": "Trip.com",
-          "usd": 111.0,
-          "krw": 148800
-        },
-        {
-          "ota": "Booking.com",
-          "usd": 121.0,
-          "krw": 162200
         }
       ]
     },
@@ -865,30 +848,20 @@
         },
         {
           "ota": "Agoda.com",
-          "usd": 294.0,
-          "krw": 394200
+          "usd": 291.0,
+          "krw": 390100
         }
       ]
     },
-    "g844468-d3155304": {
-      "min_usd": 55.0,
-      "min_krw": 73700,
-      "best_ota": "Agoda.com",
+    "g2024816-d34667449": {
+      "min_usd": 62.0,
+      "min_krw": 83100,
+      "best_ota": "Trip.com",
       "otas": [
         {
-          "ota": "Agoda.com",
-          "usd": 55.0,
-          "krw": 73700
-        },
-        {
           "ota": "Trip.com",
-          "usd": 55.0,
-          "krw": 73700
-        },
-        {
-          "ota": "Vio.com",
-          "usd": 57.0,
-          "krw": 76400
+          "usd": 62.0,
+          "krw": 83100
         }
       ]
     },
@@ -904,8 +877,8 @@
         },
         {
           "ota": "Agoda.com",
-          "usd": 357.0,
-          "krw": 478600
+          "usd": 355.0,
+          "krw": 476000
         },
         {
           "ota": "Booking.com",
@@ -914,81 +887,25 @@
         }
       ]
     },
-    "g2024816-d34667449": {
-      "min_usd": 62.0,
-      "min_krw": 83100,
+    "g297889-d8066202": {
+      "min_usd": 266.0,
+      "min_krw": 356600,
       "best_ota": "Trip.com",
       "otas": [
         {
           "ota": "Trip.com",
-          "usd": 62.0,
-          "krw": 83100
+          "usd": 266.0,
+          "krw": 356600
         },
         {
           "ota": "Agoda.com",
-          "usd": 64.0,
-          "krw": 85800
-        }
-      ]
-    },
-    "g297889-d8066202": {
-      "min_usd": 265.0,
-      "min_krw": 355300,
-      "best_ota": "Trip.com",
-      "otas": [
-        {
-          "ota": "Trip.com",
-          "usd": 265.0,
-          "krw": 355300
+          "usd": 310.0,
+          "krw": 415600
         },
         {
           "ota": "Booking.com",
           "usd": 311.0,
           "krw": 417000
-        },
-        {
-          "ota": "Agoda.com",
-          "usd": 311.0,
-          "krw": 417000
-        }
-      ]
-    },
-    "g608520-d2653511": {
-      "min_usd": 180.0,
-      "min_krw": 241300,
-      "best_ota": "Trip.com",
-      "otas": [
-        {
-          "ota": "Trip.com",
-          "usd": 180.0,
-          "krw": 241300
-        },
-        {
-          "ota": "Agoda.com",
-          "usd": 188.0,
-          "krw": 252100
-        }
-      ]
-    },
-    "g608520-d24958577": {
-      "min_usd": 173.0,
-      "min_krw": 231900,
-      "best_ota": "Trip.com",
-      "otas": [
-        {
-          "ota": "Trip.com",
-          "usd": 173.0,
-          "krw": 231900
-        },
-        {
-          "ota": "Vio.com",
-          "usd": 187.0,
-          "krw": 250700
-        },
-        {
-          "ota": "Agoda.com",
-          "usd": 189.0,
-          "krw": 253400
         }
       ]
     },
@@ -1004,30 +921,52 @@
         },
         {
           "ota": "Agoda.com",
-          "usd": 69.0,
-          "krw": 92500
+          "usd": 68.0,
+          "krw": 91200
         }
       ]
     },
-    "g297886-d21356239": {
-      "min_usd": 204.0,
-      "min_krw": 273500,
-      "best_ota": "Trip.com",
+    "g844468-d12820307": {
+      "min_usd": 104.0,
+      "min_krw": 139400,
+      "best_ota": "Vio.com",
       "otas": [
         {
-          "ota": "Trip.com",
-          "usd": 204.0,
-          "krw": 273500
-        },
-        {
-          "ota": "Booking.com",
-          "usd": 206.0,
-          "krw": 276200
+          "ota": "Vio.com",
+          "usd": 104.0,
+          "krw": 139400
         },
         {
           "ota": "Agoda.com",
-          "usd": 206.0,
-          "krw": 276200
+          "usd": 105.0,
+          "krw": 140800
+        },
+        {
+          "ota": "Trip.com",
+          "usd": 111.0,
+          "krw": 148800
+        }
+      ]
+    },
+    "g844468-d3155304": {
+      "min_usd": 55.0,
+      "min_krw": 73700,
+      "best_ota": "Agoda.com",
+      "otas": [
+        {
+          "ota": "Agoda.com",
+          "usd": 55.0,
+          "krw": 73700
+        },
+        {
+          "ota": "Vio.com",
+          "usd": 55.0,
+          "krw": 73700
+        },
+        {
+          "ota": "Trip.com",
+          "usd": 55.0,
+          "krw": 73700
         }
       ]
     },
@@ -1053,76 +992,69 @@
         }
       ]
     },
-    "g1595961-d3951192": {
-      "min_usd": 73.0,
-      "min_krw": 97900,
-      "best_ota": "Agoda.com",
-      "otas": [
-        {
-          "ota": "Agoda.com",
-          "usd": 73.0,
-          "krw": 97900
-        },
-        {
-          "ota": "Trip.com",
-          "usd": 76.0,
-          "krw": 101900
-        },
-        {
-          "ota": "Vio.com",
-          "usd": 94.0,
-          "krw": 126000
-        }
-      ]
-    },
-    "g1047895-d3155498": {
-      "min_usd": 77.0,
-      "min_krw": 103200,
+    "g297886-d21356239": {
+      "min_usd": 204.0,
+      "min_krw": 273500,
       "best_ota": "Trip.com",
       "otas": [
         {
           "ota": "Trip.com",
-          "usd": 77.0,
-          "krw": 103200
+          "usd": 204.0,
+          "krw": 273500
         },
         {
           "ota": "Agoda.com",
-          "usd": 85.0,
-          "krw": 114000
+          "usd": 205.0,
+          "krw": 274800
+        },
+        {
+          "ota": "Booking.com",
+          "usd": 206.0,
+          "krw": 276200
         }
       ]
     },
-    "g2018518-d22945631": {
-      "min_usd": 101.0,
-      "min_krw": 135400,
+    "g608520-d2653511": {
+      "min_usd": 175.0,
+      "min_krw": 234600,
+      "best_ota": "Booking.com",
+      "otas": [
+        {
+          "ota": "Booking.com",
+          "usd": 175.0,
+          "krw": 234600
+        },
+        {
+          "ota": "Trip.com",
+          "usd": 177.0,
+          "krw": 237300
+        },
+        {
+          "ota": "Vio.com",
+          "usd": 283.0,
+          "krw": 379400
+        }
+      ]
+    },
+    "g608520-d24958577": {
+      "min_usd": 171.0,
+      "min_krw": 229300,
       "best_ota": "Trip.com",
       "otas": [
         {
           "ota": "Trip.com",
-          "usd": 101.0,
-          "krw": 135400
-        }
-      ]
-    },
-    "g1595961-d1722999": {
-      "min_usd": 74.0,
-      "min_krw": 99200,
-      "best_ota": "Vio.com",
-      "otas": [
-        {
-          "ota": "Vio.com",
-          "usd": 74.0,
-          "krw": 99200
+          "usd": 171.0,
+          "krw": 229300
         },
         {
-          "ota": "Trip.com",
-          "usd": 75.0,
-          "krw": 100600
+          "ota": "Vio.com",
+          "usd": 185.0,
+          "krw": 248000
         },
         {
           "ota": "Agoda.com",
-          "usd": 78.0,
-          "krw": 104600
+          "usd": 187.0,
+          "krw": 250700
         }
       ]
     },
@@ -1138,6 +1070,28 @@
         }
       ]
     },
+    "g1047895-d3155498": {
+      "min_usd": 77.0,
+      "min_krw": 103200,
+      "best_ota": "Trip.com",
+      "otas": [
+        {
+          "ota": "Trip.com",
+          "usd": 77.0,
+          "krw": 103200
+        },
+        {
+          "ota": "Vio.com",
+          "usd": 83.0,
+          "krw": 111300
+        },
+        {
+          "ota": "Agoda.com",
+          "usd": 85.0,
+          "krw": 114000
+        }
+      ]
+    },
     "g2018518-d34450319": {
       "min_usd": 86.0,
       "min_krw": 115300,
@@ -1147,6 +1101,40 @@
           "ota": "Trip.com",
           "usd": 86.0,
           "krw": 115300
+        }
+      ]
+    },
+    "g2018518-d22945631": {
+      "min_usd": 98.0,
+      "min_krw": 131400,
+      "best_ota": "Trip.com",
+      "otas": [
+        {
+          "ota": "Trip.com",
+          "usd": 98.0,
+          "krw": 131400
+        }
+      ]
+    },
+    "g1595961-d3951192": {
+      "min_usd": 72.0,
+      "min_krw": 96500,
+      "best_ota": "Agoda.com",
+      "otas": [
+        {
+          "ota": "Agoda.com",
+          "usd": 72.0,
+          "krw": 96500
+        },
+        {
+          "ota": "Trip.com",
+          "usd": 76.0,
+          "krw": 101900
+        },
+        {
+          "ota": "Vio.com",
+          "usd": 83.0,
+          "krw": 111300
         }
       ]
     },
@@ -1179,25 +1167,25 @@
         }
       ]
     },
-    "g2018513-d2537535": {
-      "min_usd": 95.0,
-      "min_krw": 127400,
-      "best_ota": "Agoda.com",
+    "g1595961-d1722999": {
+      "min_usd": 74.0,
+      "min_krw": 99200,
+      "best_ota": "Vio.com",
       "otas": [
         {
-          "ota": "Agoda.com",
-          "usd": 95.0,
-          "krw": 127400
-        },
-        {
           "ota": "Vio.com",
-          "usd": 98.0,
-          "krw": 131400
+          "usd": 74.0,
+          "krw": 99200
         },
         {
-          "ota": "Booking.com",
-          "usd": 103.0,
-          "krw": 138100
+          "ota": "Trip.com",
+          "usd": 75.0,
+          "krw": 100600
+        },
+        {
+          "ota": "Agoda.com",
+          "usd": 77.0,
+          "krw": 103200
         }
       ]
     },
@@ -1215,6 +1203,23 @@
           "ota": "Agoda.com",
           "usd": 65.0,
           "krw": 87100
+        }
+      ]
+    },
+    "g2018513-d2537535": {
+      "min_usd": 94.0,
+      "min_krw": 126000,
+      "best_ota": "Agoda.com",
+      "otas": [
+        {
+          "ota": "Agoda.com",
+          "usd": 94.0,
+          "krw": 126000
+        },
+        {
+          "ota": "Booking.com",
+          "usd": 103.0,
+          "krw": 138100
         }
       ]
     }
@@ -1246,8 +1251,8 @@
       {
         "name": "메이힐스 리조트",
         "loc": "정선 고한읍 · 하이원 밸리콘도 인근",
-        "price": 127400,
-        "min_usd": 95.0,
+        "price": 126000,
+        "min_usd": 94.0,
         "ota": "Agoda.com",
         "rating": 7.6,
         "cnt": 45,
@@ -1268,8 +1273,8 @@
       {
         "name": "하이원 그랜드호텔 컨벤션타워",
         "loc": "정선 사북읍 · 하이원리조트",
-        "price": 396900,
-        "min_usd": 296.0,
+        "price": 394200,
+        "min_usd": 294.0,
         "ota": "Agoda.com",
         "rating": 8.6,
         "cnt": 108,
@@ -1303,8 +1308,8 @@
       {
         "name": "담양 리조트 스파 & 호텔",
         "loc": "담양 금성면 · 담양호 인근",
-        "price": 131400,
-        "min_usd": 98.0,
+        "price": 130000,
+        "min_usd": 97.0,
         "ota": "Agoda.com",
         "rating": 8.6,
         "cnt": 19,

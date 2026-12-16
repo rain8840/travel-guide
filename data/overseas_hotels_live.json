@@ -1,6 +1,6 @@
 {
   "meta": {
-    "collected_at": "2026-12-16 10:15 KST",
+    "collected_at": "2026-12-17 07:40 KST",
     "chk_in": "2027-01-15",
     "chk_out": "2027-01-18",
     "fx": {
@@ -8,6 +8,7 @@
       "updated": "Wed, 16 Dec 2026 00:02:31 +0000",
       "rates": {
         "KRW": 1340.713379,
+        "EUR": 0.929738,
         "JPY": 161.875849,
         "TWD": 33.118378,
         "HKD": 7.83419,
@@ -23,365 +24,108 @@
     "note": "호스텔·게스트하우스·민박·아파트 제외, 평점 3.8↑·후기 100↑ 호텔/리조트 대상. 1박 기준 세전 참고가(실제 예약 시 각 OTA 확인)."
   },
   "cities": {
-    "OSA": [
-      {
-        "key": "g298566-d17577303",
-        "name": "The Lively Osaka Honmachi",
-        "type": "Hotel",
-        "rating": 4.5,
-        "reviews": 477,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g14127623-d17577303-Reviews-The_Lively_Osaka_Honmachi-Chuo_Osaka_Osaka_Prefecture_Kinki.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/1a/24/c4/85/the-lively-honmachi-osaka.jpg",
-        "min_usd": 70.0,
-        "min_krw": 93800,
-        "best_ota": "Agoda.com",
-        "otas": [
-          {
-            "ota": "Agoda.com",
-            "usd": 70.0,
-            "krw": 93800
-          },
-          {
-            "ota": "Trip.com",
-            "usd": 81.0,
-            "krw": 108600
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 90.0,
-            "krw": 120700
-          }
-        ],
-        "tier": "value"
-      },
-      {
-        "key": "g298566-d302313",
-        "name": "Hotel Nikko Osaka",
-        "type": "Hotel",
-        "rating": 4.1,
-        "reviews": 2686,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g14127623-d302313-Reviews-Hotel_Nikko_Osaka-Chuo_Osaka_Osaka_Prefecture_Kinki.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/08/f0/7d/0b/caption.jpg",
-        "min_usd": 92.0,
-        "min_krw": 123300,
-        "best_ota": "Agoda.com",
-        "otas": [
-          {
-            "ota": "Agoda.com",
-            "usd": 92.0,
-            "krw": 123300
-          },
-          {
-            "ota": "Trip.com",
-            "usd": 97.0,
-            "krw": 130000
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 100.0,
-            "krw": 134100
-          },
-          {
-            "ota": "Nikko Hotels",
-            "usd": 111.0,
-            "krw": 148800
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g298566-d302408",
-        "name": "RIHGA Royal Hotel Osaka, Vignette Collection",
-        "type": "Hotel",
-        "rating": 4.0,
-        "reviews": 2176,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298566-d302408-Reviews-RIHGA_Royal_Hotel_Osaka_Vignette_Collection-Osaka_Osaka_Prefecture_Kinki.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/0f/7b/da/89/rihga-royal-hotel-osaka.jpg",
-        "min_usd": 104.0,
-        "min_krw": 139400,
-        "best_ota": "Agoda.com",
-        "otas": [
-          {
-            "ota": "Agoda.com",
-            "usd": 104.0,
-            "krw": 139400
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 105.0,
-            "krw": 140800
-          },
-          {
-            "ota": "IHG",
-            "usd": 105.0,
-            "krw": 140800
-          },
-          {
-            "ota": "Trip.com",
-            "usd": 105.0,
-            "krw": 140800
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g298566-d17653817",
-        "name": "Hotel Hankyu Respire Osaka",
-        "type": "Hotel",
-        "rating": 3.9,
-        "reviews": 233,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298566-d17653817-Reviews-Hotel_Hankyu_Respire_Osaka-Osaka_Osaka_Prefecture_Kinki.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/2b/37/c0/5b/caption.jpg",
-        "min_usd": 118.0,
-        "min_krw": 158200,
-        "best_ota": "Booking.com",
-        "otas": [
-          {
-            "ota": "Booking.com",
-            "usd": 118.0,
-            "krw": 158200
-          },
-          {
-            "ota": "Agoda.com",
-            "usd": 125.0,
-            "krw": 167600
-          },
-          {
-            "ota": "Trip.com",
-            "usd": 126.0,
-            "krw": 168900
-          },
-          {
-            "ota": "japanican.com",
-            "usd": 126.0,
-            "krw": 168900
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g298566-d302431",
-        "name": "Imperial Hotel Osaka",
-        "type": "Hotel",
-        "rating": 4.5,
-        "reviews": 1326,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298566-d302431-Reviews-Imperial_Hotel_Osaka-Osaka_Osaka_Prefecture_Kinki.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/0f/6d/1c/f8/caption.jpg",
-        "min_usd": 129.0,
-        "min_krw": 173000,
-        "best_ota": "Trip.com",
-        "otas": [
-          {
-            "ota": "Trip.com",
-            "usd": 129.0,
-            "krw": 173000
-          },
-          {
-            "ota": "Agoda.com",
-            "usd": 132.0,
-            "krw": 177000
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 177.0,
-            "krw": 237300
-          },
-          {
-            "ota": "japanican.com",
-            "usd": 198.0,
-            "krw": 265500
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g298566-d23985407",
-        "name": "Centara Grand Hotel Osaka",
-        "type": "Hotel",
-        "rating": 4.7,
-        "reviews": 1256,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298566-d23985407-Reviews-Centara_Grand_Hotel_Osaka-Osaka_Osaka_Prefecture_Kinki.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/35/40/e5/b0/exterior.jpg",
-        "min_usd": 192.0,
-        "min_krw": 257400,
-        "best_ota": "Trip.com",
-        "otas": [
-          {
-            "ota": "Trip.com",
-            "usd": 192.0,
-            "krw": 257400
-          },
-          {
-            "ota": "Agoda.com",
-            "usd": 206.0,
-            "krw": 276200
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 228.0,
-            "krw": 305700
-          },
-          {
-            "ota": "japanican.com",
-            "usd": 275.0,
-            "krw": 368700
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g298566-d27747700",
-        "name": "THE OSAKA STATION HOTEL, Autograph Collection",
-        "type": "Hotel",
-        "rating": 4.7,
-        "reviews": 151,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298566-d27747700-Reviews-THE_OSAKA_STATION_HOTEL_Autograph_Collection-Osaka_Osaka_Prefecture_Kinki.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/35/64/03/11/entrance.jpg",
-        "min_usd": 339.0,
-        "min_krw": 454500,
-        "best_ota": "Autograph",
-        "otas": [
-          {
-            "ota": "Autograph",
-            "usd": 339.0,
-            "krw": 454500
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 343.0,
-            "krw": 459900
-          },
-          {
-            "ota": "Agoda.com",
-            "usd": 343.0,
-            "krw": 459900
-          },
-          {
-            "ota": "Trip.com",
-            "usd": 343.0,
-            "krw": 459900
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g298566-d4041964",
-        "name": "InterContinental Osaka by IHG",
-        "type": "Hotel",
-        "rating": 4.7,
-        "reviews": 2482,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298566-d4041964-Reviews-InterContinental_Osaka_by_IHG-Osaka_Osaka_Prefecture_Kinki.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/35/10/b3/e2/1-king-premium-city-view.jpg",
-        "min_usd": 367.0,
-        "min_krw": 492000,
-        "best_ota": "Booking.com",
-        "otas": [
-          {
-            "ota": "Booking.com",
-            "usd": 367.0,
-            "krw": 492000
-          },
-          {
-            "ota": "Agoda.com",
-            "usd": 367.0,
-            "krw": 492000
-          },
-          {
-            "ota": "IHG",
-            "usd": 368.0,
-            "krw": 493400
-          },
-          {
-            "ota": "Trip.com",
-            "usd": 373.0,
-            "krw": 500100
-          }
-        ],
-        "tier": "popular"
-      }
-    ],
     "SPK": [
       {
-        "key": "g298560-d1094159",
-        "name": "Hotel Tetora Spirit Sapporo",
+        "key": "g298560-d1091424",
+        "name": "Hotel Resol Trinity Sapporo",
         "type": "Hotel",
-        "rating": 4.2,
-        "reviews": 871,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298560-d1094159-Reviews-Hotel_Tetora_Spirit_Sapporo-Sapporo_Hokkaido.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/1d/af/dd/95/oyo.jpg",
-        "min_usd": 82.0,
-        "min_krw": 109900,
-        "best_ota": "Booking.com",
-        "otas": [
-          {
-            "ota": "Booking.com",
-            "usd": 82.0,
-            "krw": 109900
-          }
-        ],
-        "tier": "value"
-      },
-      {
-        "key": "g298560-d1091448",
-        "name": "Richmond Hotel Sapporo Ekimae",
-        "type": "Hotel",
-        "rating": 4.3,
-        "reviews": 751,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298560-d1091448-Reviews-Richmond_Hotel_Sapporo_Ekimae-Sapporo_Hokkaido.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/0e/73/f6/0c/caption.jpg",
-        "min_usd": 94.0,
-        "min_krw": 126000,
+        "rating": 4.0,
+        "reviews": 506,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298560-d1091424-Reviews-Hotel_Resol_Trinity_Sapporo-Sapporo_Hokkaido.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/07/fe/83/45/5.jpg",
+        "min_usd": 109.0,
+        "min_krw": 146100,
         "best_ota": "Agoda.com",
         "otas": [
           {
             "ota": "Agoda.com",
-            "usd": 94.0,
-            "krw": 126000
+            "usd": 109.0,
+            "krw": 146100
           },
           {
-            "ota": "japanican.com",
-            "usd": 102.0,
-            "krw": 136800
+            "ota": "Trip.com",
+            "usd": 109.0,
+            "krw": 146100
           },
           {
-            "ota": "Booking.com",
+            "ota": "KLOOK",
             "usd": 113.0,
             "krw": 151500
           },
           {
+            "ota": "Booking.com",
+            "usd": 124.0,
+            "krw": 166200
+          }
+        ],
+        "tier": "value"
+      },
+      {
+        "key": "g298560-d17348416",
+        "name": "Keio Prelia Hotel Sapporo",
+        "type": "Hotel",
+        "rating": 4.2,
+        "reviews": 153,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298560-d17348416-Reviews-Keio_Prelia_Hotel_Sapporo-Sapporo_Hokkaido.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/1a/f2/6f/ed/caption.jpg",
+        "min_usd": 123.0,
+        "min_krw": 164900,
+        "best_ota": "Agoda.com",
+        "otas": [
+          {
+            "ota": "Agoda.com",
+            "usd": 123.0,
+            "krw": 164900
+          },
+          {
             "ota": "KLOOK",
-            "usd": 114.0,
-            "krw": 152800
+            "usd": 130.0,
+            "krw": 174300
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 142.0,
+            "krw": 190400
+          },
+          {
+            "ota": "japanican.com",
+            "usd": 144.0,
+            "krw": 193100
           }
         ],
         "tier": "popular"
       },
       {
-        "key": "g298560-d1857377",
-        "name": "ibis Styles Sapporo",
+        "key": "g298560-d319653",
+        "name": "Sapporo Grand Hotel",
         "type": "Hotel",
-        "rating": 4.4,
-        "reviews": 783,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298560-d1857377-Reviews-Ibis_Styles_Sapporo-Sapporo_Hokkaido.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/02/cb/d1/bb/caption.jpg",
-        "min_usd": 120.0,
-        "min_krw": 160900,
-        "best_ota": "Booking.com",
+        "rating": 4.1,
+        "reviews": 1958,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298560-d319653-Reviews-Sapporo_Grand_Hotel-Sapporo_Hokkaido.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/13/b7/ff/cb/caption.jpg",
+        "min_usd": 132.0,
+        "min_krw": 177000,
+        "best_ota": "Hotel Website",
         "otas": [
           {
-            "ota": "Booking.com",
-            "usd": 120.0,
-            "krw": 160900
+            "ota": "Hotel Website",
+            "usd": 132.0,
+            "krw": 177000
           },
           {
             "ota": "Agoda.com",
-            "usd": 120.0,
-            "krw": 160900
+            "usd": 145.0,
+            "krw": 194400
           },
           {
-            "ota": "Trip.com",
-            "usd": 120.0,
-            "krw": 160900
+            "ota": "japanican.com",
+            "usd": 153.0,
+            "krw": 205100
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 163.0,
+            "krw": 218500
           }
         ],
         "tier": "popular"
@@ -394,22 +138,17 @@
         "reviews": 877,
         "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298560-d677314-Reviews-Hotel_Gracery_Sapporo-Sapporo_Hokkaido.html",
         "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/10/77/53/0b/caption.jpg",
-        "min_usd": 138.0,
-        "min_krw": 185000,
+        "min_usd": 137.0,
+        "min_krw": 183700,
         "best_ota": "Agoda.com",
         "otas": [
           {
             "ota": "Agoda.com",
-            "usd": 138.0,
-            "krw": 185000
+            "usd": 137.0,
+            "krw": 183700
           },
           {
             "ota": "Booking.com",
-            "usd": 142.0,
-            "krw": 190400
-          },
-          {
-            "ota": "KLOOK",
             "usd": 142.0,
             "krw": 190400
           }
@@ -424,19 +163,19 @@
         "reviews": 405,
         "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298560-d11917670-Reviews-UNWIND_HOTEL_BAR_SAPPORO-Sapporo_Hokkaido.html",
         "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/0f/cb/11/b7/caption.jpg",
-        "min_usd": 138.0,
-        "min_krw": 185000,
+        "min_usd": 160.0,
+        "min_krw": 214500,
         "best_ota": "Agoda.com",
         "otas": [
           {
             "ota": "Agoda.com",
-            "usd": 138.0,
-            "krw": 185000
+            "usd": 160.0,
+            "krw": 214500
           },
           {
             "ota": "Trip.com",
-            "usd": 141.0,
-            "krw": 189000
+            "usd": 165.0,
+            "krw": 221200
           },
           {
             "ota": "japanican.com",
@@ -452,31 +191,71 @@
         "tier": "popular"
       },
       {
-        "key": "g298560-d17348416",
-        "name": "Keio Prelia Hotel Sapporo",
+        "key": "g298560-d319649",
+        "name": "Hotel Monterey Edelhof Sapporo",
         "type": "Hotel",
-        "rating": 4.2,
-        "reviews": 153,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298560-d17348416-Reviews-Keio_Prelia_Hotel_Sapporo-Sapporo_Hokkaido.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/1a/f2/6f/ed/caption.jpg",
-        "min_usd": 148.0,
-        "min_krw": 198400,
-        "best_ota": "Agoda.com",
+        "rating": 4.1,
+        "reviews": 840,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298560-d319649-Reviews-Hotel_Monterey_Edelhof_Sapporo-Sapporo_Hokkaido.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/2b/ee/55/ce/caption.jpg",
+        "min_usd": 172.0,
+        "min_krw": 230600,
+        "best_ota": "Trip.com",
         "otas": [
           {
-            "ota": "Agoda.com",
-            "usd": 148.0,
-            "krw": 198400
+            "ota": "Trip.com",
+            "usd": 172.0,
+            "krw": 230600
           },
           {
-            "ota": "KLOOK",
-            "usd": 165.0,
-            "krw": 221200
+            "ota": "Agoda.com",
+            "usd": 461.0,
+            "krw": 618100
           },
           {
             "ota": "Booking.com",
-            "usd": 171.0,
-            "krw": 229300
+            "usd": 507.0,
+            "krw": 679700
+          },
+          {
+            "ota": "Hotel Website",
+            "usd": 514.0,
+            "krw": 689100
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g298560-d505346",
+        "name": "Keio Plaza Hotel Sapporo",
+        "type": "Hotel",
+        "rating": 4.1,
+        "reviews": 1266,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298560-d505346-Reviews-Keio_Plaza_Hotel_Sapporo-Sapporo_Hokkaido.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/05/86/f4/53/caption.jpg",
+        "min_usd": 175.0,
+        "min_krw": 234600,
+        "best_ota": "Trip.com",
+        "otas": [
+          {
+            "ota": "Trip.com",
+            "usd": 175.0,
+            "krw": 234600
+          },
+          {
+            "ota": "KLOOK",
+            "usd": 176.0,
+            "krw": 236000
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 181.0,
+            "krw": 242700
+          },
+          {
+            "ota": "japanican.com",
+            "usd": 197.0,
+            "krw": 264100
           }
         ],
         "tier": "popular"
@@ -489,15 +268,10 @@
         "reviews": 156,
         "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298560-d21377832-Reviews-Solaria_Nishitetsu_Hotel_Sapporo-Sapporo_Hokkaido.html",
         "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/1c/aa/37/ea/caption.jpg",
-        "min_usd": 189.0,
-        "min_krw": 253400,
-        "best_ota": "Official Site",
+        "min_usd": 208.0,
+        "min_krw": 278900,
+        "best_ota": "Trip.com",
         "otas": [
-          {
-            "ota": "Official Site",
-            "usd": 189.0,
-            "krw": 253400
-          },
           {
             "ota": "Trip.com",
             "usd": 208.0,
@@ -510,251 +284,301 @@
           },
           {
             "ota": "KLOOK",
-            "usd": 226.0,
-            "krw": 303000
+            "usd": 216.0,
+            "krw": 289600
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 253.0,
+            "krw": 339200
+          }
+        ],
+        "tier": "popular"
+      }
+    ],
+    "OSA": [
+      {
+        "key": "g298566-d17577303",
+        "name": "The Lively Osaka Honmachi",
+        "type": "Hotel",
+        "rating": 4.5,
+        "reviews": 477,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g14127623-d17577303-Reviews-The_Lively_Osaka_Honmachi-Chuo_Osaka_Osaka_Prefecture_Kinki.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/1a/24/c4/85/the-lively-honmachi-osaka.jpg",
+        "min_usd": 68.0,
+        "min_krw": 91200,
+        "best_ota": "Trip.com",
+        "otas": [
+          {
+            "ota": "Trip.com",
+            "usd": 68.0,
+            "krw": 91200
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 70.0,
+            "krw": 93800
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 91.0,
+            "krw": 122000
+          }
+        ],
+        "tier": "value"
+      },
+      {
+        "key": "g298566-d634620",
+        "name": "Hotel Universal Port",
+        "type": "Hotel",
+        "rating": 4.5,
+        "reviews": 2338,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298566-d634620-Reviews-Hotel_Universal_Port-Osaka_Osaka_Prefecture_Kinki.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/0d/7b/4f/bd/caption.jpg",
+        "min_usd": 105.0,
+        "min_krw": 140800,
+        "best_ota": "Booking.com",
+        "otas": [
+          {
+            "ota": "Booking.com",
+            "usd": 105.0,
+            "krw": 140800
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 111.0,
+            "krw": 148800
+          },
+          {
+            "ota": "Trip.com",
+            "usd": 114.0,
+            "krw": 152800
           }
         ],
         "tier": "popular"
       },
       {
-        "key": "g298560-d302321",
-        "name": "JR Tower Hotel Nikko Sapporo",
+        "key": "g298566-d1426655",
+        "name": "Hotel Monterey Grasmere Osaka",
         "type": "Hotel",
-        "rating": 4.5,
-        "reviews": 1898,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298560-d302321-Reviews-JR_Tower_Hotel_Nikko_Sapporo-Sapporo_Hokkaido.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/29/be/c0/39/jr.jpg",
-        "min_usd": 516.0,
-        "min_krw": 691800,
+        "rating": 4.1,
+        "reviews": 2099,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298566-d1426655-Reviews-Hotel_Monterey_Grasmere_Osaka-Osaka_Osaka_Prefecture_Kinki.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/07/34/f9/f0/caption.jpg",
+        "min_usd": 120.0,
+        "min_krw": 160900,
         "best_ota": "Agoda.com",
         "otas": [
           {
             "ota": "Agoda.com",
-            "usd": 516.0,
-            "krw": 691800
+            "usd": 120.0,
+            "krw": 160900
+          },
+          {
+            "ota": "Hotel Website",
+            "usd": 124.0,
+            "krw": 166200
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 160.0,
+            "krw": 214500
           }
         ],
-        "tier": "luxury"
-      }
-    ],
-    "FUK": [
+        "tier": "popular"
+      },
       {
-        "key": "g298207-d505437",
-        "name": "Hakata Excel Hotel Tokyu",
+        "key": "g298566-d17653817",
+        "name": "Hotel Hankyu Respire Osaka",
         "type": "Hotel",
-        "rating": 4.0,
-        "reviews": 604,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g14135118-d505437-Reviews-Hakata_Excel_Hotel_Tokyu-Nakasu_Hakata_Fukuoka_Fukuoka_Prefecture_Kyushu.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/2d/7a/26/5b/caption.jpg",
-        "min_usd": 134.0,
-        "min_krw": 179700,
-        "best_ota": "japanican.com",
+        "rating": 3.9,
+        "reviews": 233,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298566-d17653817-Reviews-Hotel_Hankyu_Respire_Osaka-Osaka_Osaka_Prefecture_Kinki.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/2b/37/c0/5b/caption.jpg",
+        "min_usd": 122.0,
+        "min_krw": 163600,
+        "best_ota": "Booking.com",
         "otas": [
           {
-            "ota": "japanican.com",
-            "usd": 134.0,
-            "krw": 179700
+            "ota": "Booking.com",
+            "usd": 122.0,
+            "krw": 163600
           },
+          {
+            "ota": "Trip.com",
+            "usd": 128.0,
+            "krw": 171600
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 131.0,
+            "krw": 175600
+          },
+          {
+            "ota": "KLOOK",
+            "usd": 135.0,
+            "krw": 181000
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g298566-d678584",
+        "name": "Cross Hotel Osaka",
+        "type": "Hotel",
+        "rating": 4.4,
+        "reviews": 2025,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g14127623-d678584-Reviews-Cross_Hotel_Osaka-Chuo_Osaka_Osaka_Prefecture_Kinki.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/1b/ed/10/ca/caption.jpg",
+        "min_usd": 160.0,
+        "min_krw": 214500,
+        "best_ota": "Agoda.com",
+        "otas": [
           {
             "ota": "Agoda.com",
             "usd": 160.0,
             "krw": 214500
           },
           {
-            "ota": "KLOOK",
-            "usd": 163.0,
-            "krw": 218500
-          },
-          {
             "ota": "Booking.com",
-            "usd": 185.0,
-            "krw": 248000
-          }
-        ],
-        "tier": "value"
-      },
-      {
-        "key": "g298207-d1053978",
-        "name": "Nishitetsu Hotel CROOM Hakata",
-        "type": "Hotel",
-        "rating": 4.2,
-        "reviews": 966,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g14135122-d1053978-Reviews-Nishitetsu_Hotel_CROOM_Hakata-Hakataekimae_Hakata_Fukuoka_Fukuoka_Prefecture_Kyushu.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/0b/da/10/09/caption.jpg",
-        "min_usd": 146.0,
-        "min_krw": 195700,
-        "best_ota": "Official Site",
-        "otas": [
-          {
-            "ota": "Official Site",
-            "usd": 146.0,
-            "krw": 195700
+            "usd": 180.0,
+            "krw": 241300
           }
         ],
         "tier": "popular"
       },
       {
-        "key": "g298207-d15638990",
-        "name": "Richmond Hotel Tenjin Nishidori",
+        "key": "g298566-d23985407",
+        "name": "Centara Grand Hotel Osaka",
         "type": "Hotel",
-        "rating": 4.3,
-        "reviews": 106,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g14135106-d15638990-Reviews-Richmond_Hotel_Tenjin_Nishidori-Tenjin_Chuo_Fukuoka_Fukuoka_Prefecture_Kyushu.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/17/8b/00/6c/caption.jpg",
-        "min_usd": 146.0,
-        "min_krw": 195700,
-        "best_ota": "Booking.com",
-        "otas": [
-          {
-            "ota": "Booking.com",
-            "usd": 146.0,
-            "krw": 195700
-          },
-          {
-            "ota": "Trip.com",
-            "usd": 146.0,
-            "krw": 195700
-          },
-          {
-            "ota": "Agoda.com",
-            "usd": 154.0,
-            "krw": 206500
-          },
-          {
-            "ota": "KLOOK",
-            "usd": 182.0,
-            "krw": 244000
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g298207-d21608511",
-        "name": "Hotel JAL City Fukuoka Tenjin",
-        "type": "Hotel",
-        "rating": 4.4,
-        "reviews": 270,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g14127491-d21608511-Reviews-Hotel_JAL_City_Fukuoka_Tenjin-Chuo_Fukuoka_Fukuoka_Prefecture_Kyushu.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/1c/cc/a7/63/caption.jpg",
-        "min_usd": 154.0,
-        "min_krw": 206500,
-        "best_ota": "Agoda.com",
-        "otas": [
-          {
-            "ota": "Agoda.com",
-            "usd": 154.0,
-            "krw": 206500
-          },
-          {
-            "ota": "KLOOK",
-            "usd": 171.0,
-            "krw": 229300
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 178.0,
-            "krw": 238600
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g298207-d651329",
-        "name": "Hotel Monterey Lasoeur Fukuoka",
-        "type": "Hotel",
-        "rating": 3.9,
-        "reviews": 622,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g14127491-d651329-Reviews-Hotel_Monterey_Lasoeur_Fukuoka-Chuo_Fukuoka_Fukuoka_Prefecture_Kyushu.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/07/47/f8/e2/caption.jpg",
-        "min_usd": 244.0,
-        "min_krw": 327100,
-        "best_ota": "Agoda.com",
-        "otas": [
-          {
-            "ota": "Agoda.com",
-            "usd": 244.0,
-            "krw": 327100
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g298207-d17379289",
-        "name": "Miyako Hotel Hakata",
-        "type": "Hotel",
-        "rating": 4.5,
-        "reviews": 120,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g14127501-d17379289-Reviews-Miyako_Hotel_Hakata-Hakata_Fukuoka_Fukuoka_Prefecture_Kyushu.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/26/b1/80/2a/caption.jpg",
-        "min_usd": 305.0,
-        "min_krw": 408900,
-        "best_ota": "Agoda.com",
-        "otas": [
-          {
-            "ota": "Agoda.com",
-            "usd": 305.0,
-            "krw": 408900
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g298207-d307634",
-        "name": "Grand Hyatt Fukuoka",
-        "type": "Hotel",
-        "rating": 4.2,
-        "reviews": 2616,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g14127501-d307634-Reviews-Grand_Hyatt_Fukuoka-Hakata_Fukuoka_Fukuoka_Prefecture_Kyushu.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/30/f7/1d/e7/exterior.jpg",
-        "min_usd": 318.0,
-        "min_krw": 426300,
-        "best_ota": "Agoda.com",
-        "otas": [
-          {
-            "ota": "Agoda.com",
-            "usd": 318.0,
-            "krw": 426300
-          },
-          {
-            "ota": "Hyatt.com",
-            "usd": 350.0,
-            "krw": 469200
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 390.0,
-            "krw": 522900
-          },
-          {
-            "ota": "Trip.com",
-            "usd": 500.0,
-            "krw": 670400
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g298207-d3776130",
-        "name": "JR Kyushu Hotel Blossom Hakata Chuo",
-        "type": "Hotel",
-        "rating": 4.4,
-        "reviews": 616,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g14135122-d3776130-Reviews-JR_Kyushu_Hotel_Blossom_Hakata_Chuo-Hakataekimae_Hakata_Fukuoka_Fukuoka_Prefecture_K.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/11/49/be/71/jr.jpg",
-        "min_usd": 343.0,
-        "min_krw": 459900,
+        "rating": 4.7,
+        "reviews": 1256,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298566-d23985407-Reviews-Centara_Grand_Hotel_Osaka-Osaka_Osaka_Prefecture_Kinki.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/35/40/e5/b0/exterior.jpg",
+        "min_usd": 185.0,
+        "min_krw": 248000,
         "best_ota": "Trip.com",
         "otas": [
           {
             "ota": "Trip.com",
+            "usd": 185.0,
+            "krw": 248000
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 211.0,
+            "krw": 282900
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 211.0,
+            "krw": 282900
+          },
+          {
+            "ota": "japanican.com",
+            "usd": 274.0,
+            "krw": 367400
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g298566-d27747700",
+        "name": "THE OSAKA STATION HOTEL, Autograph Collection",
+        "type": "Hotel",
+        "rating": 4.7,
+        "reviews": 152,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298566-d27747700-Reviews-THE_OSAKA_STATION_HOTEL_Autograph_Collection-Osaka_Osaka_Prefecture_Kinki.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/35/64/03/11/entrance.jpg",
+        "min_usd": 339.0,
+        "min_krw": 454500,
+        "best_ota": "Autograph",
+        "otas": [
+          {
+            "ota": "Autograph",
+            "usd": 339.0,
+            "krw": 454500
+          },
+          {
+            "ota": "Trip.com",
+            "usd": 342.0,
+            "krw": 458500
+          },
+          {
+            "ota": "Booking.com",
             "usd": 343.0,
             "krw": 459900
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 343.0,
+            "krw": 459900
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g298566-d4041964",
+        "name": "InterContinental Osaka by IHG",
+        "type": "Hotel",
+        "rating": 4.7,
+        "reviews": 2482,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298566-d4041964-Reviews-InterContinental_Osaka_by_IHG-Osaka_Osaka_Prefecture_Kinki.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/35/10/b3/e2/1-king-premium-city-view.jpg",
+        "min_usd": 380.0,
+        "min_krw": 509500,
+        "best_ota": "IHG",
+        "otas": [
+          {
+            "ota": "IHG",
+            "usd": 380.0,
+            "krw": 509500
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 380.0,
+            "krw": 509500
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 380.0,
+            "krw": 509500
+          },
+          {
+            "ota": "Trip.com",
+            "usd": 385.0,
+            "krw": 516200
           }
         ],
         "tier": "popular"
       }
     ],
     "TYO": [
+      {
+        "key": "g298184-d1439033",
+        "name": "Sotetsu Grand Fresa Tokyo-Bay Ariake",
+        "type": "Hotel",
+        "rating": 3.8,
+        "reviews": 803,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g14134362-d1439033-Reviews-Sotetsu_Grand_Fresa_Tokyo_Bay_Ariake-Ariake_Koto_Tokyo_Tokyo_Prefecture_Kanto.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/19/dd/ca/32/exterior.jpg",
+        "min_usd": 79.0,
+        "min_krw": 105900,
+        "best_ota": "Agoda.com",
+        "otas": [
+          {
+            "ota": "Agoda.com",
+            "usd": 79.0,
+            "krw": 105900
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 95.0,
+            "krw": 127400
+          }
+        ],
+        "tier": "popular"
+      },
       {
         "key": "g298184-d20063612",
         "name": "Hotel Villa Fontaine Grand Haneda Airport",
@@ -773,6 +597,11 @@
             "krw": 178300
           },
           {
+            "ota": "KLOOK",
+            "usd": 134.0,
+            "krw": 179700
+          },
+          {
             "ota": "Booking.com",
             "usd": 144.0,
             "krw": 193100
@@ -788,19 +617,24 @@
         "reviews": 5937,
         "ta_url": "https://www.tripadvisor.com/Hotel_Review-g14133713-d320581-Reviews-Hotel_Sunroute_Plaza_Shinjuku-Yoyogi_Shibuya_Tokyo_Tokyo_Prefecture_Kanto.html",
         "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/11/83/7b/92/caption.jpg",
-        "min_usd": 164.0,
-        "min_krw": 219900,
+        "min_usd": 165.0,
+        "min_krw": 221200,
         "best_ota": "Booking.com",
         "otas": [
           {
             "ota": "Booking.com",
-            "usd": 164.0,
-            "krw": 219900
+            "usd": 165.0,
+            "krw": 221200
+          },
+          {
+            "ota": "japanican.com",
+            "usd": 171.0,
+            "krw": 229300
           },
           {
             "ota": "Agoda.com",
-            "usd": 172.0,
-            "krw": 230600
+            "usd": 173.0,
+            "krw": 231900
           }
         ],
         "tier": "popular"
@@ -824,43 +658,78 @@
           },
           {
             "ota": "Booking.com",
-            "usd": 188.0,
-            "krw": 252100
+            "usd": 187.0,
+            "krw": 250700
           },
           {
             "ota": "KLOOK",
-            "usd": 200.0,
-            "krw": 268100
+            "usd": 196.0,
+            "krw": 262800
           }
         ],
         "tier": "popular"
       },
       {
-        "key": "g298184-d20376911",
-        "name": "MONday Apart Premium NIHONBASHI",
+        "key": "g298184-d307378",
+        "name": "The Royal Park Hotel Iconic Tokyo Shiodome",
         "type": "Hotel",
-        "rating": 4.9,
-        "reviews": 944,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g14129589-d20376911-Reviews-MONday_Apart_Premium_NIHONBASHI-Nihonbashi_Chuo_Tokyo_Tokyo_Prefecture_Kanto.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/2b/9a/0a/b7/caption.jpg",
-        "min_usd": 195.0,
-        "min_krw": 261400,
+        "rating": 4.4,
+        "reviews": 3352,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g1066451-d307378-Reviews-The_Royal_Park_Hotel_Iconic_Tokyo_Shiodome-Minato_Tokyo_Tokyo_Prefecture_Kanto.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/06/0b/7b/bc/caption.jpg",
+        "min_usd": 178.0,
+        "min_krw": 238600,
+        "best_ota": "Trip.com",
+        "otas": [
+          {
+            "ota": "Trip.com",
+            "usd": 178.0,
+            "krw": 238600
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 182.0,
+            "krw": 244000
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 194.0,
+            "krw": 260100
+          },
+          {
+            "ota": "Preferred Hotels",
+            "usd": 236.0,
+            "krw": 316400
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g298184-d1082914",
+        "name": "Mitsui Garden Hotel Ginza Premier",
+        "type": "Hotel",
+        "rating": 4.4,
+        "reviews": 1764,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g14129573-d1082914-Reviews-Mitsui_Garden_Hotel_Ginza_Premier-Ginza_Chuo_Tokyo_Tokyo_Prefecture_Kanto.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/31/99/f9/f9/caption.jpg",
+        "min_usd": 251.0,
+        "min_krw": 336500,
         "best_ota": "Agoda.com",
         "otas": [
           {
             "ota": "Agoda.com",
-            "usd": 195.0,
-            "krw": 261400
+            "usd": 251.0,
+            "krw": 336500
           },
           {
             "ota": "Trip.com",
-            "usd": 233.0,
-            "krw": 312400
+            "usd": 255.0,
+            "krw": 341900
           },
           {
             "ota": "Booking.com",
-            "usd": 270.0,
-            "krw": 362000
+            "usd": 313.0,
+            "krw": 419600
           }
         ],
         "tier": "popular"
@@ -873,14 +742,14 @@
         "reviews": 894,
         "ta_url": "https://www.tripadvisor.com/Hotel_Review-g14133713-d6650764-Reviews-JR_Kyushu_Hotel_Blossom_Shinjuku-Yoyogi_Shibuya_Tokyo_Tokyo_Prefecture_Kanto.html",
         "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/11/4b/a5/b0/jr.jpg",
-        "min_usd": 271.0,
-        "min_krw": 363300,
+        "min_usd": 274.0,
+        "min_krw": 367400,
         "best_ota": "Agoda.com",
         "otas": [
           {
             "ota": "Agoda.com",
-            "usd": 271.0,
-            "krw": 363300
+            "usd": 274.0,
+            "krw": 367400
           },
           {
             "ota": "Trip.com",
@@ -888,44 +757,14 @@
             "krw": 368700
           },
           {
+            "ota": "KLOOK",
+            "usd": 280.0,
+            "krw": 375400
+          },
+          {
             "ota": "Booking.com",
             "usd": 283.0,
             "krw": 379400
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g298184-d304305",
-        "name": "Keio Plaza Hotel Tokyo",
-        "type": "Hotel",
-        "rating": 4.1,
-        "reviews": 5615,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g14133673-d304305-Reviews-Keio_Plaza_Hotel_Tokyo-Nishishinjuku_Shinjuku_Tokyo_Tokyo_Prefecture_Kanto.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/0d/fe/6e/0f/caption.jpg",
-        "min_usd": 297.0,
-        "min_krw": 398200,
-        "best_ota": "Preferred Hotels",
-        "otas": [
-          {
-            "ota": "Preferred Hotels",
-            "usd": 297.0,
-            "krw": 398200
-          },
-          {
-            "ota": "Official Site",
-            "usd": 297.0,
-            "krw": 398200
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 300.0,
-            "krw": 402200
-          },
-          {
-            "ota": "Agoda.com",
-            "usd": 392.0,
-            "krw": 525600
           }
         ],
         "tier": "popular"
@@ -938,820 +777,236 @@
         "reviews": 393,
         "ta_url": "https://www.tripadvisor.com/Hotel_Review-g14133667-d25267575-Reviews-HOTEL_GROOVE_SHINJUKU_A_PARKROYAL_Hotel-Kabukicho_Shinjuku_Tokyo_Tokyo_Prefecture_K.html",
         "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/29/f1/bb/66/view-premier-king-image.jpg",
-        "min_usd": 308.0,
-        "min_krw": 412900,
+        "min_usd": 277.0,
+        "min_krw": 371400,
         "best_ota": "Official Site",
         "otas": [
           {
             "ota": "Official Site",
-            "usd": 308.0,
-            "krw": 412900
+            "usd": 277.0,
+            "krw": 371400
           },
           {
             "ota": "Agoda.com",
-            "usd": 374.0,
-            "krw": 501400
+            "usd": 333.0,
+            "krw": 446500
           },
           {
-            "ota": "Booking.com",
-            "usd": 413.0,
-            "krw": 553700
+            "ota": "KLOOK",
+            "usd": 364.0,
+            "krw": 488000
           },
           {
             "ota": "Trip.com",
-            "usd": 413.0,
-            "krw": 553700
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g298184-d302435",
-        "name": "Imperial Hotel Tokyo",
-        "type": "Hotel",
-        "rating": 4.6,
-        "reviews": 2837,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g1066443-d302435-Reviews-Imperial_Hotel_Tokyo-Chiyoda_Tokyo_Tokyo_Prefecture_Kanto.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/06/48/eb/31/caption.jpg",
-        "min_usd": 366.0,
-        "min_krw": 490700,
-        "best_ota": "Booking.com",
-        "otas": [
-          {
-            "ota": "Booking.com",
-            "usd": 366.0,
-            "krw": 490700
-          },
-          {
-            "ota": "Agoda.com",
-            "usd": 375.0,
-            "krw": 502800
-          },
-          {
-            "ota": "japanican.com",
-            "usd": 453.0,
-            "krw": 607300
+            "usd": 371.0,
+            "krw": 497400
           }
         ],
         "tier": "popular"
       }
     ],
-    "DAD": [
+    "FUK": [
       {
-        "key": "g298085-d11891076",
-        "name": "Yarra Ocean Suites Danang",
+        "key": "g298207-d651329",
+        "name": "Hotel Monterey Lasoeur Fukuoka",
         "type": "Hotel",
-        "rating": 4.8,
-        "reviews": 2868,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g15296807-d11891076-Reviews-Yarra_Ocean_Suites_Danang-My_An_Da_Nang.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/34/a0/3f/c5/caption.jpg",
-        "min_usd": 41.0,
-        "min_krw": 55000,
+        "rating": 3.9,
+        "reviews": 622,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g14127491-d651329-Reviews-Hotel_Monterey_Lasoeur_Fukuoka-Chuo_Fukuoka_Fukuoka_Prefecture_Kyushu.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/07/47/f8/e2/caption.jpg",
+        "min_usd": 109.0,
+        "min_krw": 146100,
         "best_ota": "Trip.com",
         "otas": [
           {
             "ota": "Trip.com",
-            "usd": 41.0,
-            "krw": 55000
+            "usd": 109.0,
+            "krw": 146100
           },
           {
             "ota": "Agoda.com",
-            "usd": 43.0,
-            "krw": 57700
-          },
-          {
-            "ota": "Hotel Website",
-            "usd": 44.0,
-            "krw": 59000
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 45.0,
-            "krw": 60300
-          }
-        ],
-        "tier": "value"
-      },
-      {
-        "key": "g298085-d302750",
-        "name": "Furama Resort Danang",
-        "type": "Resort",
-        "rating": 4.7,
-        "reviews": 7428,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298085-d302750-Reviews-Furama_Resort_Danang-Da_Nang.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/03/df/96/ad/furama-resort-danang.jpg",
-        "min_usd": 52.0,
-        "min_krw": 69700,
-        "best_ota": "Official Site",
-        "otas": [
-          {
-            "ota": "Official Site",
-            "usd": 52.0,
-            "krw": 69700
-          },
-          {
-            "ota": "Agoda.com",
-            "usd": 143.0,
-            "krw": 191700
-          },
-          {
-            "ota": "Trip.com",
-            "usd": 144.0,
-            "krw": 193100
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 150.0,
-            "krw": 201100
+            "usd": 286.0,
+            "krw": 383400
           }
         ],
         "tier": "popular"
       },
       {
-        "key": "g298085-d24102969",
-        "name": "Cozy Danang Boutique Hotel",
-        "type": "Hotel",
-        "rating": 5.0,
-        "reviews": 3942,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298085-d24102969-Reviews-Cozy_Danang_Boutique_Hotel-Da_Nang.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/26/cf/db/a1/cozy-danang-boutique.jpg",
-        "min_usd": 56.0,
-        "min_krw": 75100,
-        "best_ota": "Agoda.com",
-        "otas": [
-          {
-            "ota": "Agoda.com",
-            "usd": 56.0,
-            "krw": 75100
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 57.0,
-            "krw": 76400
-          },
-          {
-            "ota": "Trip.com",
-            "usd": 57.0,
-            "krw": 76400
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g298085-d21015072",
-        "name": "Golden Lotus Hotel",
-        "type": "Hotel",
-        "rating": 5.0,
-        "reviews": 1116,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298085-d21015072-Reviews-Golden_Lotus_Hotel-Da_Nang.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/2b/3e/50/dc/caption.jpg",
-        "min_usd": 57.0,
-        "min_krw": 76400,
-        "best_ota": "Agoda.com",
-        "otas": [
-          {
-            "ota": "Agoda.com",
-            "usd": 57.0,
-            "krw": 76400
-          },
-          {
-            "ota": "Trip.com",
-            "usd": 77.0,
-            "krw": 103200
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 82.0,
-            "krw": 109900
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g298085-d6533098",
-        "name": "A La Carte Da Nang Beach",
-        "type": "Hotel",
-        "rating": 4.5,
-        "reviews": 2607,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298085-d6533098-Reviews-A_La_Carte_Da_Nang_Beach-Da_Nang.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/06/b2/2b/6d/sunrise-yoga-at-the-rooftop.jpg",
-        "min_usd": 60.0,
-        "min_krw": 80400,
-        "best_ota": "Agoda.com",
-        "otas": [
-          {
-            "ota": "Agoda.com",
-            "usd": 60.0,
-            "krw": 80400
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 63.0,
-            "krw": 84500
-          },
-          {
-            "ota": "Trip.com",
-            "usd": 64.0,
-            "krw": 85800
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g298085-d16891462",
-        "name": "Sala Danang Beach Hotel",
-        "type": "Hotel",
-        "rating": 4.9,
-        "reviews": 3423,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298085-d16891462-Reviews-Sala_Danang_Beach_Hotel-Da_Nang.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/17/e8/37/9b/infinity-pool-at-25th.jpg",
-        "min_usd": 66.0,
-        "min_krw": 88500,
-        "best_ota": "Booking.com",
-        "otas": [
-          {
-            "ota": "Booking.com",
-            "usd": 66.0,
-            "krw": 88500
-          },
-          {
-            "ota": "Agoda.com",
-            "usd": 67.0,
-            "krw": 89800
-          },
-          {
-            "ota": "Trip.com",
-            "usd": 73.0,
-            "krw": 97900
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g298085-d26554265",
-        "name": "Awaken Danang Hotel",
-        "type": "Hotel",
-        "rating": 4.9,
-        "reviews": 1456,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298085-d26554265-Reviews-Awaken_Danang_Hotel-Da_Nang.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/2d/13/48/45/executive-ocean-front.jpg",
-        "min_usd": 66.0,
-        "min_krw": 88500,
-        "best_ota": "Agoda.com",
-        "otas": [
-          {
-            "ota": "Agoda.com",
-            "usd": 66.0,
-            "krw": 88500
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 67.0,
-            "krw": 89800
-          },
-          {
-            "ota": "Trip.com",
-            "usd": 69.0,
-            "krw": 92500
-          },
-          {
-            "ota": "Official Site",
-            "usd": 80.0,
-            "krw": 107300
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g298085-d13813945",
-        "name": "HAIAN Beach Hotel & Spa",
-        "type": "Hotel",
-        "rating": 4.9,
-        "reviews": 4519,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298085-d13813945-Reviews-HAIAN_Beach_Hotel_Spa-Da_Nang.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/25/26/dc/3c/haian-beach-hotel-spa.jpg",
-        "min_usd": 90.0,
-        "min_krw": 120700,
-        "best_ota": "Agoda.com",
-        "otas": [
-          {
-            "ota": "Agoda.com",
-            "usd": 90.0,
-            "krw": 120700
-          },
-          {
-            "ota": "Trip.com",
-            "usd": 230.0,
-            "krw": 308400
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 238.0,
-            "krw": 319100
-          }
-        ],
-        "tier": "popular"
-      }
-    ],
-    "BKK": [
-      {
-        "key": "g293916-d14165783",
-        "name": "The Quarter Ladprao By UHG",
-        "type": "Hotel",
-        "rating": 4.9,
-        "reviews": 1447,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g293916-d14165783-Reviews-The_Quarter_Ladprao_By_UHG-Bangkok.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/17/ea/81/81/the-quarter-ladprao-by.jpg",
-        "min_usd": 65.0,
-        "min_krw": 87100,
-        "best_ota": "Agoda.com",
-        "otas": [
-          {
-            "ota": "Agoda.com",
-            "usd": 65.0,
-            "krw": 87100
-          }
-        ],
-        "tier": "value"
-      },
-      {
-        "key": "g293916-d13134217",
-        "name": "Akara Hotel",
-        "type": "Hotel",
-        "rating": 4.9,
-        "reviews": 4833,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g293916-d13134217-Reviews-Akara_Hotel-Bangkok.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/12/d7/ca/34/rooftop-pool.jpg",
-        "min_usd": 75.0,
-        "min_krw": 100600,
-        "best_ota": "Agoda.com",
-        "otas": [
-          {
-            "ota": "Agoda.com",
-            "usd": 75.0,
-            "krw": 100600
-          },
-          {
-            "ota": "Vio.com",
-            "usd": 75.0,
-            "krw": 100600
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 76.0,
-            "krw": 101900
-          },
-          {
-            "ota": "Trip.com",
-            "usd": 93.0,
-            "krw": 124700
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g293916-d4340225",
-        "name": "The Berkeley Hotel Pratunam",
-        "type": "Hotel",
-        "rating": 4.0,
-        "reviews": 4270,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g293916-d4340225-Reviews-The_Berkeley_Hotel_Pratunam-Bangkok.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/13/08/96/5e/the-berkeley-hotel-pratunam.jpg",
-        "min_usd": 86.0,
-        "min_krw": 115300,
-        "best_ota": "Agoda.com",
-        "otas": [
-          {
-            "ota": "Agoda.com",
-            "usd": 86.0,
-            "krw": 115300
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g293916-d10719657",
-        "name": "Grande Centre Point Sukhumvit 55",
+        "key": "g298207-d15638990",
+        "name": "Richmond Hotel Tenjin Nishidori",
         "type": "Hotel",
         "rating": 4.3,
-        "reviews": 521,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g293916-d10719657-Reviews-Grande_Centre_Point_Sukhumvit_55-Bangkok.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/0d/81/2f/17/lobby.jpg",
-        "min_usd": 96.0,
-        "min_krw": 128700,
-        "best_ota": "Agoda.com",
+        "reviews": 106,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g14135106-d15638990-Reviews-Richmond_Hotel_Tenjin_Nishidori-Tenjin_Chuo_Fukuoka_Fukuoka_Prefecture_Kyushu.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/17/8b/00/6c/caption.jpg",
+        "min_usd": 149.0,
+        "min_krw": 199800,
+        "best_ota": "Trip.com",
         "otas": [
-          {
-            "ota": "Agoda.com",
-            "usd": 96.0,
-            "krw": 128700
-          },
-          {
-            "ota": "Vio.com",
-            "usd": 96.0,
-            "krw": 128700
-          },
-          {
-            "ota": "KLOOK",
-            "usd": 98.0,
-            "krw": 131400
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 101.0,
-            "krw": 135400
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g293916-d2318761",
-        "name": "Eastin Grand Hotel Sathorn",
-        "type": "Hotel",
-        "rating": 4.7,
-        "reviews": 10990,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g293916-d2318761-Reviews-Eastin_Grand_Hotel_Sathorn-Bangkok.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/30/20/f8/58/infinity-pool.jpg",
-        "min_usd": 113.0,
-        "min_krw": 151500,
-        "best_ota": "Official Hotel",
-        "otas": [
-          {
-            "ota": "Official Hotel",
-            "usd": 113.0,
-            "krw": 151500
-          },
-          {
-            "ota": "Agoda.com",
-            "usd": 119.0,
-            "krw": 159500
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 120.0,
-            "krw": 160900
-          },
           {
             "ota": "Trip.com",
-            "usd": 122.0,
-            "krw": 163600
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g293916-d23822723",
-        "name": "Aira Hotel Bangkok",
-        "type": "Hotel",
-        "rating": 4.8,
-        "reviews": 1855,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g293916-d23822723-Reviews-Aira_Hotel_Bangkok-Bangkok.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/24/85/16/64/aira-hotel-bangkok.jpg",
-        "min_usd": 115.0,
-        "min_krw": 154200,
-        "best_ota": "Agoda.com",
-        "otas": [
-          {
-            "ota": "Agoda.com",
-            "usd": 115.0,
-            "krw": 154200
-          },
-          {
-            "ota": "Trip.com",
-            "usd": 127.0,
-            "krw": 170300
+            "usd": 149.0,
+            "krw": 199800
           },
           {
             "ota": "Booking.com",
-            "usd": 132.0,
-            "krw": 177000
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g293916-d2422237",
-        "name": "Grande Centre Point Terminal 21",
-        "type": "Hotel",
-        "rating": 4.3,
-        "reviews": 3059,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g293916-d2422237-Reviews-Grande_Centre_Point_Terminal_21-Bangkok.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/34/2f/08/7c/exterior.jpg",
-        "min_usd": 155.0,
-        "min_krw": 207800,
-        "best_ota": "Agoda.com",
-        "otas": [
+            "usd": 155.0,
+            "krw": 207800
+          },
           {
             "ota": "Agoda.com",
             "usd": 155.0,
             "krw": 207800
           },
           {
-            "ota": "Vio.com",
-            "usd": 156.0,
-            "krw": 209200
-          },
-          {
-            "ota": "Trip.com",
-            "usd": 157.0,
-            "krw": 210500
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 163.0,
-            "krw": 218500
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g293916-d1315544",
-        "name": "Chatrium Bangkok Riverside",
-        "type": "Hotel",
-        "rating": 4.7,
-        "reviews": 13933,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g293916-d1315544-Reviews-Chatrium_Bangkok_Riverside-Bangkok.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/35/21/5c/29/caption.jpg",
-        "min_usd": 164.0,
-        "min_krw": 219900,
-        "best_ota": "Booking.com",
-        "otas": [
-          {
-            "ota": "Booking.com",
-            "usd": 164.0,
-            "krw": 219900
-          },
-          {
-            "ota": "Official Site",
-            "usd": 216.0,
-            "krw": 289600
-          },
-          {
-            "ota": "Agoda.com",
-            "usd": 223.0,
-            "krw": 299000
-          }
-        ],
-        "tier": "popular"
-      }
-    ],
-    "OKA": [
-      {
-        "key": "g298224-d1109870",
-        "name": "Naha West Inn",
-        "type": "Hotel",
-        "rating": 4.6,
-        "reviews": 537,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298224-d1109870-Reviews-Naha_West_Inn-Naha_Okinawa_Prefecture_Kyushu.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/2c/df/97/12/2024.jpg",
-        "min_usd": 58.0,
-        "min_krw": 77800,
-        "best_ota": "Trip.com",
-        "otas": [
-          {
-            "ota": "Trip.com",
-            "usd": 58.0,
-            "krw": 77800
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 65.0,
-            "krw": 87100
-          },
-          {
-            "ota": "Agoda.com",
-            "usd": 84.0,
-            "krw": 112600
+            "ota": "KLOOK",
+            "usd": 159.0,
+            "krw": 213200
           }
         ],
         "tier": "value"
       },
       {
-        "key": "g298224-d2641976",
-        "name": "Mercure Okinawa Naha",
-        "type": "Hotel",
-        "rating": 4.0,
-        "reviews": 904,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298224-d2641976-Reviews-Mercure_Okinawa_Naha-Naha_Okinawa_Prefecture_Kyushu.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/2d/4e/2f/0d/caption.jpg",
-        "min_usd": 64.0,
-        "min_krw": 85800,
-        "best_ota": "Booking.com",
-        "otas": [
-          {
-            "ota": "Booking.com",
-            "usd": 64.0,
-            "krw": 85800
-          },
-          {
-            "ota": "Agoda.com",
-            "usd": 64.0,
-            "krw": 85800
-          },
-          {
-            "ota": "Mercure",
-            "usd": 64.0,
-            "krw": 85800
-          },
-          {
-            "ota": "Trip.com",
-            "usd": 78.0,
-            "krw": 104600
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g298224-d8818678",
-        "name": "Almont Hotel Naha Kenchomae",
-        "type": "Hotel",
-        "rating": 4.3,
-        "reviews": 345,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298224-d8818678-Reviews-Almont_Hotel_Naha_Kenchomae-Naha_Okinawa_Prefecture_Kyushu.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/0b/1a/14/e5/caption.jpg",
-        "min_usd": 81.0,
-        "min_krw": 108600,
-        "best_ota": "Trip.com",
-        "otas": [
-          {
-            "ota": "Trip.com",
-            "usd": 81.0,
-            "krw": 108600
-          },
-          {
-            "ota": "Agoda.com",
-            "usd": 84.0,
-            "krw": 112600
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g298224-d1119132",
-        "name": "Hotel Ocean Naha Kokusaidori",
+        "key": "g298207-d21608511",
+        "name": "Hotel JAL City Fukuoka Tenjin",
         "type": "Hotel",
         "rating": 4.4,
-        "reviews": 642,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298224-d1119132-Reviews-Hotel_Ocean_Naha_Kokusaidori-Naha_Okinawa_Prefecture_Kyushu.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/1a/de/f3/df/caption.jpg",
-        "min_usd": 84.0,
-        "min_krw": 112600,
-        "best_ota": "Trip.com",
+        "reviews": 270,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g14127491-d21608511-Reviews-Hotel_JAL_City_Fukuoka_Tenjin-Chuo_Fukuoka_Fukuoka_Prefecture_Kyushu.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/1c/cc/a7/63/caption.jpg",
+        "min_usd": 154.0,
+        "min_krw": 206500,
+        "best_ota": "Agoda.com",
         "otas": [
           {
+            "ota": "Agoda.com",
+            "usd": 154.0,
+            "krw": 206500
+          },
+          {
             "ota": "Trip.com",
-            "usd": 84.0,
-            "krw": 112600
+            "usd": 158.0,
+            "krw": 211800
+          },
+          {
+            "ota": "KLOOK",
+            "usd": 168.0,
+            "krw": 225200
           },
           {
             "ota": "Booking.com",
-            "usd": 89.0,
-            "krw": 119300
-          },
-          {
-            "ota": "Agoda.com",
-            "usd": 95.0,
-            "krw": 127400
+            "usd": 178.0,
+            "krw": 238600
           }
         ],
         "tier": "popular"
       },
       {
-        "key": "g298224-d601368",
-        "name": "Hotel JAL City Naha",
+        "key": "g298207-d549539",
+        "name": "Hilton Fukuoka Sea Hawk",
+        "type": "Hotel",
+        "rating": 4.1,
+        "reviews": 2754,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g14127491-d549539-Reviews-Hilton_Fukuoka_Sea_Hawk-Chuo_Fukuoka_Fukuoka_Prefecture_Kyushu.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/0d/d3/06/8e/exterior-day-2.jpg",
+        "min_usd": 214.0,
+        "min_krw": 286900,
+        "best_ota": "Agoda.com",
+        "otas": [
+          {
+            "ota": "Agoda.com",
+            "usd": 214.0,
+            "krw": 286900
+          },
+          {
+            "ota": "Trip.com",
+            "usd": 217.0,
+            "krw": 290900
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 220.0,
+            "krw": 295000
+          },
+          {
+            "ota": "japanican.com",
+            "usd": 284.0,
+            "krw": 380800
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g298207-d307634",
+        "name": "Grand Hyatt Fukuoka",
         "type": "Hotel",
         "rating": 4.2,
-        "reviews": 1839,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298224-d601368-Reviews-Hotel_JAL_City_Naha-Naha_Okinawa_Prefecture_Kyushu.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/29/be/eb/47/caption.jpg",
-        "min_usd": 87.0,
-        "min_krw": 116600,
-        "best_ota": "Booking.com",
+        "reviews": 2616,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g14127501-d307634-Reviews-Grand_Hyatt_Fukuoka-Hakata_Fukuoka_Fukuoka_Prefecture_Kyushu.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/30/f7/1d/e7/exterior.jpg",
+        "min_usd": 320.0,
+        "min_krw": 429000,
+        "best_ota": "Agoda.com",
         "otas": [
           {
+            "ota": "Agoda.com",
+            "usd": 320.0,
+            "krw": 429000
+          },
+          {
+            "ota": "Hyatt.com",
+            "usd": 352.0,
+            "krw": 471900
+          },
+          {
             "ota": "Booking.com",
-            "usd": 87.0,
-            "krw": 116600
+            "usd": 392.0,
+            "krw": 525600
           },
           {
             "ota": "Trip.com",
-            "usd": 89.0,
-            "krw": 119300
-          },
-          {
-            "ota": "Agoda.com",
-            "usd": 91.0,
-            "krw": 122000
-          },
-          {
-            "ota": "KLOOK",
-            "usd": 106.0,
-            "krw": 142100
+            "usd": 501.0,
+            "krw": 671700
           }
         ],
         "tier": "popular"
       },
       {
-        "key": "g298224-d1090657",
-        "name": "Hotel Palm Royal Resort Kokusai Street",
+        "key": "g298207-d3776130",
+        "name": "JR Kyushu Hotel Blossom Hakata Chuo",
         "type": "Hotel",
         "rating": 4.4,
-        "reviews": 803,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298224-d1090657-Reviews-Hotel_Palm_Royal_Resort_Kokusai_Street-Naha_Okinawa_Prefecture_Kyushu.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/30/49/7e/bd/caption.jpg",
-        "min_usd": 89.0,
-        "min_krw": 119300,
+        "reviews": 616,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g14135122-d3776130-Reviews-JR_Kyushu_Hotel_Blossom_Hakata_Chuo-Hakataekimae_Hakata_Fukuoka_Fukuoka_Prefecture_K.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/11/49/be/71/jr.jpg",
+        "min_usd": 339.0,
+        "min_krw": 454500,
         "best_ota": "Trip.com",
         "otas": [
           {
             "ota": "Trip.com",
-            "usd": 89.0,
-            "krw": 119300
-          },
-          {
-            "ota": "Agoda.com",
-            "usd": 89.0,
-            "krw": 119300
-          },
-          {
-            "ota": "KLOOK",
-            "usd": 91.0,
-            "krw": 122000
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 93.0,
-            "krw": 124700
+            "usd": 339.0,
+            "krw": 454500
           }
         ],
         "tier": "popular"
       },
       {
-        "key": "g298224-d2528876",
-        "name": "Rihga Royal Gran Okinawa",
-        "type": "Hotel",
-        "rating": 4.4,
-        "reviews": 851,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298224-d2528876-Reviews-Rihga_Royal_Gran_Okinawa-Naha_Okinawa_Prefecture_Kyushu.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/05/41/b5/4e/rihga-royal-gran-okinawa.jpg",
-        "min_usd": 143.0,
-        "min_krw": 191700,
-        "best_ota": "Trip.com",
-        "otas": [
-          {
-            "ota": "Trip.com",
-            "usd": 143.0,
-            "krw": 191700
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 149.0,
-            "krw": 199800
-          },
-          {
-            "ota": "Agoda.com",
-            "usd": 150.0,
-            "krw": 201100
-          },
-          {
-            "ota": "japanican.com",
-            "usd": 157.0,
-            "krw": 210500
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g298224-d8004649",
-        "name": "Hyatt Regency Naha, Okinawa",
+        "key": "g298207-d17379289",
+        "name": "Miyako Hotel Hakata",
         "type": "Hotel",
         "rating": 4.5,
-        "reviews": 2535,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298224-d8004649-Reviews-Hyatt_Regency_Naha_Okinawa-Naha_Okinawa_Prefecture_Kyushu.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/08/5e/68/bd/caption.jpg",
-        "min_usd": 184.0,
-        "min_krw": 246700,
-        "best_ota": "Booking.com",
+        "reviews": 120,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g14127501-d17379289-Reviews-Miyako_Hotel_Hakata-Hakata_Fukuoka_Fukuoka_Prefecture_Kyushu.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/26/b1/80/2a/caption.jpg",
+        "min_usd": 417.0,
+        "min_krw": 559100,
+        "best_ota": "Agoda.com",
         "otas": [
           {
-            "ota": "Booking.com",
-            "usd": 184.0,
-            "krw": 246700
-          },
-          {
             "ota": "Agoda.com",
-            "usd": 184.0,
-            "krw": 246700
-          },
-          {
-            "ota": "Trip.com",
-            "usd": 186.0,
-            "krw": 249400
-          },
-          {
-            "ota": "japanican.com",
-            "usd": 191.0,
-            "krw": 256100
+            "usd": 417.0,
+            "krw": 559100
           }
         ],
         "tier": "luxury"
@@ -1796,59 +1051,124 @@
         "reviews": 509,
         "ta_url": "https://www.tripadvisor.com/Hotel_Review-g13806951-d12439218-Reviews-Caesar_Metro_Taipei-Wanhua_Taipei.html",
         "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/1d/c2/5a/1b/wttc-world-travel-tourism.jpg",
-        "min_usd": 123.0,
-        "min_krw": 164900,
-        "best_ota": "Agoda.com",
+        "min_usd": 135.0,
+        "min_krw": 181000,
+        "best_ota": "Trip.com",
         "otas": [
           {
-            "ota": "Agoda.com",
-            "usd": 123.0,
-            "krw": 164900
+            "ota": "Trip.com",
+            "usd": 135.0,
+            "krw": 181000
           },
           {
-            "ota": "Vio.com",
-            "usd": 125.0,
-            "krw": 167600
+            "ota": "Agoda.com",
+            "usd": 143.0,
+            "krw": 191700
           },
           {
             "ota": "Booking.com",
-            "usd": 138.0,
-            "krw": 185000
+            "usd": 162.0,
+            "krw": 217200
           }
         ],
         "tier": "popular"
       },
       {
-        "key": "g293913-d301558",
-        "name": "The Howard Plaza Hotel Taipei",
+        "key": "g293913-d306433",
+        "name": "Caesar Park Taipei",
         "type": "Hotel",
-        "rating": 4.0,
-        "reviews": 1323,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g13811269-d301558-Reviews-The_Howard_Plaza_Hotel_Taipei-Da_an_Taipei.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/30/1b/4f/c7/caption.jpg",
-        "min_usd": 155.0,
-        "min_krw": 207800,
-        "best_ota": "Official Site",
+        "rating": 3.8,
+        "reviews": 1943,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g13808853-d306433-Reviews-Caesar_Park_Taipei-Zhongzheng_District_Taipei.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/1d/c2/58/f8/caption.jpg",
+        "min_usd": 145.0,
+        "min_krw": 194400,
+        "best_ota": "Trip.com",
         "otas": [
           {
-            "ota": "Official Site",
+            "ota": "Trip.com",
+            "usd": 145.0,
+            "krw": 194400
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 146.0,
+            "krw": 195700
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 146.0,
+            "krw": 195700
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g293913-d455561",
+        "name": "Cosmos Hotel Taipei",
+        "type": "Hotel",
+        "rating": 4.5,
+        "reviews": 4469,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g13808853-d455561-Reviews-Cosmos_Hotel_Taipei-Zhongzheng_District_Taipei.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/11/6f/71/8d/caption.jpg",
+        "min_usd": 152.0,
+        "min_krw": 203800,
+        "best_ota": "Hotel Website",
+        "otas": [
+          {
+            "ota": "Hotel Website",
+            "usd": 152.0,
+            "krw": 203800
+          },
+          {
+            "ota": "Agoda.com",
             "usd": 155.0,
             "krw": 207800
           },
           {
             "ota": "Trip.com",
-            "usd": 173.0,
-            "krw": 231900
+            "usd": 167.0,
+            "krw": 223900
           },
           {
             "ota": "Booking.com",
-            "usd": 174.0,
-            "krw": 233300
+            "usd": 209.0,
+            "krw": 280200
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g293913-d301429",
+        "name": "Regent Taipei",
+        "type": "Hotel",
+        "rating": 4.6,
+        "reviews": 3638,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g13808671-d301429-Reviews-Regent_Taipei-Zhongshan_District_Taipei.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/1d/c2/c7/a8/wttc-safe-travels-stamp.jpg",
+        "min_usd": 175.0,
+        "min_krw": 234600,
+        "best_ota": "Trip.com",
+        "otas": [
+          {
+            "ota": "Trip.com",
+            "usd": 175.0,
+            "krw": 234600
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 254.0,
+            "krw": 340500
           },
           {
             "ota": "Agoda.com",
-            "usd": 174.0,
-            "krw": 233300
+            "usd": 255.0,
+            "krw": 341900
+          },
+          {
+            "ota": "IHG",
+            "usd": 275.0,
+            "krw": 368700
           }
         ],
         "tier": "popular"
@@ -1861,29 +1181,29 @@
         "reviews": 699,
         "ta_url": "https://www.tripadvisor.com/Hotel_Review-g13808671-d606628-Reviews-Miramar_Garden_Taipei-Zhongshan_District_Taipei.html",
         "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/06/45/b8/a0/miramar-garden.jpg",
-        "min_usd": 158.0,
-        "min_krw": 211800,
+        "min_usd": 180.0,
+        "min_krw": 241300,
         "best_ota": "Trip.com",
         "otas": [
           {
             "ota": "Trip.com",
-            "usd": 158.0,
-            "krw": 211800
-          },
-          {
-            "ota": "Agoda.com",
-            "usd": 159.0,
-            "krw": 213200
+            "usd": 180.0,
+            "krw": 241300
           },
           {
             "ota": "Hotel Website",
-            "usd": 161.0,
-            "krw": 215900
+            "usd": 188.0,
+            "krw": 252100
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 194.0,
+            "krw": 260100
           },
           {
             "ota": "Booking.com",
-            "usd": 189.0,
-            "krw": 253400
+            "usd": 221.0,
+            "krw": 296300
           }
         ],
         "tier": "popular"
@@ -1893,87 +1213,32 @@
         "name": "Palais de Chine Hotel",
         "type": "Hotel",
         "rating": 4.6,
-        "reviews": 3455,
+        "reviews": 3458,
         "ta_url": "https://www.tripadvisor.com/Hotel_Review-g13806451-d1797213-Reviews-Palais_de_Chine_Hotel-Datong_Taipei.html",
         "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/0e/a9/17/c6/caption.jpg",
-        "min_usd": 169.0,
-        "min_krw": 226600,
+        "min_usd": 181.0,
+        "min_krw": 242700,
         "best_ota": "Agoda.com",
         "otas": [
           {
             "ota": "Agoda.com",
-            "usd": 169.0,
-            "krw": 226600
+            "usd": 181.0,
+            "krw": 242700
           },
           {
             "ota": "Trip.com",
-            "usd": 170.0,
-            "krw": 227900
+            "usd": 215.0,
+            "krw": 288300
           },
           {
             "ota": "Preferred Hotels",
-            "usd": 205.0,
-            "krw": 274800
+            "usd": 217.0,
+            "krw": 290900
           },
           {
             "ota": "Booking.com",
-            "usd": 239.0,
-            "krw": 320400
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g293913-d3654334",
-        "name": "WESTGATE Hotel",
-        "type": "Hotel",
-        "rating": 4.5,
-        "reviews": 2294,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g13806951-d3654334-Reviews-WESTGATE_Hotel-Wanhua_Taipei.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/03/d0/45/9c/caption.jpg",
-        "min_usd": 192.0,
-        "min_krw": 257400,
-        "best_ota": "Agoda.com",
-        "otas": [
-          {
-            "ota": "Agoda.com",
-            "usd": 192.0,
-            "krw": 257400
-          },
-          {
-            "ota": "Vio.com",
-            "usd": 192.0,
-            "krw": 257400
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 323.0,
-            "krw": 433100
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g293913-d306446",
-        "name": "The Grand Hotel",
-        "type": "Hotel",
-        "rating": 4.2,
-        "reviews": 1418,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g13808671-d306446-Reviews-The_Grand_Hotel-Zhongshan_District_Taipei.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/1d/d4/64/92/caption.jpg",
-        "min_usd": 196.0,
-        "min_krw": 262800,
-        "best_ota": "Vio.com",
-        "otas": [
-          {
-            "ota": "Vio.com",
-            "usd": 196.0,
-            "krw": 262800
-          },
-          {
-            "ota": "Trip.com",
-            "usd": 208.0,
-            "krw": 278900
+            "usd": 254.0,
+            "krw": 340500
           }
         ],
         "tier": "popular"
@@ -2004,6 +1269,792 @@
         "tier": "popular"
       }
     ],
+    "OKA": [
+      {
+        "key": "g298224-d1986226",
+        "name": "Daiwa Roynet Hotel Naha-Kokusaidori",
+        "type": "Hotel",
+        "rating": 4.2,
+        "reviews": 881,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298224-d1986226-Reviews-Daiwa_Roynet_Hotel_Naha_Kokusaidori-Naha_Okinawa_Prefecture_Kyushu.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/30/2a/ac/67/standard-double.jpg",
+        "min_usd": 58.0,
+        "min_krw": 77800,
+        "best_ota": "Agoda.com",
+        "otas": [
+          {
+            "ota": "Agoda.com",
+            "usd": 58.0,
+            "krw": 77800
+          },
+          {
+            "ota": "Trip.com",
+            "usd": 59.0,
+            "krw": 79100
+          },
+          {
+            "ota": "KLOOK",
+            "usd": 65.0,
+            "krw": 87100
+          }
+        ],
+        "tier": "value"
+      },
+      {
+        "key": "g298224-d1109870",
+        "name": "Naha West Inn",
+        "type": "Hotel",
+        "rating": 4.6,
+        "reviews": 537,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298224-d1109870-Reviews-Naha_West_Inn-Naha_Okinawa_Prefecture_Kyushu.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/2c/df/97/12/2024.jpg",
+        "min_usd": 58.0,
+        "min_krw": 77800,
+        "best_ota": "Trip.com",
+        "otas": [
+          {
+            "ota": "Trip.com",
+            "usd": 58.0,
+            "krw": 77800
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 74.0,
+            "krw": 99200
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 91.0,
+            "krw": 122000
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g298224-d2641976",
+        "name": "Mercure Okinawa Naha",
+        "type": "Hotel",
+        "rating": 4.0,
+        "reviews": 904,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298224-d2641976-Reviews-Mercure_Okinawa_Naha-Naha_Okinawa_Prefecture_Kyushu.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/2d/4e/2f/0d/caption.jpg",
+        "min_usd": 64.0,
+        "min_krw": 85800,
+        "best_ota": "Booking.com",
+        "otas": [
+          {
+            "ota": "Booking.com",
+            "usd": 64.0,
+            "krw": 85800
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 64.0,
+            "krw": 85800
+          },
+          {
+            "ota": "Mercure",
+            "usd": 64.0,
+            "krw": 85800
+          },
+          {
+            "ota": "Trip.com",
+            "usd": 78.0,
+            "krw": 104600
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g298224-d10184379",
+        "name": "Hotel Gracery Naha",
+        "type": "Hotel",
+        "rating": 4.3,
+        "reviews": 294,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298224-d10184379-Reviews-Hotel_Gracery_Naha-Naha_Okinawa_Prefecture_Kyushu.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/28/04/0b/c1/caption.jpg",
+        "min_usd": 79.0,
+        "min_krw": 105900,
+        "best_ota": "Booking.com",
+        "otas": [
+          {
+            "ota": "Booking.com",
+            "usd": 79.0,
+            "krw": 105900
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 80.0,
+            "krw": 107300
+          },
+          {
+            "ota": "Trip.com",
+            "usd": 92.0,
+            "krw": 123300
+          },
+          {
+            "ota": "japanican.com",
+            "usd": 93.0,
+            "krw": 124700
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g298224-d8818678",
+        "name": "Almont Hotel Naha Kenchomae",
+        "type": "Hotel",
+        "rating": 4.3,
+        "reviews": 345,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298224-d8818678-Reviews-Almont_Hotel_Naha_Kenchomae-Naha_Okinawa_Prefecture_Kyushu.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/0b/1a/14/e5/caption.jpg",
+        "min_usd": 81.0,
+        "min_krw": 108600,
+        "best_ota": "Agoda.com",
+        "otas": [
+          {
+            "ota": "Agoda.com",
+            "usd": 81.0,
+            "krw": 108600
+          },
+          {
+            "ota": "Trip.com",
+            "usd": 81.0,
+            "krw": 108600
+          },
+          {
+            "ota": "KLOOK",
+            "usd": 84.0,
+            "krw": 112600
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g298224-d1090657",
+        "name": "Hotel Palm Royal Resort Kokusai Street",
+        "type": "Hotel",
+        "rating": 4.4,
+        "reviews": 803,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298224-d1090657-Reviews-Hotel_Palm_Royal_Resort_Kokusai_Street-Naha_Okinawa_Prefecture_Kyushu.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/30/49/7e/bd/caption.jpg",
+        "min_usd": 88.0,
+        "min_krw": 118000,
+        "best_ota": "Trip.com",
+        "otas": [
+          {
+            "ota": "Trip.com",
+            "usd": 88.0,
+            "krw": 118000
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 89.0,
+            "krw": 119300
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 91.0,
+            "krw": 122000
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g298224-d601368",
+        "name": "Hotel JAL City Naha",
+        "type": "Hotel",
+        "rating": 4.2,
+        "reviews": 1839,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298224-d601368-Reviews-Hotel_JAL_City_Naha-Naha_Okinawa_Prefecture_Kyushu.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/29/be/eb/47/caption.jpg",
+        "min_usd": 95.0,
+        "min_krw": 127400,
+        "best_ota": "Trip.com",
+        "otas": [
+          {
+            "ota": "Trip.com",
+            "usd": 95.0,
+            "krw": 127400
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 97.0,
+            "krw": 130000
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 98.0,
+            "krw": 131400
+          },
+          {
+            "ota": "japanican.com",
+            "usd": 98.0,
+            "krw": 131400
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g298224-d2528876",
+        "name": "Rihga Royal Gran Okinawa",
+        "type": "Hotel",
+        "rating": 4.4,
+        "reviews": 851,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298224-d2528876-Reviews-Rihga_Royal_Gran_Okinawa-Naha_Okinawa_Prefecture_Kyushu.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/05/41/b5/4e/rihga-royal-gran-okinawa.jpg",
+        "min_usd": 137.0,
+        "min_krw": 183700,
+        "best_ota": "Trip.com",
+        "otas": [
+          {
+            "ota": "Trip.com",
+            "usd": 137.0,
+            "krw": 183700
+          },
+          {
+            "ota": "japanican.com",
+            "usd": 141.0,
+            "krw": 189000
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 144.0,
+            "krw": 193100
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 144.0,
+            "krw": 193100
+          }
+        ],
+        "tier": "popular"
+      }
+    ],
+    "DAD": [
+      {
+        "key": "g298085-d9702684",
+        "name": "Hadana Boutique Hotel",
+        "type": "Hotel",
+        "rating": 4.9,
+        "reviews": 2542,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298085-d9702684-Reviews-Hadana_Boutique_Hotel-Da_Nang.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/27/56/95/af/khach-s-n-hadana-boutique.jpg",
+        "min_usd": 35.0,
+        "min_krw": 46900,
+        "best_ota": "Trip.com",
+        "otas": [
+          {
+            "ota": "Trip.com",
+            "usd": 35.0,
+            "krw": 46900
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 36.0,
+            "krw": 48300
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 37.0,
+            "krw": 49600
+          }
+        ],
+        "tier": "value"
+      },
+      {
+        "key": "g298085-d16891462",
+        "name": "Sala Danang Beach Hotel",
+        "type": "Hotel",
+        "rating": 4.9,
+        "reviews": 3423,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298085-d16891462-Reviews-Sala_Danang_Beach_Hotel-Da_Nang.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/17/e8/37/9b/infinity-pool-at-25th.jpg",
+        "min_usd": 55.0,
+        "min_krw": 73700,
+        "best_ota": "Booking.com",
+        "otas": [
+          {
+            "ota": "Booking.com",
+            "usd": 55.0,
+            "krw": 73700
+          },
+          {
+            "ota": "Vio.com",
+            "usd": 56.0,
+            "krw": 75100
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 57.0,
+            "krw": 76400
+          },
+          {
+            "ota": "Trip.com",
+            "usd": 58.0,
+            "krw": 77800
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g298085-d26554265",
+        "name": "Awaken Danang Hotel",
+        "type": "Hotel",
+        "rating": 4.9,
+        "reviews": 1456,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298085-d26554265-Reviews-Awaken_Danang_Hotel-Da_Nang.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/2d/13/48/45/executive-ocean-front.jpg",
+        "min_usd": 66.0,
+        "min_krw": 88500,
+        "best_ota": "Booking.com",
+        "otas": [
+          {
+            "ota": "Booking.com",
+            "usd": 66.0,
+            "krw": 88500
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 66.0,
+            "krw": 88500
+          },
+          {
+            "ota": "Trip.com",
+            "usd": 69.0,
+            "krw": 92500
+          },
+          {
+            "ota": "Official Site",
+            "usd": 80.0,
+            "krw": 107300
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g298085-d25348702",
+        "name": "Crowne Plaza Danang City Centre by IHG",
+        "type": "Hotel",
+        "rating": 4.9,
+        "reviews": 694,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298085-d25348702-Reviews-Crowne_Plaza_Danang_City_Centre_by_IHG-Da_Nang.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/29/e0/21/c1/lobby-area.jpg",
+        "min_usd": 80.0,
+        "min_krw": 107300,
+        "best_ota": "Booking.com",
+        "otas": [
+          {
+            "ota": "Booking.com",
+            "usd": 80.0,
+            "krw": 107300
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 80.0,
+            "krw": 107300
+          },
+          {
+            "ota": "Trip.com",
+            "usd": 80.0,
+            "krw": 107300
+          },
+          {
+            "ota": "IHG",
+            "usd": 82.0,
+            "krw": 109900
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g298085-d25367704",
+        "name": "voco Ma Belle Danang by IHG",
+        "type": "Hotel",
+        "rating": 4.8,
+        "reviews": 634,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g19779171-d25367704-Reviews-Voco_Ma_Belle_Danang_by_IHG-Phuoc_My_Son_Tra_Peninsula_Da_Nang.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/2a/83/98/77/rooftop-pool-take-a-dip.jpg",
+        "min_usd": 84.0,
+        "min_krw": 112600,
+        "best_ota": "IHG",
+        "otas": [
+          {
+            "ota": "IHG",
+            "usd": 84.0,
+            "krw": 112600
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 87.0,
+            "krw": 116600
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 87.0,
+            "krw": 116600
+          },
+          {
+            "ota": "Trip.com",
+            "usd": 87.0,
+            "krw": 116600
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g298085-d13813945",
+        "name": "HAIAN Beach Hotel & Spa",
+        "type": "Hotel",
+        "rating": 4.9,
+        "reviews": 4522,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298085-d13813945-Reviews-HAIAN_Beach_Hotel_Spa-Da_Nang.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/25/26/dc/3c/haian-beach-hotel-spa.jpg",
+        "min_usd": 90.0,
+        "min_krw": 120700,
+        "best_ota": "Agoda.com",
+        "otas": [
+          {
+            "ota": "Agoda.com",
+            "usd": 90.0,
+            "krw": 120700
+          },
+          {
+            "ota": "Trip.com",
+            "usd": 128.0,
+            "krw": 171600
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 131.0,
+            "krw": 175600
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g298085-d14094174",
+        "name": "DLG Hotel Danang",
+        "type": "Hotel",
+        "rating": 4.9,
+        "reviews": 3269,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298085-d14094174-Reviews-DLG_Hotel_Danang-Da_Nang.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/1a/27/3c/a2/toan-c-nh-khach-s-n.jpg",
+        "min_usd": 99.0,
+        "min_krw": 132700,
+        "best_ota": "Booking.com",
+        "otas": [
+          {
+            "ota": "Booking.com",
+            "usd": 99.0,
+            "krw": 132700
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 103.0,
+            "krw": 138100
+          },
+          {
+            "ota": "Trip.com",
+            "usd": 106.0,
+            "krw": 142100
+          },
+          {
+            "ota": "Official Site",
+            "usd": 154.0,
+            "krw": 206500
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g298085-d20100319",
+        "name": "Shilla Monogram Danang",
+        "type": "Hotel",
+        "rating": 5.0,
+        "reviews": 2027,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298085-d20100319-Reviews-Shilla_Monogram_Danang-Da_Nang.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/30/92/43/68/shilla-monogram-danang.jpg",
+        "min_usd": 118.0,
+        "min_krw": 158200,
+        "best_ota": "Booking.com",
+        "otas": [
+          {
+            "ota": "Booking.com",
+            "usd": 118.0,
+            "krw": 158200
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 118.0,
+            "krw": 158200
+          },
+          {
+            "ota": "Trip.com",
+            "usd": 125.0,
+            "krw": 167600
+          }
+        ],
+        "tier": "popular"
+      }
+    ],
+    "BKK": [
+      {
+        "key": "g293916-d14165783",
+        "name": "The Quarter Ladprao By UHG",
+        "type": "Hotel",
+        "rating": 4.9,
+        "reviews": 1447,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g293916-d14165783-Reviews-The_Quarter_Ladprao_By_UHG-Bangkok.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/17/ea/81/81/the-quarter-ladprao-by.jpg",
+        "min_usd": 66.0,
+        "min_krw": 88500,
+        "best_ota": "Agoda.com",
+        "otas": [
+          {
+            "ota": "Agoda.com",
+            "usd": 66.0,
+            "krw": 88500
+          }
+        ],
+        "tier": "value"
+      },
+      {
+        "key": "g293916-d13134217",
+        "name": "Akara Hotel",
+        "type": "Hotel",
+        "rating": 4.9,
+        "reviews": 4834,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g293916-d13134217-Reviews-Akara_Hotel-Bangkok.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/12/d7/ca/34/rooftop-pool.jpg",
+        "min_usd": 74.0,
+        "min_krw": 99200,
+        "best_ota": "Agoda.com",
+        "otas": [
+          {
+            "ota": "Agoda.com",
+            "usd": 74.0,
+            "krw": 99200
+          },
+          {
+            "ota": "Vio.com",
+            "usd": 74.0,
+            "krw": 99200
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 76.0,
+            "krw": 101900
+          },
+          {
+            "ota": "Trip.com",
+            "usd": 93.0,
+            "krw": 124700
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g293916-d10719657",
+        "name": "Grande Centre Point Sukhumvit 55",
+        "type": "Hotel",
+        "rating": 4.3,
+        "reviews": 521,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g293916-d10719657-Reviews-Grande_Centre_Point_Sukhumvit_55-Bangkok.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/0d/81/2f/17/lobby.jpg",
+        "min_usd": 96.0,
+        "min_krw": 128700,
+        "best_ota": "Agoda.com",
+        "otas": [
+          {
+            "ota": "Agoda.com",
+            "usd": 96.0,
+            "krw": 128700
+          },
+          {
+            "ota": "Vio.com",
+            "usd": 96.0,
+            "krw": 128700
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 101.0,
+            "krw": 135400
+          },
+          {
+            "ota": "KLOOK",
+            "usd": 103.0,
+            "krw": 138100
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g293916-d2318761",
+        "name": "Eastin Grand Hotel Sathorn",
+        "type": "Hotel",
+        "rating": 4.7,
+        "reviews": 10992,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g293916-d2318761-Reviews-Eastin_Grand_Hotel_Sathorn-Bangkok.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/30/20/f8/58/infinity-pool.jpg",
+        "min_usd": 110.0,
+        "min_krw": 147500,
+        "best_ota": "Trip.com",
+        "otas": [
+          {
+            "ota": "Trip.com",
+            "usd": 110.0,
+            "krw": 147500
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 116.0,
+            "krw": 155500
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 118.0,
+            "krw": 158200
+          },
+          {
+            "ota": "Official Hotel",
+            "usd": 133.0,
+            "krw": 178300
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g293916-d23822723",
+        "name": "Aira Hotel Bangkok",
+        "type": "Hotel",
+        "rating": 4.8,
+        "reviews": 1855,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g293916-d23822723-Reviews-Aira_Hotel_Bangkok-Bangkok.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/24/85/16/64/aira-hotel-bangkok.jpg",
+        "min_usd": 122.0,
+        "min_krw": 163600,
+        "best_ota": "Booking.com",
+        "otas": [
+          {
+            "ota": "Booking.com",
+            "usd": 122.0,
+            "krw": 163600
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 124.0,
+            "krw": 166200
+          },
+          {
+            "ota": "Trip.com",
+            "usd": 132.0,
+            "krw": 177000
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g293916-d2422237",
+        "name": "Grande Centre Point Terminal 21",
+        "type": "Hotel",
+        "rating": 4.3,
+        "reviews": 3059,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g293916-d2422237-Reviews-Grande_Centre_Point_Terminal_21-Bangkok.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/34/2f/08/7c/exterior.jpg",
+        "min_usd": 155.0,
+        "min_krw": 207800,
+        "best_ota": "Agoda.com",
+        "otas": [
+          {
+            "ota": "Agoda.com",
+            "usd": 155.0,
+            "krw": 207800
+          },
+          {
+            "ota": "Vio.com",
+            "usd": 157.0,
+            "krw": 210500
+          },
+          {
+            "ota": "Trip.com",
+            "usd": 157.0,
+            "krw": 210500
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 163.0,
+            "krw": 218500
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g293916-d1315544",
+        "name": "Chatrium Bangkok Riverside",
+        "type": "Hotel",
+        "rating": 4.7,
+        "reviews": 13936,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g293916-d1315544-Reviews-Chatrium_Bangkok_Riverside-Bangkok.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/35/21/5c/29/caption.jpg",
+        "min_usd": 161.0,
+        "min_krw": 215900,
+        "best_ota": "Booking.com",
+        "otas": [
+          {
+            "ota": "Booking.com",
+            "usd": 161.0,
+            "krw": 215900
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 212.0,
+            "krw": 284200
+          },
+          {
+            "ota": "Official Site",
+            "usd": 226.0,
+            "krw": 303000
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g293916-d25794929",
+        "name": "Eastin Grand Hotel Phayathai",
+        "type": "Hotel",
+        "rating": 4.9,
+        "reviews": 1678,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g293916-d25794929-Reviews-Eastin_Grand_Hotel_Phayathai-Bangkok.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/29/3e/61/bc/swimming-pool.jpg",
+        "min_usd": 176.0,
+        "min_krw": 236000,
+        "best_ota": "Official Hotel",
+        "otas": [
+          {
+            "ota": "Official Hotel",
+            "usd": 176.0,
+            "krw": 236000
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 183.0,
+            "krw": 245400
+          },
+          {
+            "ota": "KLOOK",
+            "usd": 188.0,
+            "krw": 252100
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 194.0,
+            "krw": 260100
+          }
+        ],
+        "tier": "popular"
+      }
+    ],
     "CEB": [
       {
         "key": "g294261-d25213380",
@@ -2013,14 +2064,14 @@
         "reviews": 754,
         "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298461-d25213380-Reviews-Mercure_Mactan_Cebu-Lapu_Lapu_Mactan_Island_Cebu_Island_Visayas.html",
         "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/2f/bc/ed/6c/in-house-guests-enjoy.jpg",
-        "min_usd": 63.0,
-        "min_krw": 84500,
+        "min_usd": 53.0,
+        "min_krw": 71100,
         "best_ota": "Trip.com",
         "otas": [
           {
             "ota": "Trip.com",
-            "usd": 63.0,
-            "krw": 84500
+            "usd": 53.0,
+            "krw": 71100
           },
           {
             "ota": "Booking.com",
@@ -2041,31 +2092,31 @@
         "tier": "value"
       },
       {
-        "key": "g294261-d19998992",
-        "name": "Solea Mactan Resort and Waterpark",
+        "key": "g294261-d577834",
+        "name": "Waterfront Airport Hotel And Casino",
         "type": "Hotel",
         "rating": 4.0,
-        "reviews": 622,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g2273715-d19998992-Reviews-Solea_Mactan_Resort_and_Waterpark-Cordova_Mactan_Island_Cebu_Island_Visayas.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/1b/b5/71/46/solea-palm-mactan-resort.jpg",
-        "min_usd": 67.0,
-        "min_krw": 89800,
+        "reviews": 2855,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298461-d577834-Reviews-Waterfront_Airport_Hotel_And_Casino-Lapu_Lapu_Mactan_Island_Cebu_Island_Visayas.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/03/a4/33/e9/waterfront-airport-hotel.jpg",
+        "min_usd": 74.0,
+        "min_krw": 99200,
         "best_ota": "Trip.com",
         "otas": [
           {
             "ota": "Trip.com",
-            "usd": 67.0,
-            "krw": 89800
+            "usd": 74.0,
+            "krw": 99200
           },
           {
             "ota": "Agoda.com",
-            "usd": 71.0,
-            "krw": 95200
+            "usd": 77.0,
+            "krw": 103200
           },
           {
             "ota": "Booking.com",
-            "usd": 83.0,
-            "krw": 111300
+            "usd": 85.0,
+            "krw": 114000
           }
         ],
         "tier": "popular"
@@ -2075,39 +2126,89 @@
         "name": "Bai Hotel Cebu",
         "type": "Hotel",
         "rating": 4.8,
-        "reviews": 4032,
+        "reviews": 4033,
         "ta_url": "https://www.tripadvisor.com/Hotel_Review-g608518-d11687524-Reviews-Bai_Hotel_Cebu-Mandaue_Cebu_Island_Visayas.html",
         "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/12/09/79/a4/bai-hotel-cebu.jpg",
-        "min_usd": 89.0,
-        "min_krw": 119300,
+        "min_usd": 88.0,
+        "min_krw": 118000,
         "best_ota": "Agoda.com",
         "otas": [
           {
             "ota": "Agoda.com",
-            "usd": 89.0,
-            "krw": 119300
+            "usd": 88.0,
+            "krw": 118000
           },
           {
             "ota": "Booking.com",
-            "usd": 94.0,
-            "krw": 126000
+            "usd": 93.0,
+            "krw": 124700
           },
           {
             "ota": "Trip.com",
-            "usd": 150.0,
-            "krw": 201100
+            "usd": 151.0,
+            "krw": 202400
           }
         ],
         "tier": "popular"
       },
       {
-        "key": "g294261-d577834",
-        "name": "Waterfront Airport Hotel And Casino",
+        "key": "g294261-d2347049",
+        "name": "Quest Hotel and Conference Center - Cebu",
         "type": "Hotel",
-        "rating": 4.0,
-        "reviews": 2855,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298461-d577834-Reviews-Waterfront_Airport_Hotel_And_Casino-Lapu_Lapu_Mactan_Island_Cebu_Island_Visayas.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/03/a4/33/e9/waterfront-airport-hotel.jpg",
+        "rating": 4.2,
+        "reviews": 5153,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298460-d2347049-Reviews-Quest_Hotel_and_Conference_Center_Cebu-Cebu_City_Cebu_Island_Visayas.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/03/0d/d7/fc/enjoy-strategic-location.jpg",
+        "min_usd": 109.0,
+        "min_krw": 146100,
+        "best_ota": "Agoda.com",
+        "otas": [
+          {
+            "ota": "Agoda.com",
+            "usd": 109.0,
+            "krw": 146100
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g294261-d19933350",
+        "name": "The Reef Island Resort",
+        "type": "Hotel",
+        "rating": 4.8,
+        "reviews": 962,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298461-d19933350-Reviews-The_Reef_Island_Resort-Lapu_Lapu_Mactan_Island_Cebu_Island_Visayas.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/1a/c9/3b/49/the-reef-island-resort.jpg",
+        "min_usd": 118.0,
+        "min_krw": 158200,
+        "best_ota": "Trip.com",
+        "otas": [
+          {
+            "ota": "Trip.com",
+            "usd": 118.0,
+            "krw": 158200
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 137.0,
+            "krw": 183700
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 143.0,
+            "krw": 191700
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g294261-d308363",
+        "name": "Bluewater Maribago Beach Resort",
+        "type": "Hotel",
+        "rating": 4.1,
+        "reviews": 2310,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298461-d308363-Reviews-Bluewater_Maribago_Beach_Resort-Lapu_Lapu_Mactan_Island_Cebu_Island_Visayas.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/1d/5d/90/3e/beach-front.jpg",
         "min_usd": 119.0,
         "min_krw": 159500,
         "best_ota": "Agoda.com",
@@ -2121,51 +2222,31 @@
         "tier": "popular"
       },
       {
-        "key": "g294261-d308363",
-        "name": "Bluewater Maribago Beach Resort",
-        "type": "Hotel",
-        "rating": 4.1,
-        "reviews": 2308,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298461-d308363-Reviews-Bluewater_Maribago_Beach_Resort-Lapu_Lapu_Mactan_Island_Cebu_Island_Visayas.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/1d/5d/90/3e/beach-front.jpg",
-        "min_usd": 136.0,
-        "min_krw": 182300,
-        "best_ota": "Agoda.com",
-        "otas": [
-          {
-            "ota": "Agoda.com",
-            "usd": 136.0,
-            "krw": 182300
-          }
-        ],
-        "tier": "popular"
-      },
-      {
         "key": "g294261-d1801909",
         "name": "Crimson Resort and Spa Mactan",
         "type": "Hotel",
         "rating": 4.4,
-        "reviews": 7233,
+        "reviews": 7234,
         "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298461-d1801909-Reviews-Crimson_Resort_and_Spa_Mactan-Lapu_Lapu_Mactan_Island_Cebu_Island_Visayas.html",
         "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/16/6d/52/2c/infinity-pool.jpg",
-        "min_usd": 166.0,
-        "min_krw": 222600,
+        "min_usd": 168.0,
+        "min_krw": 225200,
         "best_ota": "Agoda.com",
         "otas": [
           {
             "ota": "Agoda.com",
-            "usd": 166.0,
-            "krw": 222600
+            "usd": 168.0,
+            "krw": 225200
           },
           {
             "ota": "Booking.com",
-            "usd": 173.0,
-            "krw": 231900
+            "usd": 175.0,
+            "krw": 234600
           },
           {
             "ota": "Trip.com",
-            "usd": 178.0,
-            "krw": 238600
+            "usd": 177.0,
+            "krw": 237300
           }
         ],
         "tier": "popular"
@@ -2175,7 +2256,7 @@
         "name": "Seda Ayala Center Cebu",
         "type": "Hotel",
         "rating": 4.5,
-        "reviews": 1503,
+        "reviews": 1504,
         "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298460-d15129214-Reviews-Seda_Ayala_Center_Cebu-Cebu_City_Cebu_Island_Visayas.html",
         "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/19/19/a1/3c/facade.jpg",
         "min_usd": 169.0,
@@ -2199,298 +2280,6 @@
           }
         ],
         "tier": "popular"
-      },
-      {
-        "key": "g294261-d23917499",
-        "name": "Holiday Inn Cebu City By IHG",
-        "type": "Hotel",
-        "rating": 4.9,
-        "reviews": 645,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g298460-d23917499-Reviews-Holiday_Inn_Cebu_City_By_IHG-Cebu_City_Cebu_Island_Visayas.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/32/d2/c8/f2/caption.jpg",
-        "min_usd": 220.0,
-        "min_krw": 295000,
-        "best_ota": "IHG",
-        "otas": [
-          {
-            "ota": "IHG",
-            "usd": 220.0,
-            "krw": 295000
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 220.0,
-            "krw": 295000
-          },
-          {
-            "ota": "Agoda.com",
-            "usd": 220.0,
-            "krw": 295000
-          },
-          {
-            "ota": "Trip.com",
-            "usd": 221.0,
-            "krw": 296300
-          }
-        ],
-        "tier": "popular"
-      }
-    ],
-    "SIN": [
-      {
-        "key": "g294265-d2340601",
-        "name": "Travelodge Harbourfront",
-        "type": "Hotel",
-        "rating": 3.9,
-        "reviews": 1872,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g294265-d2340601-Reviews-Travelodge_Harbourfront-Singapore.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/1b/32/8c/b6/travelodge-harbourfront.jpg",
-        "min_usd": 87.0,
-        "min_krw": 116600,
-        "best_ota": "Official Site",
-        "otas": [
-          {
-            "ota": "Official Site",
-            "usd": 87.0,
-            "krw": 116600
-          },
-          {
-            "ota": "Agoda.com",
-            "usd": 108.0,
-            "krw": 144800
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 110.0,
-            "krw": 147500
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g294265-d2178797",
-        "name": "V Hotel Lavender",
-        "type": "Hotel",
-        "rating": 3.8,
-        "reviews": 6140,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g294265-d2178797-Reviews-V_Hotel_Lavender-Singapore.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/07/45/e7/2e/v-hotel-lavender.jpg",
-        "min_usd": 106.0,
-        "min_krw": 142100,
-        "best_ota": "Booking.com",
-        "otas": [
-          {
-            "ota": "Booking.com",
-            "usd": 106.0,
-            "krw": 142100
-          },
-          {
-            "ota": "Vio.com",
-            "usd": 109.0,
-            "krw": 146100
-          },
-          {
-            "ota": "Agoda.com",
-            "usd": 122.0,
-            "krw": 163600
-          },
-          {
-            "ota": "Trip.com",
-            "usd": 139.0,
-            "krw": 186400
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g294265-d9587422",
-        "name": "Hotel Boss",
-        "type": "Hotel",
-        "rating": 4.0,
-        "reviews": 5788,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g294265-d9587422-Reviews-Hotel_Boss-Singapore.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/0a/e8/9d/b2/hotel-boss-evening.jpg",
-        "min_usd": 112.0,
-        "min_krw": 150200,
-        "best_ota": "Booking.com",
-        "otas": [
-          {
-            "ota": "Booking.com",
-            "usd": 112.0,
-            "krw": 150200
-          },
-          {
-            "ota": "Agoda.com",
-            "usd": 114.0,
-            "krw": 152800
-          },
-          {
-            "ota": "Trip.com",
-            "usd": 132.0,
-            "krw": 177000
-          }
-        ],
-        "tier": "value"
-      },
-      {
-        "key": "g294265-d12559807",
-        "name": "YOTEL Singapore Orchard Road",
-        "type": "Hotel",
-        "rating": 4.2,
-        "reviews": 4939,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g294265-d12559807-Reviews-YOTEL_Singapore_Orchard_Road-Singapore.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/11/a7/aa/9b/yotel-singapore.jpg",
-        "min_usd": 124.0,
-        "min_krw": 166200,
-        "best_ota": "Agoda.com",
-        "otas": [
-          {
-            "ota": "Agoda.com",
-            "usd": 124.0,
-            "krw": 166200
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 127.0,
-            "krw": 170300
-          },
-          {
-            "ota": "Trip.com",
-            "usd": 128.0,
-            "krw": 171600
-          },
-          {
-            "ota": "Yotel",
-            "usd": 147.0,
-            "krw": 197100
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g294265-d4400778",
-        "name": "Carlton City Hotel (Singapore) Pte. Ltd",
-        "type": "Hotel",
-        "rating": 4.6,
-        "reviews": 3383,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g294265-d4400778-Reviews-Carlton_City_Hotel_Singapore_Pte_Ltd-Singapore.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/2a/24/29/67/carlton-city-hotel-singapore.jpg",
-        "min_usd": 161.0,
-        "min_krw": 215900,
-        "best_ota": "Agoda.com",
-        "otas": [
-          {
-            "ota": "Agoda.com",
-            "usd": 161.0,
-            "krw": 215900
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 165.0,
-            "krw": 221200
-          },
-          {
-            "ota": "Trip.com",
-            "usd": 184.0,
-            "krw": 246700
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g294265-d15294579",
-        "name": "Village Hotel Sentosa by Far East Hospitality",
-        "type": "Hotel",
-        "rating": 4.6,
-        "reviews": 1678,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g294264-d15294579-Reviews-Village_Hotel_Sentosa_by_Far_East_Hospitality-Sentosa_Island_Singapore.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/16/8e/55/82/village-hotel-at-sentosa.jpg",
-        "min_usd": 170.0,
-        "min_krw": 227900,
-        "best_ota": "Agoda.com",
-        "otas": [
-          {
-            "ota": "Agoda.com",
-            "usd": 170.0,
-            "krw": 227900
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 174.0,
-            "krw": 233300
-          },
-          {
-            "ota": "Official Site",
-            "usd": 218.0,
-            "krw": 292300
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g294265-d306161",
-        "name": "Carlton Hotel Singapore",
-        "type": "Hotel",
-        "rating": 4.2,
-        "reviews": 6438,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g294265-d306161-Reviews-Carlton_Hotel_Singapore-Singapore.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/2a/0f/c8/a0/carlton-hotel-singapore.jpg",
-        "min_usd": 189.0,
-        "min_krw": 253400,
-        "best_ota": "Agoda.com",
-        "otas": [
-          {
-            "ota": "Agoda.com",
-            "usd": 189.0,
-            "krw": 253400
-          },
-          {
-            "ota": "Vio.com",
-            "usd": 189.0,
-            "krw": 253400
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 192.0,
-            "krw": 257400
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g294265-d301577",
-        "name": "Paradox Singapore",
-        "type": "Hotel",
-        "rating": 4.4,
-        "reviews": 8283,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g294265-d301577-Reviews-Paradox_Singapore-Singapore.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/31/1e/c2/2f/hotel-exterior.jpg",
-        "min_usd": 235.0,
-        "min_krw": 315100,
-        "best_ota": "Agoda.com",
-        "otas": [
-          {
-            "ota": "Agoda.com",
-            "usd": 235.0,
-            "krw": 315100
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 243.0,
-            "krw": 325800
-          },
-          {
-            "ota": "Trip.com",
-            "usd": 252.0,
-            "krw": 337900
-          },
-          {
-            "ota": "Official Hotel",
-            "usd": 329.0,
-            "krw": 441100
-          }
-        ],
-        "tier": "popular"
       }
     ],
     "HKG": [
@@ -2502,59 +2291,59 @@
         "reviews": 197,
         "ta_url": "https://www.tripadvisor.com/Hotel_Review-g294217-d19385922-Reviews-Hotel_Alexandra_Hong_Kong-Hong_Kong.html",
         "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/2d/23/54/6c/promenade.jpg",
-        "min_usd": 144.0,
-        "min_krw": 193100,
+        "min_usd": 117.0,
+        "min_krw": 156900,
         "best_ota": "Agoda.com",
         "otas": [
           {
             "ota": "Agoda.com",
-            "usd": 144.0,
-            "krw": 193100
+            "usd": 117.0,
+            "krw": 156900
+          },
+          {
+            "ota": "KLOOK",
+            "usd": 141.0,
+            "krw": 189000
           },
           {
             "ota": "Trip.com",
-            "usd": 145.0,
-            "krw": 194400
+            "usd": 146.0,
+            "krw": 195700
           },
           {
             "ota": "Booking.com",
             "usd": 147.0,
             "krw": 197100
-          },
-          {
-            "ota": "KLOOK",
-            "usd": 148.0,
-            "krw": 198400
           }
         ],
         "tier": "value"
       },
       {
-        "key": "g294217-d649076",
-        "name": "Nina Hotel Tsuen Wan West",
+        "key": "g294217-d1765545",
+        "name": "Nina Hotel Island South",
         "type": "Hotel",
         "rating": 4.6,
-        "reviews": 7393,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g294217-d649076-Reviews-Nina_Hotel_Tsuen_Wan_West-Hong_Kong.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/09/99/b8/c2/l-hotel-nina-et-convention.jpg",
-        "min_usd": 144.0,
-        "min_krw": 193100,
+        "reviews": 2458,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g294217-d1765545-Reviews-Nina_Hotel_Island_South-Hong_Kong.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/32/94/9e/50/lobby.jpg",
+        "min_usd": 139.0,
+        "min_krw": 186400,
         "best_ota": "Booking.com",
         "otas": [
           {
             "ota": "Booking.com",
-            "usd": 144.0,
-            "krw": 193100
+            "usd": 139.0,
+            "krw": 186400
           },
           {
             "ota": "Agoda.com",
-            "usd": 146.0,
-            "krw": 195700
+            "usd": 143.0,
+            "krw": 191700
           },
           {
             "ota": "Trip.com",
-            "usd": 146.0,
-            "krw": 195700
+            "usd": 145.0,
+            "krw": 194400
           }
         ],
         "tier": "popular"
@@ -2567,24 +2356,89 @@
         "reviews": 7742,
         "ta_url": "https://www.tripadvisor.com/Hotel_Review-g294217-d302173-Reviews-Regal_Airport_Hotel-Hong_Kong.html",
         "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/10/3a/46/04/regal-airport-hotel.jpg",
-        "min_usd": 146.0,
-        "min_krw": 195700,
+        "min_usd": 150.0,
+        "min_krw": 201100,
         "best_ota": "Agoda.com",
         "otas": [
           {
             "ota": "Agoda.com",
-            "usd": 146.0,
-            "krw": 195700
+            "usd": 150.0,
+            "krw": 201100
           },
           {
             "ota": "Booking.com",
-            "usd": 151.0,
-            "krw": 202400
+            "usd": 154.0,
+            "krw": 206500
           },
           {
             "ota": "Official Site",
-            "usd": 193.0,
-            "krw": 258800
+            "usd": 197.0,
+            "krw": 264100
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g294217-d558003",
+        "name": "Kew Green Hotel Wanchai Hong Kong",
+        "type": "Hotel",
+        "rating": 4.4,
+        "reviews": 2267,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g294217-d558003-Reviews-Kew_Green_Hotel_Wanchai_Hong_Kong-Hong_Kong.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/10/60/68/08/lobby.jpg",
+        "min_usd": 150.0,
+        "min_krw": 201100,
+        "best_ota": "Official Hotel",
+        "otas": [
+          {
+            "ota": "Official Hotel",
+            "usd": 150.0,
+            "krw": 201100
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 165.0,
+            "krw": 221200
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 170.0,
+            "krw": 227900
+          },
+          {
+            "ota": "Trip.com",
+            "usd": 179.0,
+            "krw": 240000
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g294217-d649076",
+        "name": "Nina Hotel Tsuen Wan West",
+        "type": "Hotel",
+        "rating": 4.6,
+        "reviews": 7394,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g294217-d649076-Reviews-Nina_Hotel_Tsuen_Wan_West-Hong_Kong.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/09/99/b8/c2/l-hotel-nina-et-convention.jpg",
+        "min_usd": 160.0,
+        "min_krw": 214500,
+        "best_ota": "Booking.com",
+        "otas": [
+          {
+            "ota": "Booking.com",
+            "usd": 160.0,
+            "krw": 214500
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 162.0,
+            "krw": 217200
+          },
+          {
+            "ota": "Trip.com",
+            "usd": 169.0,
+            "krw": 226600
           }
         ],
         "tier": "popular"
@@ -2594,97 +2448,32 @@
         "name": "Disney's Hollywood Hotel",
         "type": "Hotel",
         "rating": 4.2,
-        "reviews": 2520,
+        "reviews": 2521,
         "ta_url": "https://www.tripadvisor.com/Hotel_Review-g294217-d583733-Reviews-Disney_s_Hollywood_Hotel-Hong_Kong.html",
         "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/29/ca/87/50/disney-s-hollywood-hotel.jpg",
-        "min_usd": 178.0,
-        "min_krw": 238600,
+        "min_usd": 176.0,
+        "min_krw": 236000,
         "best_ota": "Agoda.com",
         "otas": [
           {
             "ota": "Agoda.com",
-            "usd": 178.0,
-            "krw": 238600
+            "usd": 176.0,
+            "krw": 236000
           },
           {
             "ota": "Vio.com",
-            "usd": 184.0,
-            "krw": 246700
+            "usd": 183.0,
+            "krw": 245400
           },
           {
             "ota": "Booking.com",
-            "usd": 215.0,
-            "krw": 288300
+            "usd": 214.0,
+            "krw": 286900
           },
           {
             "ota": "KLOOK",
-            "usd": 243.0,
-            "krw": 325800
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g294217-d455460",
-        "name": "The Luxe Manor",
-        "type": "Hotel",
-        "rating": 4.5,
-        "reviews": 2488,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g294217-d455460-Reviews-The_Luxe_Manor-Hong_Kong.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/20/72/06/00/hotel-exterior.jpg",
-        "min_usd": 192.0,
-        "min_krw": 257400,
-        "best_ota": "Agoda.com",
-        "otas": [
-          {
-            "ota": "Agoda.com",
-            "usd": 192.0,
-            "krw": 257400
-          },
-          {
-            "ota": "Trip.com",
-            "usd": 194.0,
-            "krw": 260100
-          },
-          {
-            "ota": "Vio.com",
-            "usd": 198.0,
-            "krw": 265500
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 205.0,
-            "krw": 274800
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g294217-d25056599",
-        "name": "Regala Skycity Hotel",
-        "type": "Hotel",
-        "rating": 4.4,
-        "reviews": 485,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g294217-d25056599-Reviews-Regala_Skycity_Hotel-Hong_Kong.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/28/0e/9e/3a/hotel-exterior.jpg",
-        "min_usd": 194.0,
-        "min_krw": 260100,
-        "best_ota": "Agoda.com",
-        "otas": [
-          {
-            "ota": "Agoda.com",
-            "usd": 194.0,
-            "krw": 260100
-          },
-          {
-            "ota": "Official Site",
-            "usd": 195.0,
-            "krw": 261400
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 199.0,
-            "krw": 266800
+            "usd": 233.0,
+            "krw": 312400
           }
         ],
         "tier": "popular"
@@ -2694,7 +2483,7 @@
         "name": "Royal Plaza Hotel",
         "type": "Hotel",
         "rating": 4.5,
-        "reviews": 7093,
+        "reviews": 7094,
         "ta_url": "https://www.tripadvisor.com/Hotel_Review-g294217-d305909-Reviews-Royal_Plaza_Hotel-Hong_Kong.html",
         "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/30/a7/55/1c/royal-plaza-hotel.jpg",
         "min_usd": 206.0,
@@ -2734,15 +2523,15 @@
         "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/1b/10/e4/b0/hotel-exterior.jpg",
         "min_usd": 207.0,
         "min_krw": 277500,
-        "best_ota": "Agoda.com",
+        "best_ota": "Booking.com",
         "otas": [
           {
-            "ota": "Agoda.com",
+            "ota": "Booking.com",
             "usd": 207.0,
             "krw": 277500
           },
           {
-            "ota": "Booking.com",
+            "ota": "Agoda.com",
             "usd": 207.0,
             "krw": 277500
           },
@@ -2755,42 +2544,289 @@
         "tier": "popular"
       }
     ],
-    "SHA": [
+    "SIN": [
       {
-        "key": "g308272-d24983952",
-        "name": "Harbour Plaza Metropolitan Shanghai",
+        "key": "g294265-d4885970",
+        "name": "Holiday Inn Express Singapore Clarke Quay By IHG",
         "type": "Hotel",
-        "rating": 4.9,
-        "reviews": 646,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g308272-d24983952-Reviews-Harbour_Plaza_Metropolitan_Shanghai-Shanghai.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/30/ca/e4/82/caption.jpg",
-        "min_usd": 60.0,
-        "min_krw": 80400,
-        "best_ota": "Vio.com",
+        "rating": 4.4,
+        "reviews": 3987,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g294265-d4885970-Reviews-Holiday_Inn_Express_Singapore_Clarke_Quay_By_IHG-Singapore.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/35/71/c6/41/holiday-inn-express-singapore.jpg",
+        "min_usd": 162.0,
+        "min_krw": 217200,
+        "best_ota": "Agoda.com",
         "otas": [
           {
-            "ota": "Vio.com",
-            "usd": 60.0,
-            "krw": 80400
-          },
-          {
             "ota": "Agoda.com",
-            "usd": 61.0,
-            "krw": 81800
+            "usd": 162.0,
+            "krw": 217200
           },
           {
             "ota": "Trip.com",
-            "usd": 65.0,
-            "krw": 87100
+            "usd": 162.0,
+            "krw": 217200
+          },
+          {
+            "ota": "IHG",
+            "usd": 163.0,
+            "krw": 218500
           },
           {
             "ota": "Booking.com",
-            "usd": 66.0,
-            "krw": 88500
+            "usd": 163.0,
+            "krw": 218500
           }
         ],
         "tier": "value"
       },
+      {
+        "key": "g294265-d306182",
+        "name": "Naumi Hotel Singapore",
+        "type": "Hotel",
+        "rating": 4.6,
+        "reviews": 4611,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g294265-d306182-Reviews-Naumi_Hotel_Singapore-Singapore.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/35/65/c2/09/infinity-pool-bar-day.jpg",
+        "min_usd": 172.0,
+        "min_krw": 230600,
+        "best_ota": "Vio.com",
+        "otas": [
+          {
+            "ota": "Vio.com",
+            "usd": 172.0,
+            "krw": 230600
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 179.0,
+            "krw": 240000
+          },
+          {
+            "ota": "Trip.com",
+            "usd": 182.0,
+            "krw": 244000
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 194.0,
+            "krw": 260100
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g294265-d6530192",
+        "name": "One Farrer Hotel",
+        "type": "Hotel",
+        "rating": 4.7,
+        "reviews": 4694,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g294265-d6530192-Reviews-One_Farrer_Hotel-Singapore.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/07/6d/9a/a7/olympic-sized-swimming.jpg",
+        "min_usd": 194.0,
+        "min_krw": 260100,
+        "best_ota": "Booking.com",
+        "otas": [
+          {
+            "ota": "Booking.com",
+            "usd": 194.0,
+            "krw": 260100
+          },
+          {
+            "ota": "Trip.com",
+            "usd": 202.0,
+            "krw": 270800
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 240.0,
+            "krw": 321800
+          },
+          {
+            "ota": "Preferred Hotels",
+            "usd": 258.0,
+            "krw": 345900
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g294265-d19888117",
+        "name": "The Clan Hotel Singapore",
+        "type": "Hotel",
+        "rating": 4.8,
+        "reviews": 3335,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g294265-d19888117-Reviews-The_Clan_Hotel_Singapore-Singapore.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/2a/f1/df/53/lobby-of-the-clan-hotel.jpg",
+        "min_usd": 205.0,
+        "min_krw": 274800,
+        "best_ota": "Agoda.com",
+        "otas": [
+          {
+            "ota": "Agoda.com",
+            "usd": 205.0,
+            "krw": 274800
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 209.0,
+            "krw": 280200
+          },
+          {
+            "ota": "Official Site",
+            "usd": 230.0,
+            "krw": 308400
+          },
+          {
+            "ota": "Trip.com",
+            "usd": 285.0,
+            "krw": 382100
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g294265-d301577",
+        "name": "Paradox Singapore",
+        "type": "Hotel",
+        "rating": 4.4,
+        "reviews": 8284,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g294265-d301577-Reviews-Paradox_Singapore-Singapore.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/31/1e/c2/2f/hotel-exterior.jpg",
+        "min_usd": 222.0,
+        "min_krw": 297600,
+        "best_ota": "Agoda.com",
+        "otas": [
+          {
+            "ota": "Agoda.com",
+            "usd": 222.0,
+            "krw": 297600
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 234.0,
+            "krw": 313700
+          },
+          {
+            "ota": "Trip.com",
+            "usd": 236.0,
+            "krw": 316400
+          },
+          {
+            "ota": "Official Hotel",
+            "usd": 316.0,
+            "krw": 423700
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g294265-d1086295",
+        "name": "Crowne Plaza Changi Airport By IHG",
+        "type": "Hotel",
+        "rating": 4.4,
+        "reviews": 7571,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g294265-d1086295-Reviews-Crowne_Plaza_Changi_Airport_By_IHG-Singapore.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/0b/c9/2e/d3/landscaped-outdoor-pool.jpg",
+        "min_usd": 257.0,
+        "min_krw": 344600,
+        "best_ota": "Booking.com",
+        "otas": [
+          {
+            "ota": "Booking.com",
+            "usd": 257.0,
+            "krw": 344600
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 257.0,
+            "krw": 344600
+          },
+          {
+            "ota": "CrownePlaza.com",
+            "usd": 257.0,
+            "krw": 344600
+          },
+          {
+            "ota": "Trip.com",
+            "usd": 257.0,
+            "krw": 344600
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g294265-d300855",
+        "name": "PARKROYAL COLLECTION Marina Bay, Singapore",
+        "type": "Hotel",
+        "rating": 4.4,
+        "reviews": 12120,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g294265-d300855-Reviews-PARKROYAL_COLLECTION_Marina_Bay_Singapore-Singapore.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/21/53/52/ba/sky-bridge.jpg",
+        "min_usd": 282.0,
+        "min_krw": 378100,
+        "best_ota": "Official Site",
+        "otas": [
+          {
+            "ota": "Official Site",
+            "usd": 282.0,
+            "krw": 378100
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 303.0,
+            "krw": 406200
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 308.0,
+            "krw": 412900
+          },
+          {
+            "ota": "Trip.com",
+            "usd": 322.0,
+            "krw": 431700
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g294265-d306173",
+        "name": "The Fullerton Hotel Singapore",
+        "type": "Hotel",
+        "rating": 4.7,
+        "reviews": 11523,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g294265-d306173-Reviews-The_Fullerton_Hotel_Singapore-Singapore.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/0e/1f/14/45/the-fullerton-hotel-singapore.jpg",
+        "min_usd": 332.0,
+        "min_krw": 445100,
+        "best_ota": "Official Site",
+        "otas": [
+          {
+            "ota": "Official Site",
+            "usd": 332.0,
+            "krw": 445100
+          },
+          {
+            "ota": "Preferred Hotels",
+            "usd": 332.0,
+            "krw": 445100
+          },
+          {
+            "ota": "Vio.com",
+            "usd": 378.0,
+            "krw": 506800
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 515.0,
+            "krw": 690500
+          }
+        ],
+        "tier": "popular"
+      }
+    ],
+    "SHA": [
       {
         "key": "g308272-d10546856",
         "name": "Courtyard by Marriott Shanghai International Tourism and Resorts Zone",
@@ -2824,69 +2860,39 @@
             "krw": 105900
           }
         ],
-        "tier": "popular"
+        "tier": "value"
       },
       {
-        "key": "g308272-d299582",
-        "name": "Novotel Shanghai Atlantis",
+        "key": "g308272-d10541518",
+        "name": "Novotel Shanghai Clover",
         "type": "Hotel",
         "rating": 4.4,
-        "reviews": 1741,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g308272-d299582-Reviews-Novotel_Shanghai_Atlantis-Shanghai.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/05/0a/38/81/novotel-atlantis-shanghai.jpg",
-        "min_usd": 73.0,
-        "min_krw": 97900,
-        "best_ota": "Trip.com",
-        "otas": [
-          {
-            "ota": "Trip.com",
-            "usd": 73.0,
-            "krw": 97900
-          },
-          {
-            "ota": "Agoda.com",
-            "usd": 74.0,
-            "krw": 99200
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 76.0,
-            "krw": 101900
-          },
-          {
-            "ota": "Novotel",
-            "usd": 86.0,
-            "krw": 115300
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g308272-d653121",
-        "name": "SSAW Boutique Hotel Shanghai Bund",
-        "type": "Hotel",
-        "rating": 4.3,
-        "reviews": 1919,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g308272-d653121-Reviews-SSAW_Boutique_Hotel_Shanghai_Bund-Shanghai.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/2b/c4/a4/56/caption.jpg",
-        "min_usd": 89.0,
-        "min_krw": 119300,
+        "reviews": 411,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g308272-d10541518-Reviews-Novotel_Shanghai_Clover-Shanghai.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/0c/1d/07/d5/caption.jpg",
+        "min_usd": 86.0,
+        "min_krw": 115300,
         "best_ota": "Agoda.com",
         "otas": [
           {
             "ota": "Agoda.com",
-            "usd": 89.0,
-            "krw": 119300
+            "usd": 86.0,
+            "krw": 115300
           },
           {
-            "ota": "Booking.com",
-            "usd": 115.0,
-            "krw": 154200
+            "ota": "Vio.com",
+            "usd": 87.0,
+            "krw": 116600
           },
           {
             "ota": "Trip.com",
-            "usd": 116.0,
-            "krw": 155500
+            "usd": 90.0,
+            "krw": 120700
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 104.0,
+            "krw": 139400
           }
         ],
         "tier": "popular"
@@ -2899,160 +2905,205 @@
         "reviews": 597,
         "ta_url": "https://www.tripadvisor.com/Hotel_Review-g308272-d307545-Reviews-Crowne_Plaza_Shanghai_Nanjing_Road_By_IHG-Shanghai.html",
         "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/34/fb/b0/9f/entrance.jpg",
-        "min_usd": 108.0,
-        "min_krw": 144800,
+        "min_usd": 126.0,
+        "min_krw": 168900,
+        "best_ota": "Trip.com",
+        "otas": [
+          {
+            "ota": "Trip.com",
+            "usd": 126.0,
+            "krw": 168900
+          },
+          {
+            "ota": "IHG",
+            "usd": 127.0,
+            "krw": 170300
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 134.0,
+            "krw": 179700
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 134.0,
+            "krw": 179700
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g308272-d307504",
+        "name": "InterContinental Shanghai Pudong by IHG",
+        "type": "Hotel",
+        "rating": 4.9,
+        "reviews": 3254,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g308272-d307504-Reviews-InterContinental_Shanghai_Pudong_by_IHG-Shanghai.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/35/0a/ea/83/caption.jpg",
+        "min_usd": 148.0,
+        "min_krw": 198400,
+        "best_ota": "Agoda.com",
+        "otas": [
+          {
+            "ota": "Agoda.com",
+            "usd": 148.0,
+            "krw": 198400
+          },
+          {
+            "ota": "Trip.com",
+            "usd": 148.0,
+            "krw": 198400
+          },
+          {
+            "ota": "IHG",
+            "usd": 149.0,
+            "krw": 199800
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 149.0,
+            "krw": 199800
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g308272-d302253",
+        "name": "The Portman Ritz-Carlton, Shanghai",
+        "type": "Hotel",
+        "rating": 4.9,
+        "reviews": 12645,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g308272-d302253-Reviews-The_Portman_Ritz_Carlton_Shanghai-Shanghai.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/11/6f/c2/67/the-portman-ritz-carlton.jpg",
+        "min_usd": 152.0,
+        "min_krw": 203800,
         "best_ota": "Vio.com",
         "otas": [
           {
             "ota": "Vio.com",
-            "usd": 108.0,
-            "krw": 144800
+            "usd": 152.0,
+            "krw": 203800
           },
           {
             "ota": "Trip.com",
-            "usd": 114.0,
-            "krw": 152800
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 126.0,
-            "krw": 168900
+            "usd": 159.0,
+            "krw": 213200
           },
           {
             "ota": "Agoda.com",
-            "usd": 126.0,
-            "krw": 168900
+            "usd": 167.0,
+            "krw": 223900
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 168.0,
+            "krw": 225200
           }
         ],
         "tier": "popular"
       },
       {
-        "key": "g308272-d301722",
-        "name": "Okura Garden Hotel Shanghai",
+        "key": "g308272-d301757",
+        "name": "The Westin Bund Center, Shanghai",
         "type": "Hotel",
-        "rating": 4.8,
-        "reviews": 4993,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g308272-d301722-Reviews-Okura_Garden_Hotel_Shanghai-Shanghai.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/2b/f6/16/65/caption.jpg",
-        "min_usd": 109.0,
-        "min_krw": 146100,
+        "rating": 4.4,
+        "reviews": 2554,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g308272-d301757-Reviews-The_Westin_Bund_Center_Shanghai-Shanghai.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/35/64/94/1e/exterior.jpg",
+        "min_usd": 162.0,
+        "min_krw": 217200,
         "best_ota": "Booking.com",
         "otas": [
           {
             "ota": "Booking.com",
-            "usd": 109.0,
-            "krw": 146100
+            "usd": 162.0,
+            "krw": 217200
           },
           {
             "ota": "Agoda.com",
-            "usd": 109.0,
-            "krw": 146100
-          },
-          {
-            "ota": "Trip.com",
-            "usd": 111.0,
-            "krw": 148800
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g308272-d1478708",
-        "name": "Grand Central Hotel Shanghai",
-        "type": "Hotel",
-        "rating": 4.4,
-        "reviews": 1233,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g308272-d1478708-Reviews-Grand_Central_Hotel_Shanghai-Shanghai.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/35/79/2e/83/roof-garden-view.jpg",
-        "min_usd": 111.0,
-        "min_krw": 148800,
-        "best_ota": "Agoda.com",
-        "otas": [
-          {
-            "ota": "Agoda.com",
-            "usd": 111.0,
-            "krw": 148800
+            "usd": 162.0,
+            "krw": 217200
           },
           {
             "ota": "Vio.com",
-            "usd": 111.0,
-            "krw": 148800
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 121.0,
-            "krw": 162200
+            "usd": 164.0,
+            "krw": 219900
           },
           {
             "ota": "Trip.com",
-            "usd": 128.0,
-            "krw": 171600
+            "usd": 171.0,
+            "krw": 229300
           }
         ],
         "tier": "popular"
       },
       {
-        "key": "g308272-d27108289",
-        "name": "Blossom House Shanghai On The Bund",
+        "key": "g308272-d10537922",
+        "name": "Toy Story Hotel",
         "type": "Hotel",
-        "rating": 5.0,
-        "reviews": 298,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g308272-d27108289-Reviews-Blossom_House_Shanghai_On_The_Bund-Shanghai.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/2e/6d/6a/c5/caption.jpg",
-        "min_usd": 129.0,
-        "min_krw": 173000,
-        "best_ota": "Agoda.com",
+        "rating": 4.5,
+        "reviews": 391,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g308272-d10537922-Reviews-Toy_Story_Hotel-Shanghai.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/17/4c/35/95/20190418-134440-largejpg.jpg",
+        "min_usd": 203.0,
+        "min_krw": 272200,
+        "best_ota": "Trip.com",
         "otas": [
           {
+            "ota": "Trip.com",
+            "usd": 203.0,
+            "krw": 272200
+          },
+          {
+            "ota": "Vio.com",
+            "usd": 225.0,
+            "krw": 301700
+          },
+          {
             "ota": "Agoda.com",
-            "usd": 129.0,
-            "krw": 173000
+            "usd": 226.0,
+            "krw": 303000
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g308272-d1954359",
+        "name": "Shanghai Marriott Marquis City Centre",
+        "type": "Hotel",
+        "rating": 4.6,
+        "reviews": 2601,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g308272-d1954359-Reviews-Shanghai_Marriott_Marquis_City_Centre-Shanghai.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/35/62/bc/dd/m-club.jpg",
+        "min_usd": 212.0,
+        "min_krw": 284200,
+        "best_ota": "Marriott Hotels",
+        "otas": [
+          {
+            "ota": "Marriott Hotels",
+            "usd": 212.0,
+            "krw": 284200
           },
           {
             "ota": "Trip.com",
-            "usd": 130.0,
-            "krw": 174300
+            "usd": 224.0,
+            "krw": 300300
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 224.0,
+            "krw": 300300
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 225.0,
+            "krw": 301700
           }
         ],
         "tier": "popular"
       }
     ],
     "TAO": [
-      {
-        "key": "g297458-d2032711",
-        "name": "Holiday Inn Qingdao City Centre by IHG",
-        "type": "Hotel",
-        "rating": 4.6,
-        "reviews": 822,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g297458-d2032711-Reviews-Holiday_Inn_Qingdao_City_Centre_by_IHG-Qingdao_Shandong.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/daodao/photo-o/02/51/ed/0b/caption.jpg",
-        "min_usd": 39.0,
-        "min_krw": 52300,
-        "best_ota": "Agoda.com",
-        "otas": [
-          {
-            "ota": "Agoda.com",
-            "usd": 39.0,
-            "krw": 52300
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 49.0,
-            "krw": 65700
-          },
-          {
-            "ota": "IHG",
-            "usd": 49.0,
-            "krw": 65700
-          },
-          {
-            "ota": "Trip.com",
-            "usd": 49.0,
-            "krw": 65700
-          }
-        ],
-        "tier": "value"
-      },
       {
         "key": "g297458-d1010571",
         "name": "Housing International Hotel",
@@ -3079,6 +3130,41 @@
             "ota": "Booking.com",
             "usd": 59.0,
             "krw": 79100
+          }
+        ],
+        "tier": "value"
+      },
+      {
+        "key": "g297458-d2038258",
+        "name": "Four Points By Sheraton Qingdao, Chengyang",
+        "type": "Hotel",
+        "rating": 4.7,
+        "reviews": 597,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g297458-d2038258-Reviews-Four_Points_By_Sheraton_Qingdao_Chengyang-Qingdao_Shandong.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/35/5f/ad/03/exterior.jpg",
+        "min_usd": 43.0,
+        "min_krw": 57700,
+        "best_ota": "Trip.com",
+        "otas": [
+          {
+            "ota": "Trip.com",
+            "usd": 43.0,
+            "krw": 57700
+          },
+          {
+            "ota": "Vio.com",
+            "usd": 49.0,
+            "krw": 65700
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 53.0,
+            "krw": 71100
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 53.0,
+            "krw": 71100
           }
         ],
         "tier": "popular"
@@ -3114,29 +3200,104 @@
         "tier": "popular"
       },
       {
-        "key": "g297458-d13999923",
-        "name": "Steigenberger Qingdao",
+        "key": "g297458-d5546666",
+        "name": "Sheraton Qingdao Licang Hotel",
         "type": "Hotel",
-        "rating": 5.0,
-        "reviews": 1054,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g297458-d13999923-Reviews-Steigenberger_Qingdao-Qingdao_Shandong.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/22/23/2d/a6/caption.jpg",
-        "min_usd": 50.0,
-        "min_krw": 67000,
-        "best_ota": "Trip.com",
+        "rating": 4.8,
+        "reviews": 839,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g297458-d5546666-Reviews-Sheraton_Qingdao_Licang_Hotel-Qingdao_Shandong.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/35/63/2b/f7/exterior.jpg",
+        "min_usd": 49.0,
+        "min_krw": 65700,
+        "best_ota": "Vio.com",
         "otas": [
           {
-            "ota": "Trip.com",
-            "usd": 50.0,
-            "krw": 67000
+            "ota": "Vio.com",
+            "usd": 49.0,
+            "krw": 65700
           },
           {
-            "ota": "Agoda.com",
-            "usd": 52.0,
-            "krw": 69700
+            "ota": "Trip.com",
+            "usd": 51.0,
+            "krw": 68400
           },
           {
             "ota": "Booking.com",
+            "usd": 54.0,
+            "krw": 72400
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 54.0,
+            "krw": 72400
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g297458-d1572024",
+        "name": "Le Méridien Qingdao",
+        "type": "Hotel",
+        "rating": 4.3,
+        "reviews": 588,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g297458-d1572024-Reviews-Le_Meridien_Qingdao-Qingdao_Shandong.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/35/60/a7/0e/exterior.jpg",
+        "min_usd": 51.0,
+        "min_krw": 68400,
+        "best_ota": "Vio.com",
+        "otas": [
+          {
+            "ota": "Vio.com",
+            "usd": 51.0,
+            "krw": 68400
+          },
+          {
+            "ota": "Trip.com",
+            "usd": 53.0,
+            "krw": 71100
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 56.0,
+            "krw": 75100
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 56.0,
+            "krw": 75100
+          }
+        ],
+        "tier": "popular"
+      },
+      {
+        "key": "g297458-d10941093",
+        "name": "Sheraton Qingdao West Coast",
+        "type": "Hotel",
+        "rating": 4.8,
+        "reviews": 267,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g297458-d10941093-Reviews-Sheraton_Qingdao_West_Coast-Qingdao_Shandong.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/35/63/2c/15/entrance-fountain.jpg",
+        "min_usd": 55.0,
+        "min_krw": 73700,
+        "best_ota": "Vio.com",
+        "otas": [
+          {
+            "ota": "Vio.com",
+            "usd": 55.0,
+            "krw": 73700
+          },
+          {
+            "ota": "Trip.com",
+            "usd": 58.0,
+            "krw": 77800
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 61.0,
+            "krw": 81800
+          },
+          {
+            "ota": "Agoda.com",
             "usd": 61.0,
             "krw": 81800
           }
@@ -3144,66 +3305,36 @@
         "tier": "popular"
       },
       {
-        "key": "g297458-d3135401",
-        "name": "Crowne Plaza Qingdao Ocean Spring Resort by IHG",
+        "key": "g297458-d10383941",
+        "name": "Le Méridien Qingdao West Coast",
         "type": "Hotel",
-        "rating": 5.0,
-        "reviews": 1719,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g297458-d3135401-Reviews-Crowne_Plaza_Qingdao_Ocean_Spring_Resort_by_IHG-Qingdao_Shandong.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/1c/2e/ea/dc/caption.jpg",
-        "min_usd": 59.0,
-        "min_krw": 79100,
-        "best_ota": "IHG",
+        "rating": 4.7,
+        "reviews": 229,
+        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g297458-d10383941-Reviews-Le_Meridien_Qingdao_West_Coast-Qingdao_Shandong.html",
+        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/35/60/a7/61/exterior-fountain-view.jpg",
+        "min_usd": 65.0,
+        "min_krw": 87100,
+        "best_ota": "Vio.com",
         "otas": [
           {
-            "ota": "IHG",
-            "usd": 59.0,
-            "krw": 79100
-          },
-          {
-            "ota": "Agoda.com",
-            "usd": 61.0,
-            "krw": 81800
-          },
-          {
-            "ota": "Booking.com",
+            "ota": "Vio.com",
             "usd": 65.0,
             "krw": 87100
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g297458-d1147516",
-        "name": "InterContinental Qingdao by IHG",
-        "type": "Hotel",
-        "rating": 4.9,
-        "reviews": 9826,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g297458-d1147516-Reviews-InterContinental_Qingdao_by_IHG-Qingdao_Shandong.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/14/2d/1d/a7/caption.jpg",
-        "min_usd": 70.0,
-        "min_krw": 93800,
-        "best_ota": "Agoda.com",
-        "otas": [
-          {
-            "ota": "Agoda.com",
-            "usd": 70.0,
-            "krw": 93800
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 75.0,
-            "krw": 100600
-          },
-          {
-            "ota": "IHG",
-            "usd": 75.0,
-            "krw": 100600
           },
           {
             "ota": "Trip.com",
-            "usd": 75.0,
-            "krw": 100600
+            "usd": 67.0,
+            "krw": 89800
+          },
+          {
+            "ota": "Booking.com",
+            "usd": 71.0,
+            "krw": 95200
+          },
+          {
+            "ota": "Agoda.com",
+            "usd": 71.0,
+            "krw": 95200
           }
         ],
         "tier": "popular"
@@ -3226,6 +3357,11 @@
             "krw": 114000
           },
           {
+            "ota": "Vio.com",
+            "usd": 86.0,
+            "krw": 115300
+          },
+          {
             "ota": "Westin.com",
             "usd": 91.0,
             "krw": 122000
@@ -3234,41 +3370,6 @@
             "ota": "Agoda.com",
             "usd": 95.0,
             "krw": 127400
-          },
-          {
-            "ota": "Booking.com",
-            "usd": 100.0,
-            "krw": 134100
-          }
-        ],
-        "tier": "popular"
-      },
-      {
-        "key": "g297458-d307361",
-        "name": "Shangri-la Qingdao",
-        "type": "Hotel",
-        "rating": 4.9,
-        "reviews": 11875,
-        "ta_url": "https://www.tripadvisor.com/Hotel_Review-g297458-d307361-Reviews-Shangri_la_Qingdao-Qingdao_Shandong.html",
-        "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/05/26/6a/f6/shangri-la-hotel-qingdao.jpg",
-        "min_usd": 91.0,
-        "min_krw": 122000,
-        "best_ota": "Booking.com",
-        "otas": [
-          {
-            "ota": "Booking.com",
-            "usd": 91.0,
-            "krw": 122000
-          },
-          {
-            "ota": "Agoda.com",
-            "usd": 91.0,
-            "krw": 122000
-          },
-          {
-            "ota": "Trip.com",
-            "usd": 91.0,
-            "krw": 122000
           }
         ],
         "tier": "popular"
