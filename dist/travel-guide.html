@@ -605,6 +605,183 @@ a { color: inherit; text-decoration: none; }
 
 @media (min-width: 640px) { .card { padding: 16px; } }
 
+/* ===== AI Number 1 Spotlight Banner (Very Top Row) ===== */
+.no1-banner {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 20px;
+  padding: 13px 14px 12px;
+  margin-bottom: 10px;
+  color: #fff;
+  cursor: pointer;
+  border: 1.5px solid rgba(251, 191, 36, 0.55);
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transition: transform 0.16s, box-shadow 0.16s;
+}
+.no1-banner:hover { transform: translateY(-1px); box-shadow: 0 16px 36px rgba(15, 23, 42, 0.3); }
+
+.no1-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+}
+.no1-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(125deg, rgba(15, 23, 42, 0.90) 0%, rgba(23, 37, 84, 0.78) 52%, rgba(15, 23, 42, 0.55) 100%);
+  z-index: 1;
+}
+.no1-banner.dom .no1-scrim {
+  background: linear-gradient(125deg, rgba(24, 16, 36, 0.88) 0%, rgba(136, 19, 55, 0.76) 55%, rgba(180, 83, 9, 0.55) 100%);
+}
+.no1-glow {
+  position: absolute;
+  top: -32px;
+  right: -24px;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.34), transparent 70%);
+  pointer-events: none;
+  z-index: 1;
+}
+.no1-wm {
+  position: absolute;
+  right: 8px;
+  top: 2px;
+  font-size: 56px;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: -0.05em;
+  color: rgba(255, 255, 255, 0.10);
+  line-height: 1;
+  pointer-events: none;
+  z-index: 1;
+}
+.no1-inner {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.no1-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.no1-crown {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2.5px 9px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fde68a 0%, #f59e0b 100%);
+  color: #451a03;
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  box-shadow: 0 3px 10px rgba(245, 158, 11, 0.4);
+  white-space: nowrap;
+}
+.no1-basis {
+  font-size: 10px;
+  font-weight: 700;
+  color: rgba(248, 250, 252, 0.78);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.no1-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: flex-end;
+  gap: 8px;
+}
+.no1-city {
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.no1-city small {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #fde68a;
+}
+.no1-wit {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: rgba(248, 250, 252, 0.94);
+  line-height: 1.38;
+}
+.no1-price-box {
+  text-align: right;
+  flex: none;
+}
+.no1-price-box strong {
+  display: block;
+  font-size: 17px;
+  font-weight: 900;
+  color: #fde68a;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.no1-price-box span {
+  font-size: 10px;
+  color: rgba(248, 250, 252, 0.8);
+  white-space: nowrap;
+}
+.no1-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 2px;
+}
+.no1-tags {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.no1-tag {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #fff;
+  white-space: nowrap;
+}
+.no1-cta {
+  flex: none;
+  border: 0;
+  border-radius: 9px;
+  padding: 6px 11px;
+  background: #fff;
+  color: #0f172a;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+}
+.no1-cta:active { transform: scale(0.96); }
+
 /* ===== Overseas Value Finder Panel (Compact Hero Fits on 1 Phone Screen!) ===== */
 .value-panel {
   position: relative;
@@ -1683,7 +1860,7 @@ a { color: inherit; text-decoration: none; }
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>
             </span>
             <span class="brand-name">여행 길잡이</span>
-            <span style="font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:999px;background:var(--brand-soft);color:var(--brand);">v3.3</span>
+            <span style="font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:999px;background:var(--brand-soft);color:var(--brand);">v3.4</span>
           </button>
           <div class="brand-actions">
             <button class="icon-btn" id="btnSavedQuick" type="button" title="찜한 여행지" aria-label="찜한 여행지">
@@ -1902,6 +2079,30 @@ a { color: inherit; text-decoration: none; }
     SIN: ['가든스 바이 더 베이 & 슈퍼트리쇼', '마리나 베이 샌즈 & 머라이언 파크', '클락키 리버 크루즈 & 야경', '차이나타운 & 맥스웰 푸드센터', '센토사 섬 (실로소 비치/유니버설)', '하지레인 & 술탄 모스크'],
     SHA: ['와이탄(The Bund) 야경 & 난징동루', '예원(Yu Garden) & 예원 상성', '신천지 & 티엔즈팡 골목', '동방명주 & 루자쭈이', '상하이 디즈니랜드', '우캉루(무강로) 카페 거리'],
     TAO: ['5.4 광장 & 올림픽 요트센터 야경', '칭다오 맥주박물관', '잔교 & 천주교회(성미카엘)', '팔대관 풍경구 & 제1해수욕장', '소어산 공원 전망대', '타이둥 야시장'],
+  };
+
+  // Witty punchlines exclusively for the AI Number 1 Spotlight Banner
+  const NO1_COPY = {
+    TPE: '고민하다 연차 날아갑니다. 날씨·가격·야시장 다 챙긴 오늘의 정답!',
+    DAD: '통장이 웃고 월차가 박수 치는 곳. 반박 불가 1등 휴양지!',
+    OSA: '이 가격이면 안 가는 게 손해. 여권이랑 젓가락만 챙기세요!',
+    FUK: '퇴근하고 짐 싸도 늦지 않는, 세상에서 제일 빠른 해외 도피!',
+    HKG: '선선한 바람에 딤섬 한 점. 지금이 홍콩 인생샷 찍을 골든타임!',
+    OKA: '패딩을 옷장에 봉인하는 가장 합법적이고 완벽한 방법!',
+    BKK: '겨울 추위한테 당당하게 사표 쓰는 곳. 건기 방콕은 진리!',
+    TYO: '취향이 까다로울수록 정답은 도쿄. 실패 확률 0%에 도전!',
+    CEB: '바다에 고민 던져두고 오는 여행. 가성비까지 챙겼습니다!',
+    SPK: '추위를 이기는 가장 낭만적인 법, 더 하얀 눈 속으로!',
+    SIN: '누구와 가도 “잘 골랐다” 소리 듣는 무결점 1등 코스!',
+    서울: '멀리 갈 필요 있나요? 지금 전국에서 가장 반짝이는 1등!',
+    부산: '바다·빛축제·돼지국밥 삼관왕. 반칙 수준의 겨울 1등!',
+    춘천: '지갑이 제일 먼저 찬성표를 던진, 가성비 1등 주말 도피처!',
+    강릉: '커피 한 잔에 파도 한 스푼. 이번 주말 가장 옳은 선택!',
+    제주: '결국 돌고 돌아 제주. 고민할 시간으로 흑돼지 한 점 더!',
+    아산: '전철 타고 떠나는 따끈한 1,300년 온천. 가장 착한 쉼표!',
+    통영: '가격은 가볍고 바다는 깊다. 알차게 꽉 채운 남해 1등!',
+    양양: '겨울 바다 앞에서 잠깐 발리 기분. 가성비까지 완벽!',
+    전주: '한옥 야경에 야시장 먹방까지. 배부르고 행복한 1등!',
   };
 
   function getOvsHeroPhoto(code) {
@@ -2746,6 +2947,47 @@ a { color: inherit; text-decoration: none; }
     const missingFareBundles = allBundles.filter((b) => !b.hasFlight);
     const shownBundles = S.valueShowAll ? rankedBundles : rankedBundles.slice(0, 5);
 
+    // Pick AI Number 1 Overseas Destination (ideal weather + lowest total cost; fallback to lowest total cost)
+    const idealBundles = allBundles.filter((b) => b.hasFlight && b.climate.ideal).sort((a, b) => a.totalPerPax - b.totalPerPax);
+    const no1 = idealBundles[0] || rankedBundles[0] || null;
+    const no1Section = no1 ? (() => {
+      const photo = getOvsHeroPhoto(no1.code);
+      const [c1, c2] = no1.city.theme;
+      const line = NO1_COPY[no1.code] || WIT[no1.code] || no1.city.tagline;
+      const basis = no1.climate.ideal ? '최적 날씨 × 최저 총액 1위' : '최저 총액 가성비 1위';
+      return `
+        <section class="no1-banner" data-open-ovs="${no1.code}" style="background:linear-gradient(135deg,${c1},${c2});" aria-label="AI 추천 Number 1 해외 여행지">
+          ${photo ? `<img class="no1-photo" src="${esc(photo)}" alt="" loading="eager" onerror="this.remove()">` : ''}
+          <div class="no1-scrim"></div>
+          <div class="no1-glow"></div>
+          <span class="no1-wm">NO.1</span>
+          <div class="no1-inner">
+            <div class="no1-top">
+              <span class="no1-crown">👑 AI PICK · NUMBER 1</span>
+              <span class="no1-basis">${basis}</span>
+            </div>
+            <div class="no1-main">
+              <div>
+                <div class="no1-city">${no1.city.flag} ${esc(no1.city.name)} <small>${esc(no1.city.country)} · ${no1.city.airport}</small></div>
+                <p class="no1-wit">“${esc(line)}”</p>
+              </div>
+              <div class="no1-price-box">
+                <strong>${fmtWon(no1.totalPerPax)}</strong>
+                <span>1인 · ${S.nights}박${S.nights + 1}일</span>
+              </div>
+            </div>
+            <div class="no1-foot">
+              <div class="no1-tags">
+                <span class="no1-tag">${no1.climate.ideal ? '☀ ' : ''}${no1.climate.tmax}°C · ${Math.round(no1.climate.rain)}mm</span>
+                <span class="no1-tag">항공·숙소·교통 포함</span>
+              </div>
+              <button class="no1-cta" data-no1-plan="ovs:${no1.code}" type="button">✨ 바로 일정 짜기</button>
+            </div>
+          </div>
+        </section>
+      `;
+    })() : '';
+
     const valueSection = `
       <section class="value-panel" aria-label="선택 날짜 가성비 여행지 추천">
         <div class="value-head">
@@ -2962,7 +3204,7 @@ a { color: inherit; text-decoration: none; }
       </div>
     `;
 
-    return valueSection + recSection + popSection + allCitiesSection;
+    return no1Section + valueSection + recSection + popSection + allCitiesSection;
   }
 
   function getDomValueBundle(key, nights = S.nights, pax = S.pax) {
@@ -2993,6 +3235,45 @@ a { color: inherit; text-decoration: none; }
     const domMissing = domBundlesAll.filter((b) => !b.hasStay);
     const domShown = S.domValShowAll ? domRanked : domRanked.slice(0, 5);
     const domMaxP = domShown.length ? Math.max(...domShown.map((x) => x.perPax), 1) : 1;
+
+    // Pick AI Number 1 Domestic Destination (has 2050 festival + lowest 1-person stay; fallback to lowest stay)
+    const domFestRanked = domBundlesAll.filter((b) => b.hasStay && b.festCount > 0).sort((a, b) => a.perPax - b.perPax || b.festCount - a.festCount);
+    const domNo1 = domFestRanked[0] || domRanked[0] || null;
+    const domNo1Section = domNo1 ? (() => {
+      const meta = DOM_META[domNo1.key] || { theme: ['#be123c', '#f59e0b'], badge: '국내' };
+      const line = NO1_COPY[domNo1.key] || WIT[domNo1.key] || meta.tag;
+      const basis = domNo1.festCount > 0 ? `2050 축제 ${domNo1.festCount}건 × 가성비 1위` : '여기어때 가성비 1위';
+      return `
+        <section class="no1-banner dom" data-open-dom="${esc(domNo1.key)}" style="background:linear-gradient(135deg,${meta.theme[0]},${meta.theme[1]});" aria-label="AI 추천 Number 1 국내 여행지">
+          <div class="no1-scrim"></div>
+          <div class="no1-glow"></div>
+          <span class="no1-wm">NO.1</span>
+          <div class="no1-inner">
+            <div class="no1-top">
+              <span class="no1-crown">👑 AI PICK · NUMBER 1</span>
+              <span class="no1-basis">${basis}</span>
+            </div>
+            <div class="no1-main">
+              <div>
+                <div class="no1-city">${esc(domNo1.key)} <small>${esc(meta.badge)}</small></div>
+                <p class="no1-wit">“${esc(line)}”</p>
+              </div>
+              <div class="no1-price-box">
+                <strong>${fmtWon(domNo1.perPax)}</strong>
+                <span>1인 숙소 · ${S.nights}박${S.nights + 1}일</span>
+              </div>
+            </div>
+            <div class="no1-foot">
+              <div class="no1-tags">
+                ${domNo1.festCount > 0 ? `<span class="no1-tag">🎉 추천 축제 ${domNo1.festCount}건</span>` : ''}
+                <span class="no1-tag">🏨 ★${domNo1.best.rating || '-'} · 1박 ${fmtMan(domNo1.perNight)}원</span>
+              </div>
+              <button class="no1-cta" data-no1-plan="dom:${esc(domNo1.key)}" type="button">✨ 바로 일정 짜기</button>
+            </div>
+          </div>
+        </section>
+      `;
+    })() : '';
 
     const domValueSection = `
       <section class="value-panel dom-theme" aria-label="국내 최고 가성비 여행지 TOP 5">
@@ -3267,7 +3548,7 @@ a { color: inherit; text-decoration: none; }
       </div>
     `;
 
-    return domValueSection + themesSection + domGrid + festSection;
+    return domNo1Section + domValueSection + themesSection + domGrid + festSection;
   }
 
   /* =========================================================================
@@ -3607,7 +3888,7 @@ a { color: inherit; text-decoration: none; }
         <h2 class="sec-title">📊 데이터 출처 및 수집 시각</h2>
       </div>
       <div class="notice">
-        <div><strong>앱 버전:</strong> v3.3 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
+        <div><strong>앱 버전:</strong> v3.4 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
         <div style="margin-top:4px;"><strong>원칙:</strong> 검증·수집된 가격과 공시 통계만 표시하며, 미수집 항목은 추정·보간하지 않고 '미수집'으로 표기합니다.</div>
         <div style="margin-top:6px;">
           • <strong>데이터 수집 시각:</strong> ${esc(D.meta?.at || '확인 불가')} ${liveApplied ? '(live.js 최신 자동갱신 적용됨)' : '(내장 검증 데이터 기준)'}<br>
@@ -4508,6 +4789,13 @@ a { color: inherit; text-decoration: none; }
     });
     main.querySelectorAll('[data-domtheme]').forEach((b) => {
       b.onclick = () => { S.activeDomTheme = b.dataset.domtheme; renderMain(); };
+    });
+    main.querySelectorAll('[data-no1-plan]').forEach((b) => {
+      b.onclick = (e) => {
+        e.stopPropagation();
+        const [tp, id] = b.dataset.no1Plan.split(':');
+        openAutoPlanModal(tp, id);
+      };
     });
     main.querySelectorAll('[data-festreg]').forEach((b) => {
       b.onclick = () => { S.festRegion = b.dataset.festreg; renderMain(); };

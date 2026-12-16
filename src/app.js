@@ -117,6 +117,30 @@
     TAO: ['5.4 광장 & 올림픽 요트센터 야경', '칭다오 맥주박물관', '잔교 & 천주교회(성미카엘)', '팔대관 풍경구 & 제1해수욕장', '소어산 공원 전망대', '타이둥 야시장'],
   };
 
+  // Witty punchlines exclusively for the AI Number 1 Spotlight Banner
+  const NO1_COPY = {
+    TPE: '고민하다 연차 날아갑니다. 날씨·가격·야시장 다 챙긴 오늘의 정답!',
+    DAD: '통장이 웃고 월차가 박수 치는 곳. 반박 불가 1등 휴양지!',
+    OSA: '이 가격이면 안 가는 게 손해. 여권이랑 젓가락만 챙기세요!',
+    FUK: '퇴근하고 짐 싸도 늦지 않는, 세상에서 제일 빠른 해외 도피!',
+    HKG: '선선한 바람에 딤섬 한 점. 지금이 홍콩 인생샷 찍을 골든타임!',
+    OKA: '패딩을 옷장에 봉인하는 가장 합법적이고 완벽한 방법!',
+    BKK: '겨울 추위한테 당당하게 사표 쓰는 곳. 건기 방콕은 진리!',
+    TYO: '취향이 까다로울수록 정답은 도쿄. 실패 확률 0%에 도전!',
+    CEB: '바다에 고민 던져두고 오는 여행. 가성비까지 챙겼습니다!',
+    SPK: '추위를 이기는 가장 낭만적인 법, 더 하얀 눈 속으로!',
+    SIN: '누구와 가도 “잘 골랐다” 소리 듣는 무결점 1등 코스!',
+    서울: '멀리 갈 필요 있나요? 지금 전국에서 가장 반짝이는 1등!',
+    부산: '바다·빛축제·돼지국밥 삼관왕. 반칙 수준의 겨울 1등!',
+    춘천: '지갑이 제일 먼저 찬성표를 던진, 가성비 1등 주말 도피처!',
+    강릉: '커피 한 잔에 파도 한 스푼. 이번 주말 가장 옳은 선택!',
+    제주: '결국 돌고 돌아 제주. 고민할 시간으로 흑돼지 한 점 더!',
+    아산: '전철 타고 떠나는 따끈한 1,300년 온천. 가장 착한 쉼표!',
+    통영: '가격은 가볍고 바다는 깊다. 알차게 꽉 채운 남해 1등!',
+    양양: '겨울 바다 앞에서 잠깐 발리 기분. 가성비까지 완벽!',
+    전주: '한옥 야경에 야시장 먹방까지. 배부르고 행복한 1등!',
+  };
+
   function getOvsHeroPhoto(code) {
     const list = OVS_HOTELS[code] || [];
     const hit = list.find((h) => h.image && !/default|placeholder/i.test(h.image));
@@ -959,6 +983,47 @@
     const missingFareBundles = allBundles.filter((b) => !b.hasFlight);
     const shownBundles = S.valueShowAll ? rankedBundles : rankedBundles.slice(0, 5);
 
+    // Pick AI Number 1 Overseas Destination (ideal weather + lowest total cost; fallback to lowest total cost)
+    const idealBundles = allBundles.filter((b) => b.hasFlight && b.climate.ideal).sort((a, b) => a.totalPerPax - b.totalPerPax);
+    const no1 = idealBundles[0] || rankedBundles[0] || null;
+    const no1Section = no1 ? (() => {
+      const photo = getOvsHeroPhoto(no1.code);
+      const [c1, c2] = no1.city.theme;
+      const line = NO1_COPY[no1.code] || WIT[no1.code] || no1.city.tagline;
+      const basis = no1.climate.ideal ? '최적 날씨 × 최저 총액 1위' : '최저 총액 가성비 1위';
+      return `
+        <section class="no1-banner" data-open-ovs="${no1.code}" style="background:linear-gradient(135deg,${c1},${c2});" aria-label="AI 추천 Number 1 해외 여행지">
+          ${photo ? `<img class="no1-photo" src="${esc(photo)}" alt="" loading="eager" onerror="this.remove()">` : ''}
+          <div class="no1-scrim"></div>
+          <div class="no1-glow"></div>
+          <span class="no1-wm">NO.1</span>
+          <div class="no1-inner">
+            <div class="no1-top">
+              <span class="no1-crown">👑 AI PICK · NUMBER 1</span>
+              <span class="no1-basis">${basis}</span>
+            </div>
+            <div class="no1-main">
+              <div>
+                <div class="no1-city">${no1.city.flag} ${esc(no1.city.name)} <small>${esc(no1.city.country)} · ${no1.city.airport}</small></div>
+                <p class="no1-wit">“${esc(line)}”</p>
+              </div>
+              <div class="no1-price-box">
+                <strong>${fmtWon(no1.totalPerPax)}</strong>
+                <span>1인 · ${S.nights}박${S.nights + 1}일</span>
+              </div>
+            </div>
+            <div class="no1-foot">
+              <div class="no1-tags">
+                <span class="no1-tag">${no1.climate.ideal ? '☀ ' : ''}${no1.climate.tmax}°C · ${Math.round(no1.climate.rain)}mm</span>
+                <span class="no1-tag">항공·숙소·교통 포함</span>
+              </div>
+              <button class="no1-cta" data-no1-plan="ovs:${no1.code}" type="button">✨ 바로 일정 짜기</button>
+            </div>
+          </div>
+        </section>
+      `;
+    })() : '';
+
     const valueSection = `
       <section class="value-panel" aria-label="선택 날짜 가성비 여행지 추천">
         <div class="value-head">
@@ -1175,7 +1240,7 @@
       </div>
     `;
 
-    return valueSection + recSection + popSection + allCitiesSection;
+    return no1Section + valueSection + recSection + popSection + allCitiesSection;
   }
 
   function getDomValueBundle(key, nights = S.nights, pax = S.pax) {
@@ -1206,6 +1271,45 @@
     const domMissing = domBundlesAll.filter((b) => !b.hasStay);
     const domShown = S.domValShowAll ? domRanked : domRanked.slice(0, 5);
     const domMaxP = domShown.length ? Math.max(...domShown.map((x) => x.perPax), 1) : 1;
+
+    // Pick AI Number 1 Domestic Destination (has 2050 festival + lowest 1-person stay; fallback to lowest stay)
+    const domFestRanked = domBundlesAll.filter((b) => b.hasStay && b.festCount > 0).sort((a, b) => a.perPax - b.perPax || b.festCount - a.festCount);
+    const domNo1 = domFestRanked[0] || domRanked[0] || null;
+    const domNo1Section = domNo1 ? (() => {
+      const meta = DOM_META[domNo1.key] || { theme: ['#be123c', '#f59e0b'], badge: '국내' };
+      const line = NO1_COPY[domNo1.key] || WIT[domNo1.key] || meta.tag;
+      const basis = domNo1.festCount > 0 ? `2050 축제 ${domNo1.festCount}건 × 가성비 1위` : '여기어때 가성비 1위';
+      return `
+        <section class="no1-banner dom" data-open-dom="${esc(domNo1.key)}" style="background:linear-gradient(135deg,${meta.theme[0]},${meta.theme[1]});" aria-label="AI 추천 Number 1 국내 여행지">
+          <div class="no1-scrim"></div>
+          <div class="no1-glow"></div>
+          <span class="no1-wm">NO.1</span>
+          <div class="no1-inner">
+            <div class="no1-top">
+              <span class="no1-crown">👑 AI PICK · NUMBER 1</span>
+              <span class="no1-basis">${basis}</span>
+            </div>
+            <div class="no1-main">
+              <div>
+                <div class="no1-city">${esc(domNo1.key)} <small>${esc(meta.badge)}</small></div>
+                <p class="no1-wit">“${esc(line)}”</p>
+              </div>
+              <div class="no1-price-box">
+                <strong>${fmtWon(domNo1.perPax)}</strong>
+                <span>1인 숙소 · ${S.nights}박${S.nights + 1}일</span>
+              </div>
+            </div>
+            <div class="no1-foot">
+              <div class="no1-tags">
+                ${domNo1.festCount > 0 ? `<span class="no1-tag">🎉 추천 축제 ${domNo1.festCount}건</span>` : ''}
+                <span class="no1-tag">🏨 ★${domNo1.best.rating || '-'} · 1박 ${fmtMan(domNo1.perNight)}원</span>
+              </div>
+              <button class="no1-cta" data-no1-plan="dom:${esc(domNo1.key)}" type="button">✨ 바로 일정 짜기</button>
+            </div>
+          </div>
+        </section>
+      `;
+    })() : '';
 
     const domValueSection = `
       <section class="value-panel dom-theme" aria-label="국내 최고 가성비 여행지 TOP 5">
@@ -1480,7 +1584,7 @@
       </div>
     `;
 
-    return domValueSection + themesSection + domGrid + festSection;
+    return domNo1Section + domValueSection + themesSection + domGrid + festSection;
   }
 
   /* =========================================================================
@@ -1820,7 +1924,7 @@
         <h2 class="sec-title">📊 데이터 출처 및 수집 시각</h2>
       </div>
       <div class="notice">
-        <div><strong>앱 버전:</strong> v3.3 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
+        <div><strong>앱 버전:</strong> v3.4 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
         <div style="margin-top:4px;"><strong>원칙:</strong> 검증·수집된 가격과 공시 통계만 표시하며, 미수집 항목은 추정·보간하지 않고 '미수집'으로 표기합니다.</div>
         <div style="margin-top:6px;">
           • <strong>데이터 수집 시각:</strong> ${esc(D.meta?.at || '확인 불가')} ${liveApplied ? '(live.js 최신 자동갱신 적용됨)' : '(내장 검증 데이터 기준)'}<br>
@@ -2721,6 +2825,13 @@
     });
     main.querySelectorAll('[data-domtheme]').forEach((b) => {
       b.onclick = () => { S.activeDomTheme = b.dataset.domtheme; renderMain(); };
+    });
+    main.querySelectorAll('[data-no1-plan]').forEach((b) => {
+      b.onclick = (e) => {
+        e.stopPropagation();
+        const [tp, id] = b.dataset.no1Plan.split(':');
+        openAutoPlanModal(tp, id);
+      };
     });
     main.querySelectorAll('[data-festreg]').forEach((b) => {
       b.onclick = () => { S.festRegion = b.dataset.festreg; renderMain(); };
