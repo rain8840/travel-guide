@@ -278,6 +278,7 @@
     ovsShowAll: false,           // collapse full 13 overseas cities by default
     ovsFoodCat: '전체',
     ovsSpotCat: '전체',
+    ovsStayTier: 'all',          // all | luxury | value | unique
     valueWeatherOnly: false,
     valueShowAll: false,
     domValFestOnly: false,
@@ -575,14 +576,20 @@
     u.searchParams.set('travelmode', mode === 'driving' ? 'driving' : 'transit');
     return u.toString();
   }
+  const NAV_ARROW_SVG = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 3 3 10.5l7.5 3L13.5 21 21 3z"/></svg>';
+  function navIcoHtml(url, isDom = false, label = '') {
+    const provider = isDom ? '네이버지도' : '구글맵';
+    const tip = label ? `${label} (${provider} 길찾기)` : `${provider} 길찾기`;
+    return `<a class="nav-ico-btn ${isDom ? 'dom' : 'ovs'}" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(tip)}" aria-label="${esc(tip)}">${NAV_ARROW_SVG}</a>`;
+  }
   function getHopSummary(isDom, id, from, to) {
-    const f = String(from || '').slice(0, 14);
-    const t = String(to || '').slice(0, 14);
+    const f = String(from || '').replace(/\s*도착\s*&\s*주차/, '').slice(0, 10);
+    const t = String(to || '').slice(0, 12);
     const pair = (f && t) ? `${f} → ${t}` : (t || f || '다음 장소');
-    if (!isDom) return { icon: '🚇', label: `${pair} · 대중교통/도보 최적`, mapLabel: '구글맵 ↗' };
-    if (id === '제주') return { icon: '🚗', label: `${pair} · 렌터카·자차 권장`, mapLabel: '네이버지도 ↗' };
-    if (['서울', '부산', '대구', '인천'].includes(id)) return { icon: '🚇', label: `${pair} · 지하철·버스 또는 택시`, mapLabel: '네이버지도 ↗' };
-    return { icon: '🚗', label: `${pair} · 자차·택시 권장 (버스 배차 긴 편)`, mapLabel: '네이버지도 ↗' };
+    if (!isDom) return { icon: '🚇', label: `${pair} · 대중교통`, eta: '약 15~25분' };
+    if (id === '제주') return { icon: '🚗', label: `${pair} · 자차`, eta: '약 20~40분' };
+    if (['서울', '부산', '대구', '인천'].includes(id)) return { icon: '🚇', label: `${pair} · 대중교통`, eta: '약 15~30분' };
+    return { icon: '🚗', label: `${pair} · 자차·택시`, eta: '약 10~20분' };
   }
   function getNowKstInfo() {
     const now = new Date();
@@ -1384,7 +1391,7 @@
                 <span class="no1-tag">${no1.climate.ideal ? '☀ ' : ''}${no1.climate.tmax}°C · ${Math.round(no1.climate.rain)}mm</span>
                 <span class="no1-tag">식비·보통 추정 포함</span>
               </div>
-              <button class="no1-cta" data-no1-plan="ovs:${no1.code}" type="button">✨ 바로 일정 짜기</button>
+              <button class="no1-cta" data-no1-plan="ovs:${no1.code}" type="button">✨ AI가 다 해주는 일정</button>
             </div>
           </div>
         </section>
@@ -1730,7 +1737,7 @@
                 ${domNo1.festCount > 0 ? `<span class="no1-tag">🎉 추천 축제 ${domNo1.festCount}건</span>` : ''}
                 <span class="no1-tag">🏨${fmtMan(domNo1.perPax)} + 🍽${fmtMan(domNo1.foodPerPax)}(추정)</span>
               </div>
-              <button class="no1-cta" data-no1-plan="dom:${esc(domNo1.key)}" type="button">✨ 바로 일정 짜기</button>
+              <button class="no1-cta" data-no1-plan="dom:${esc(domNo1.key)}" type="button">✨ AI가 다 해주는 일정</button>
             </div>
           </div>
         </section>
@@ -2843,7 +2850,7 @@
                 ${tr.headway ? `<div class="transit-box-row"><b>배차 간격</b><span>${esc(tr.headway)}</span></div>` : ''}
                 ${tr.platform ? `<div class="transit-box-row"><b>승강장</b><span>${esc(tr.platform)}</span></div>` : ''}
                 ${tr.side ? `<div class="transit-box-row"><b>좌·우/문</b><span>${esc(tr.side)}</span></div>` : ''}
-                <div class="transit-box-row"><b>도착 시각</b><span>실시간 변동 · <a href="${esc(trUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--brand);font-weight:800;">🧭 ${isDomPlan ? '네이버지도 길찾기' : '구글맵 실시간 길찾기'} ↗</a></span></div>
+                <div class="transit-box-row"><b>${isDomPlan ? '예상 소요' : '실시간 길찾기'}</b><span style="display:inline-flex;align-items:center;gap:6px;">${isDomPlan ? `권역 이동 <strong>약 20~40분</strong> <small style="color:var(--muted);">(추정)</small>` : `실시간 변동`} ${navIcoHtml(trUrl, isDomPlan, `${tr.from || prevNm}→${tr.to || curNm}`)}</span></div>
                 ${trCc && TICKET_GUIDE[trCc] ? `<div style="margin-top:6px;"><button type="button" class="btn sm soft" data-ticket-guide="${esc(trCc)}" style="font-size:10.5px;padding:4px 9px;">🎫 ${esc(TICKET_GUIDE[trCc].flag)} ${esc(TICKET_GUIDE[trCc].country)} 발권 요령 · 실사진 보기</button></div>` : ''}
               </div>
             ` : '';
@@ -2857,7 +2864,7 @@
             const canSwapFood = it.cat === 'food' && meta && meta.tp && meta.id;
             const canSwapStay = it.cat === 'stay' && typeof it.stayLeg === 'number' && meta && meta.stays && meta.stays[it.stayLeg] && String(it.name).includes('체크인');
             return `
-            ${showHop && !tr && hopSum ? `<div class="transit-hop-wrap"><span class="transit-hop-txt">${hopSum.icon} ${esc(hopSum.label)}</span><a class="transit-hop-link" href="${esc(hopUrl)}" target="_blank" rel="noopener noreferrer">${hopSum.mapLabel}</a></div>` : ''}
+            ${showHop && !tr && hopSum ? `<div class="transit-hop-wrap"><span class="transit-hop-txt">${hopSum.icon} ${esc(hopSum.label)}</span><span class="transit-hop-right"><span class="transit-hop-eta">${hopSum.eta} <small>추정</small></span>${navIcoHtml(hopUrl, isDomPlan, `${prevNm} → ${curNm}`)}</span></div>` : ''}
             <div class="tl-item">
               <span class="tl-dot cat-${esc(it.cat || 'act')}"></span>
               <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
@@ -2873,7 +2880,7 @@
                 </div>
                 <div style="display:flex;flex-direction:column;gap:4px;flex:none;">
                   <div style="display:flex;gap:4px;">
-                    ${it.mapUrl ? `<a class="btn sm" href="${esc(isDomPlan && String(it.mapUrl).includes('map.kakao.com') ? linkNaverMap(curNm + cityHint) : it.mapUrl)}" target="_blank" rel="noopener noreferrer">${isDomPlan ? '네이버' : '지도'}</a>` : ''}
+                    ${it.mapUrl && !isDomPlan ? navIcoHtml(it.mapUrl, false, curNm) : ''}
                     <button class="btn sm" data-del-plan="${esc(it.id)}" type="button" title="삭제">✕</button>
                   </div>
                   ${canSwapFood ? `<button class="btn sm soft" data-swapfood="${esc(it.id)}" type="button" style="font-size:10.5px;padding:3px 7px;">🔄 식당변경</button>` : ''}
@@ -3302,6 +3309,7 @@
   function openDetail(type, id, subtab) {
     S.ovsFoodCat = '전체';
     S.ovsSpotCat = '전체';
+    S.ovsStayTier = 'all';
     S.domStayTier = 'all';
     S.domFoodTier = 'all';
     if (type === 'ovs' && S.date && MONTHS.includes(S.date.slice(0, 7))) {
@@ -3377,10 +3385,10 @@
             const sub = `${pp > 0 ? `1인 약 ${fmtMan(pp)}원` : '실시간 계산'}${dr.flightTotal === 0 ? '(항공별도)' : ''} · ${dr.splitUsed ? '숙소 2곳 이동' : '1곳 연박'} · 자동저장`;
             return `<button class="ai-plan-cta" id="btnDetailAutoPlan" type="button">
               <span class="ai-plan-cta-main">
-                <span class="ai-plan-cta-title">✨ ${esc(c.name)} ${S.nights}박 ${S.nights + 1}일 자동 일정 짜기</span>
+                <span class="ai-plan-cta-title">✨ ${esc(c.name)} ${S.nights}박 ${S.nights + 1}일</span>
                 <span class="ai-plan-cta-sub">${sub}</span>
               </span>
-              <span class="ai-plan-cta-pill">바로 짜기 →</span>
+              <span class="ai-plan-cta-pill">AI가 다 해주는 코스 →</span>
             </button>`;
           })()}
         </div>
@@ -3392,7 +3400,7 @@
       const tabs = [
         { k: 'flight', l: '✈ 항공권' },
         { k: 'act', l: `⭐ 즐길거리 (${ovsSpotCnt})` },
-        { k: 'stay', l: `🏨 숙소 (${ovsHotelCnt})` },
+        { k: 'stay', l: `🏨 숙소 3종 (${ovsHotelCnt})` },
         { k: 'guide', l: `🍜 맛집 (${ovsFoodCnt})` },
         { k: 'climate', l: '☀ 날씨' },
       ];
@@ -3439,10 +3447,10 @@
             const sub = `${pp > 0 ? `1인 약 ${fmtMan(pp)}원` : '실시간 계산'}(${id === '제주' ? '항공별도' : '교통별도'}) · ${dr.splitUsed ? '숙소 2곳 이동' : '1곳 연박'} · 자동저장`;
             return `<button class="ai-plan-cta" id="btnDetailAutoPlan" type="button">
               <span class="ai-plan-cta-main">
-                <span class="ai-plan-cta-title">✨ ${esc(id)} ${S.nights}박 ${S.nights + 1}일 자동 일정 짜기</span>
+                <span class="ai-plan-cta-title">✨ ${esc(id)} ${S.nights}박 ${S.nights + 1}일</span>
                 <span class="ai-plan-cta-sub">${sub}</span>
               </span>
-              <span class="ai-plan-cta-pill">바로 짜기 →</span>
+              <span class="ai-plan-cta-pill">AI가 다 해주는 코스 →</span>
             </button>`;
           })()}
         </div>
@@ -3722,16 +3730,163 @@
     `;
   }
 
+  function bucketOvsHotels(hotels) {
+    const list = [...(hotels || [])];
+    const luxRe = /intercontinental|imperial hotel|autograph|vignette|ritz|four seasons|park hyatt|grand hyatt|mandarin|conrad|waldorf|st\.?\s*regis|peninsula|shangri-la|palais de chine|centara grand|chatrium|the grand hotel/i;
+    const unqRe = /resort|boutique|apart|spa|ryokan|onsen|villa|lively|muzik|yotel|groove/i;
+    const used = new Set();
+    const keyOf = (h) => h.key || h.name;
+    const targetLux = list.length >= 6 ? 2 : (list.length >= 3 ? 1 : 0);
+    const byPriceDesc = [...list].sort((a, b) => (b.min_usd || 0) - (a.min_usd || 0));
+    const luxList = [];
+    for (const h of byPriceDesc) {
+      if (luxList.length >= 3) break;
+      if (h.tier === 'luxury' || luxRe.test(h.name || '')) {
+        luxList.push(h);
+        used.add(keyOf(h));
+      }
+    }
+    for (const h of byPriceDesc) {
+      if (luxList.length >= targetLux) break;
+      if (!used.has(keyOf(h))) { luxList.push(h); used.add(keyOf(h)); }
+    }
+    luxList.sort((a, b) => (b.min_usd || 0) - (a.min_usd || 0));
+
+    const rem1 = list.filter((h) => !used.has(keyOf(h)));
+    const byPriceAsc = [...rem1].sort((a, b) => (b.tier === 'value' ? 1 : 0) - (a.tier === 'value' ? 1 : 0) || (a.min_usd || 9e9) - (b.min_usd || 9e9));
+    const targetVal = Math.min(3, Math.ceil(rem1.length / 2));
+    const valList = [];
+    for (const h of byPriceAsc) {
+      if (valList.length >= targetVal) break;
+      valList.push(h);
+      used.add(keyOf(h));
+    }
+    valList.sort((a, b) => (a.min_usd || 9e9) - (b.min_usd || 9e9));
+
+    const uniqList = list.filter((h) => !used.has(keyOf(h))).sort((a, b) => {
+      const au = unqRe.test(`${a.type || ''} ${a.name || ''}`) ? 1 : 0;
+      const bu = unqRe.test(`${b.type || ''} ${b.name || ''}`) ? 1 : 0;
+      return bu - au || (Number(b.rating) || 0) - (Number(a.rating) || 0) || (b.reviews || 0) - (a.reviews || 0);
+    });
+    return { luxList, valList, uniqList, unqRe };
+  }
+
   function renderOvsStayTab(code, c) {
     const { d1, d2 } = defaultDatesForMonth(S.month);
     const hotels = OVS_HOTELS[code] || [];
     const jpList = (D.jp && D.jp[code] && Array.isArray(D.jp[code].L)) ? D.jp[code].L : [];
     const usdKrw = FX.rates.KRW || 1340.71;
     const cost = OVS_COSTS[code] || {};
-    const tierBadge = { value: '<span class="badge good" style="margin-right:5px;">💰 가성비 최고</span>', luxury: '<span class="badge gold" style="margin-right:5px;">💎 럭셔리</span>', popular: '' };
+    const { luxList, valList, uniqList, unqRe } = bucketOvsHotels(hotels);
+    const curTier = S.ovsStayTier || 'all';
+    const metaSub = `Xotelo(TripAdvisor) · ${esc(OVS_HOTELS_META.chk_in || '')}~${esc(OVS_HOTELS_META.chk_out || '')} 표본 · 수집 ${esc(OVS_HOTELS_META.collected_at || '')} · 1USD=${Math.round(usdKrw).toLocaleString()}원 환산`;
+
+    const renderOvsCard = (h, kind, idx = 0) => {
+      const perNight = Math.round((h.min_usd * usdKrw) / 100) * 100;
+      const totalN = perNight * S.nights;
+      const bkU = linkBooking(`${h.name} ${c.name}`, d1, d2, S.pax);
+      const agU = linkAgoda(`${h.name} ${c.name}`, d1, d2, S.pax);
+      const pid = `xhotel_${code}_${h.key}`;
+      const savedP = isPlaceSaved(pid);
+      const isUnqStyle = unqRe.test(`${h.type || ''} ${h.name || ''}`);
+      const borderCol = kind === 'luxury' ? '#b45309' : (kind === 'unique' ? '#7c3aed' : '#10b981');
+      const priceCol = kind === 'luxury' ? '#f59e0b' : (kind === 'unique' ? 'var(--brand)' : 'var(--good)');
+      const badgeHtml = kind === 'luxury'
+        ? '<span class="badge gold" style="margin-right:5px;">💎 고오오급</span>'
+        : (kind === 'value'
+          ? `<span class="badge good" style="margin-right:5px;">💰 가성비 ${idx + 1}</span>`
+          : `<span class="badge brand" style="margin-right:5px;">${isUnqStyle ? '✨ 이색·감성' : '⭐ 인기·고평점'}</span>`);
+      return `
+        <div class="place-card" style="border-left:3.5px solid ${borderCol};">
+          <div style="display:flex;gap:12px;align-items:flex-start;">
+            ${h.image ? `<img class="hotel-row-img" src="${esc(h.image)}" alt="" loading="lazy" onerror="this.style.display='none'">` : ''}
+            <div style="flex:1;min-width:0;">
+              <div class="place-top">
+                <div style="min-width:0;">
+                  <div class="place-name">${badgeHtml}${esc(h.name)}</div>
+                  <div class="meta-row" style="margin-top:4px;">
+                    <span class="badge gold">★ ${Number(h.rating).toFixed(1)}</span>
+                    <span class="badge">후기 ${Number(h.reviews).toLocaleString()}</span>
+                    <span class="badge">${esc(h.type)}</span>
+                  </div>
+                </div>
+                <div class="place-price">
+                  <strong style="color:${priceCol};">${fmtWon(perNight)}</strong>
+                  <span>1박 ($${h.min_usd}) · ${S.nights}박 ${fmtWon(totalN)}</span>
+                </div>
+              </div>
+              <div class="ota-pills">
+                ${(h.otas || []).map((o, oi2) => `<span class="ota-pill ${oi2 === 0 ? 'best' : ''}">${esc(o.ota)} ${fmtWon(Math.round((o.usd * usdKrw) / 100) * 100)}</span>`).join('')}
+              </div>
+            </div>
+          </div>
+          <div class="place-actions">
+            <button class="btn sm primary" data-plan-stay="${esc(JSON.stringify({ tp: 'ovs', id: code, name: h.name, perNight, area: c.name, ota: h.best_ota || 'OTA', tier: kind, url: bkU }))}" type="button">✨ 이 숙소로 일정</button>
+            <a class="btn sm soft" href="${bkU}" target="_blank" rel="noopener noreferrer">Booking ↗</a>
+            <a class="btn sm" href="${agU}" target="_blank" rel="noopener noreferrer">Agoda ↗</a>
+            <button class="btn sm" data-add-plan="${esc(JSON.stringify({ cat: 'stay', name: h.name, note: `${c.name} · ${h.best_ota} 기준 1박 ${fmtWon(perNight)}`, cost: totalN, mapUrl: linkGoogleMap(h.name + ' ' + c.name) }))}" type="button">+ 담기</button>
+            <button class="mini-btn ${savedP ? 'active-heart' : ''}" data-save-place="${esc(JSON.stringify({ id: pid, kind: '해외숙소', name: h.name, city: c.name, price: perNight, url: bkU }))}" type="button">${savedP ? '♥' : '♡'}</button>
+          </div>
+        </div>
+      `;
+    };
+
+    let hotelsHtml = '';
+    if (hotels.length) {
+      hotelsHtml += `
+        <div class="chip-strip" style="margin-bottom:10px;">
+          <button class="chip brand ${curTier === 'all' ? 'active' : ''}" data-ovsstaytier="all" type="button">전체 3종 (${hotels.length})</button>
+          <button class="chip ${curTier === 'luxury' ? 'active' : ''}" data-ovsstaytier="luxury" type="button" style="${curTier === 'luxury' ? 'background:#d97706;border-color:#d97706;color:#fff;' : ''}">💎 고오오급 (${luxList.length})</button>
+          <button class="chip ${curTier === 'value' ? 'active' : ''}" data-ovsstaytier="value" type="button" style="${curTier === 'value' ? 'background:#10b981;border-color:#10b981;color:#fff;' : ''}">💰 가성비 (${valList.length})</button>
+          <button class="chip brand ${curTier === 'unique' ? 'active' : ''}" data-ovsstaytier="unique" type="button">✨ 이색·고평점 (${uniqList.length})</button>
+        </div>
+      `;
+      if (curTier === 'all' || curTier === 'luxury') {
+        hotelsHtml += `
+          <div class="sec-head" style="margin-top:4px;">
+            <div>
+              <h3 style="margin:0;font-size:15.5px;font-weight:800;">💎 1. 고오오급 (상위 가격대 · 프리미엄)</h3>
+              <p class="sec-sub">${metaSub}</p>
+            </div>
+          </div>
+          <div class="item-list" style="margin-bottom:14px;">
+            ${luxList.length ? luxList.map((h, i) => renderOvsCard(h, 'luxury', i)).join('') : '<div class="notice">수집된 프리미엄 숙소가 없습니다.</div>'}
+          </div>
+        `;
+      }
+      if (curTier === 'all' || curTier === 'value') {
+        hotelsHtml += `
+          <div class="sec-head" style="margin-top:4px;">
+            <div>
+              <h3 style="margin:0;font-size:15.5px;font-weight:800;">💰 2. 가성비 (실속 · 최저가순)</h3>
+              ${curTier === 'value' ? `<p class="sec-sub">${metaSub}</p>` : ''}
+            </div>
+          </div>
+          <div class="item-list" style="margin-bottom:14px;">
+            ${valList.length ? valList.map((h, i) => renderOvsCard(h, 'value', i)).join('') : '<div class="notice">수집된 가성비 숙소가 없습니다.</div>'}
+          </div>
+        `;
+      }
+      if (curTier === 'all' || curTier === 'unique') {
+        hotelsHtml += `
+          <div class="sec-head" style="margin-top:4px;">
+            <div>
+              <h3 style="margin:0;font-size:15.5px;font-weight:800;">✨ 3. 이색 · 고평점 (부티크 · 리조트 · 인기)</h3>
+              ${curTier === 'unique' ? `<p class="sec-sub">${metaSub}</p>` : ''}
+            </div>
+          </div>
+          <div class="item-list" style="margin-bottom:14px;">
+            ${uniqList.length ? uniqList.map((h, i) => renderOvsCard(h, 'unique', i)).join('') : '<div class="notice">수집된 이색·고평점 숙소가 없습니다.</div>'}
+          </div>
+        `;
+      }
+      hotelsHtml += `<div style="font-size:10px;color:var(--muted);margin:-6px 0 12px;">※ 분류는 도시 내 수집 1박 요금·호텔 타입·평점 기준(추정)이며 공식 성급이 아닙니다.</div>`;
+    } else {
+      hotelsHtml = '<div class="notice">수집된 호텔 목록이 없어 위 글로벌 5대 OTA 버튼으로 실시간 검색해 주세요.</div>';
+    }
 
     return `
-      <div class="card" style="margin-bottom:14px;">
+      <div class="card" style="margin-bottom:12px;">
         <div style="font-size:15px;font-weight:800;margin-bottom:3px;">🌐 ${esc(c.name)} 글로벌 5대 OTA 실시간 검색</div>
         <div style="font-size:12.5px;color:var(--muted);margin-bottom:10px;">${fmtDateShort(d1)} ~ ${fmtDateShort(d2)} (${S.nights}박 ${S.nights + 1}일 · 성인 ${S.pax}명 · 객실 ${Math.ceil(S.pax / 2)}실)</div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;">
@@ -3749,57 +3904,7 @@
         </div>
       ` : ''}
 
-      ${hotels.length ? `
-        <div class="sec-head" style="margin-top:8px;">
-          <div>
-            <h3 style="margin:0;font-size:16px;font-weight:800;">🏨 다중 OTA 실시간 비교 호텔 (${hotels.length}곳)</h3>
-            <p class="sec-sub">Xotelo(TripAdvisor) · ${esc(OVS_HOTELS_META.chk_in || '')}~${esc(OVS_HOTELS_META.chk_out || '')} 표본 · 수집 ${esc(OVS_HOTELS_META.collected_at || '')} · 1USD=${Math.round(usdKrw).toLocaleString()}원 환산</p>
-          </div>
-        </div>
-        <div class="item-list" style="margin-bottom:16px;">
-          ${hotels.map((h) => {
-            const perNight = Math.round((h.min_usd * usdKrw) / 100) * 100;
-            const totalN = perNight * S.nights;
-            const bkU = linkBooking(`${h.name} ${c.name}`, d1, d2, S.pax);
-            const agU = linkAgoda(`${h.name} ${c.name}`, d1, d2, S.pax);
-            const pid = `xhotel_${code}_${h.key}`;
-            const savedP = isPlaceSaved(pid);
-            return `
-              <div class="place-card">
-                <div style="display:flex;gap:12px;align-items:flex-start;">
-                  ${h.image ? `<img class="hotel-row-img" src="${esc(h.image)}" alt="" loading="lazy" onerror="this.style.display='none'">` : ''}
-                  <div style="flex:1;min-width:0;">
-                    <div class="place-top">
-                      <div style="min-width:0;">
-                        <div class="place-name">${tierBadge[h.tier] || ''}${esc(h.name)}</div>
-                        <div class="meta-row" style="margin-top:4px;">
-                          <span class="badge gold">★ ${Number(h.rating).toFixed(1)}</span>
-                          <span class="badge">후기 ${Number(h.reviews).toLocaleString()}</span>
-                          <span class="badge">${esc(h.type)}</span>
-                        </div>
-                      </div>
-                      <div class="place-price">
-                        <strong style="color:var(--brand);">${fmtWon(perNight)}</strong>
-                        <span>1박 ($${h.min_usd}) · ${S.nights}박 ${fmtWon(totalN)}</span>
-                      </div>
-                    </div>
-                    <div class="ota-pills">
-                      ${(h.otas || []).map((o, idx) => `<span class="ota-pill ${idx === 0 ? 'best' : ''}">${esc(o.ota)} ${fmtWon(Math.round((o.usd * usdKrw) / 100) * 100)}</span>`).join('')}
-                    </div>
-                  </div>
-                </div>
-                <div class="place-actions">
-                  <button class="btn sm primary" data-plan-stay="${esc(JSON.stringify({ tp: 'ovs', id: code, name: h.name, perNight, area: c.name, ota: h.best_ota || 'OTA', tier: h.tier || 'value', url: bkU }))}" type="button">✨ 이 숙소로 일정</button>
-                  <a class="btn sm soft" href="${bkU}" target="_blank" rel="noopener noreferrer">Booking ↗</a>
-                  <a class="btn sm" href="${agU}" target="_blank" rel="noopener noreferrer">Agoda ↗</a>
-                  <button class="btn sm" data-add-plan="${esc(JSON.stringify({ cat: 'stay', name: h.name, note: `${c.name} · ${h.best_ota} 기준 1박 ${fmtWon(perNight)}`, cost: totalN, mapUrl: linkGoogleMap(h.name + ' ' + c.name) }))}" type="button">+ 담기</button>
-                  <button class="mini-btn ${savedP ? 'active-heart' : ''}" data-save-place="${esc(JSON.stringify({ id: pid, kind: '해외숙소', name: h.name, city: c.name, price: perNight, url: bkU }))}" type="button">${savedP ? '♥' : '♡'}</button>
-                </div>
-              </div>
-            `;
-          }).join('')}
-        </div>
-      ` : `<div class="notice">수집된 호텔 목록이 없어 위 글로벌 5대 OTA 버튼으로 실시간 검색해 주세요.</div>`}
+      ${hotelsHtml}
 
       ${jpList.length ? `
         <details style="margin-top:8px;">
@@ -4138,8 +4243,8 @@
             ${cf.tip ? `<div style="margin-top:3px;color:var(--muted);font-size:12.5px;">💡 ${esc(cf.tip)}</div>` : ''}
           </div>
           <div class="place-actions">
-            <a class="btn sm primary" href="${naverU}" target="_blank" rel="noopener noreferrer">🗺 네이버지도 길찾기</a>
-            <button class="btn sm soft" data-add-plan="${esc(JSON.stringify({ cat: 'food', name: cf.name, note: `${cf.area} · ${cf.menu}`, mapUrl: naverU }))}" type="button">+ 일정 담기</button>
+            <button class="btn sm primary" data-add-plan="${esc(JSON.stringify({ cat: 'food', name: cf.name, note: `${cf.area} · ${cf.menu}`, mapUrl: naverU }))}" type="button">+ 일정 담기</button>
+            ${navIcoHtml(naverU, true, cf.name)}
             <button class="mini-btn ${savedP ? 'active-heart' : ''}" data-save-place="${esc(JSON.stringify({ id: pid, kind: isHidden ? '숨은맛집' : '추천맛집', name: cf.name, city: key, url: naverU }))}" type="button">${savedP ? '♥' : '♡'}</button>
           </div>
         </div>
@@ -4171,8 +4276,8 @@
             </div>
           </div>
           <div class="place-actions">
-            <a class="btn sm primary" href="${mapU}" target="_blank" rel="noopener noreferrer">🗺 네이버지도 길찾기</a>
-            <button class="btn sm soft" data-add-plan="${esc(JSON.stringify({ cat: 'food', name: p.title, note: `${p.category || ''} · ${p.road_address || ''}`, cost: st.price_median || 0, mapUrl: mapU }))}" type="button">+ 일정 담기</button>
+            <button class="btn sm primary" data-add-plan="${esc(JSON.stringify({ cat: 'food', name: p.title, note: `${p.category || ''} · ${p.road_address || ''}`, cost: st.price_median || 0, mapUrl: mapU }))}" type="button">+ 일정 담기</button>
+            ${navIcoHtml(mapU, true, p.title)}
             <button class="mini-btn ${savedP ? 'active-heart' : ''}" data-save-place="${esc(JSON.stringify({ id: pid, kind: '맛집', name: p.title, city: key, url: mapU }))}" type="button">${savedP ? '♥' : '♡'}</button>
           </div>
         </div>
@@ -4343,7 +4448,7 @@
                 <div style="font-size:11.8px;color:var(--ink-2);margin-top:2px;">${esc(p.fee)}</div>
                 ${p.note ? `<div style="font-size:10.5px;color:var(--muted);margin-top:1px;">💡 ${esc(p.note)}</div>` : ''}
               </div>
-              <a class="btn sm soft" href="${linkNaverMap(`${key} ${p.n}`)}" target="_blank" rel="noopener noreferrer" style="flex:none;">네이버지도 ↗</a>
+              ${navIcoHtml(linkNaverMap(`${key} ${p.n}`), true, p.n)}
             </div>
           </div>
         `).join('')}
@@ -4352,8 +4457,8 @@
 
       <div style="display:flex;gap:7px;margin-top:12px;flex-wrap:wrap;">
         <button class="btn primary sm" id="btnSpotAutoPlan" type="button" style="flex:1;justify-content:center;">✨ 이 곳 포함 자동일정</button>
-        <a class="btn soft sm" href="${navSpotUrl}" target="_blank" rel="noopener noreferrer">🗺 네이버지도 ↗</a>
         <button class="btn sm" id="btnSpotAddPlan" type="button">+ 일정 담기</button>
+        ${navIcoHtml(navSpotUrl, true, sp.t)}
       </div>
     `);
     const apBtn = $('#btnSpotAutoPlan');
@@ -4547,8 +4652,7 @@
         </div>
         <div style="font-size:12.5px;color:var(--ink-2);">📍 ${esc(f.a || '위치 정보 없음')}</div>
         <div style="display:flex;gap:6px;margin-top:9px;flex-wrap:wrap;">
-          <a class="btn sm primary" href="${linkKakaoMap(f.a || f.t)}" target="_blank" rel="noopener noreferrer">🗺 네이버지도 길찾기</a>
-          <a class="btn sm" href="${naverQ(f.a || f.t)}" target="_blank" rel="noopener noreferrer">네이버지도</a>
+          ${navIcoHtml(naverQ(f.a || f.t), true, f.t)}
           <button class="btn sm soft" id="btnFestAddSelf" type="button">+ 일정 담기</button>
         </div>
       </div>
@@ -4585,6 +4689,12 @@
     });
 
     const body = $('#detailBody');
+    body.querySelectorAll('[data-ovsstaytier]').forEach((btn) => {
+      btn.onclick = () => {
+        S.ovsStayTier = btn.dataset.ovsstaytier;
+        renderDetail();
+      };
+    });
     body.querySelectorAll('[data-detail-month]').forEach((btn) => {
       btn.onclick = () => {
         S.month = btn.dataset.detailMonth;

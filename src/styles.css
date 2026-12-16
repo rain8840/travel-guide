@@ -1791,11 +1791,11 @@ a { color: inherit; text-decoration: none; }
 .ai-plan-cta-sub { font-size: 10.8px; font-weight: 700; color: #1d4ed8; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ai-plan-cta-pill {
   flex: none;
-  padding: 7px 11px;
+  padding: 6px 9px;
   border-radius: 999px;
   background: linear-gradient(135deg, #2563eb 0%, #0284c7 100%);
   color: #ffffff;
-  font-size: 11.5px;
+  font-size: 10.6px;
   font-weight: 900;
   white-space: nowrap;
   box-shadow: 0 3px 10px rgba(37, 99, 235, 0.42);
@@ -2358,15 +2358,52 @@ a { color: inherit; text-decoration: none; }
   justify-content: space-between;
   gap: 8px;
   margin: -2px 0 6px 14px;
-  padding: 5px 9px;
+  padding: 4px 9px;
   border-left: 2px dashed color-mix(in srgb, var(--brand) 45%, var(--line));
-  border-radius: 0 9px 9px 0;
+  border-radius: 0 8px 8px 0;
   background: color-mix(in srgb, var(--surface-pill) 78%, transparent);
-  font-size: 10.8px;
+  font-size: 10.6px;
   color: var(--muted);
-  line-height: 1.35;
+  line-height: 1.3;
+  text-decoration: none;
 }
-.transit-hop-txt { min-width: 0; }
+.transit-hop-txt {
+  min-width: 0;
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.transit-hop-txt strong { color: var(--ink-2); font-weight: 800; }
+.transit-hop-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+}
+.transit-hop-eta {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.transit-hop-eta small { font-size: 8.8px; font-weight: 600; color: var(--muted); }
+.nav-ico-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  text-decoration: none;
+  border: 1px solid color-mix(in srgb, var(--nav-c, var(--brand)) 40%, var(--line));
+  background: color-mix(in srgb, var(--nav-c, var(--brand)) 14%, var(--surface));
+  color: var(--nav-c, var(--brand));
+  transition: transform 0.14s, background 0.14s;
+}
+.nav-ico-btn:active { transform: scale(0.92); }
+.nav-ico-btn.dom { --nav-c: #10b981; }
+.nav-ico-btn.ovs { --nav-c: #3b82f6; }
 .transit-hop-link {
   flex: none;
   font-size: 10.2px;
