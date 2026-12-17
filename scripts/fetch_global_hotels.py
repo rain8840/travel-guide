@@ -4,16 +4,19 @@ Global Overseas Hotel & Live Multi-OTA Rate Collector (Keyless, Official Free AP
 - FX rates: ExchangeRate-API Open Access (https://open.er-api.com/v6/latest/USD)
 """
 
+import argparse
+import calendar
 import json
 import re
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT_PATH = ROOT / "data" / "overseas_hotels_live.json"
+SERP_PATH = ROOT / "data" / "serpapi_snapshot.json"
 
 KST = timezone(timedelta(hours=9))
 NOW_KST = datetime.now(KST)
@@ -101,12 +104,12 @@ def get_fx_rates():
     return {"usd_krw": 1340.71, "updated": "fallback", "rates": {}, "source": "fallback"}
 
 
-def get_rates_for_hotel(hotel_key: str, chk_in: str, chk_out: str):
+def get_rates_status(hotel_key: str, chk_in: str, chk_out: str):
     url = f"https://data.xotelo.com/api/rates?hotel_key={hotel_key}&chk_in={chk_in}&chk_out={chk_out}&currency=USD"
     try:
-        d = fetch_json(url, timeout=12)
+        d = fetch_json(url, timeout=14)
         if d.get("error"):
-            return []
+            return "err", None
         rates = (d.get("result") or {}).get("rates") or []
         clean = []
         for r in rates:
@@ -114,9 +117,128 @@ def get_rates_for_hotel(hotel_key: str, chk_in: str, chk_out: str):
             if isinstance(val, (int, float)) and val > 10:
                 clean.append({"ota": r.get("name") or r.get("code"), "usd": float(val)})
         clean.sort(key=lambda x: x["usd"])
-        return clean
+        if clean:
+            return "ok", clean
+        return "sold", []
     except Exception:
-        return []
+        return "err", None
+
+
+def get_rates_for_hotel(hotel_key: str, chk_in: str, chk_out: str):
+    st, clean = get_rates_status(hotel_key, chk_in, chk_out)
+    return clean if st == "ok" else []
+
+
+def pick_stratified(items: list, target_count: int = 5) -> list:
+    if len(items) <= target_count:
+        return list(items)
+    out = []
+    used = set()
+    for i in range(target_count):
+        idx = round((i * (len(items) - 1)) / (target_count - 1))
+        if idx not in used:
+            used.add(idx)
+            out.append(items[idx])
+    return out
+
+
+def build_popular_sample_windows(today: date, default_win: str, max_windows: int = 10) -> list:
+    """Build up to 10 high-traffic 3-night windows (month-15 defaults, upcoming weekends, flight dates)."""
+    out = []
+    seen = {default_win}
+
+    def add_win(d1_s: str, d2_s: str):
+        wk = f"{d1_s}~{d2_s}"
+        if wk in seen or len(out) >= max_windows:
+            return
+        seen.add(wk)
+        out.append((d1_s, d2_s))
+
+    # 1. Next 4 months' 15th (matches app defaultDatesForMonth when clicking 1월~4월 chips -> 0ms instant!)
+    for off in range(1, 5):
+        idx = today.year * 12 + (today.month - 1) + off
+        y, m = idx // 12, (idx % 12) + 1
+        d1 = date(y, m, 15)
+        add_win(d1.isoformat(), (d1 + timedelta(days=3)).isoformat())
+
+    # 2. Next 3 upcoming Fri->Mon 3-night weekends (min D+4)
+    base = today + timedelta(days=4)
+    to_fri = (4 - base.weekday()) % 7
+    fri = base + timedelta(days=to_fri)
+    for k in range(3):
+        d1 = fri + timedelta(days=7 * k)
+        add_win(d1.isoformat(), (d1 + timedelta(days=3)).isoformat())
+
+    # 3. Remaining slots from live SerpApi flight Explore windows (matches cheapest flight calendar clicks!)
+    if SERP_PATH.exists():
+        try:
+            snap = json.loads(SERP_PATH.read_text(encoding="utf-8"))
+            ebd = snap.get("explore_by_date") or {}
+            today_s = today.isoformat()
+            # Pick 1 distinct window per upcoming month first, then fill remainder
+            by_mo = {}
+            for d1_s, w in sorted(ebd.items()):
+                if str(d1_s) < today_s or not isinstance(w, dict) or not w.get("d2"):
+                    continue
+                by_mo.setdefault(str(d1_s)[:7], []).append((str(d1_s), str(w["d2"])))
+            for ym in sorted(by_mo.keys()):
+                for d1_s, d2_s in by_mo[ym]:
+                    if f"{d1_s}~{d2_s}" not in seen:
+                        add_win(d1_s, d2_s)
+                        break
+            for ym in sorted(by_mo.keys()):
+                for d1_s, d2_s in by_mo[ym]:
+                    add_win(d1_s, d2_s)
+        except Exception as e:
+            print(f"[WARN] Could not read serpapi_snapshot.json windows: {e}")
+
+    return out
+
+
+def collect_extra_samples(cities_dict: dict, today: date, default_win: str, max_windows: int = 10):
+    windows = build_popular_sample_windows(today, default_win, max_windows=max_windows)
+    jobs = []
+    for cd, hotels in cities_dict.items():
+        if not isinstance(hotels, list) or not hotels:
+            continue
+        sorted_h = sorted([h for h in hotels if h.get("key") and h.get("min_usd", 0) > 0], key=lambda x: x["min_usd"])
+        reps = pick_stratified(sorted_h, 5)
+        for d1, d2 in windows:
+            wk = f"{d1}~{d2}"
+            for h in reps:
+                jobs.append((wk, d1, d2, h["key"]))
+
+    print(f"Collecting stratified 5-hotel samples across {len(windows)} popular windows ({len(jobs)} Xotelo calls)...")
+    samples_by_win = {f"{d1}~{d2}": {} for d1, d2 in windows}
+    ok_cnt = 0
+    sold_cnt = 0
+    err_cnt = 0
+    t0 = time.perf_counter()
+
+    def run_one(job):
+        wk, d1, d2, hkey = job
+        st, clean = get_rates_status(hkey, d1, d2)
+        return wk, hkey, st, clean
+
+    # Cap at 8 workers so data.xotelo.com does not queue/throttle
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        futs = [ex.submit(run_one, j) for j in jobs]
+        for fut in as_completed(futs):
+            wk, hkey, st, clean = fut.result()
+            if st == "ok" and clean:
+                samples_by_win[wk][hkey] = [round(clean[0]["usd"], 1), str(clean[0]["ota"] or "OTA")[:24]]
+                ok_cnt += 1
+            elif st == "sold":
+                samples_by_win[wk][hkey] = 0
+                sold_cnt += 1
+            else:
+                err_cnt += 1
+
+    # Drop any completely empty windows
+    samples_by_win = {wk: mp for wk, mp in samples_by_win.items() if mp}
+    elapsed = time.perf_counter() - t0
+    print(f"  [SAMPLES DONE] {len(samples_by_win)} windows in {elapsed:.1f}s | ok={ok_cnt}, sold={sold_cnt}, err={err_cnt}")
+    return samples_by_win
 
 
 def collect_city(code: str, name: str, loc_key: str, chk_in: str, chk_out: str, usd_krw: float):
@@ -224,6 +346,25 @@ def collect_city(code: str, name: str, loc_key: str, chk_in: str, chk_out: str, 
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--samples-only", action="store_true", help="Reuse existing city hotel directory and refresh only extra popular-date samples")
+    ap.add_argument("--max-windows", type=int, default=10, help="Number of extra popular windows to pre-collect (default 10)")
+    args = ap.parse_args()
+
+    today_kst = NOW_KST.date()
+    if args.samples_only and OUT_PATH.exists():
+        result = json.loads(OUT_PATH.read_text(encoding="utf-8"))
+        chk_in = result.get("meta", {}).get("chk_in", "")
+        chk_out = result.get("meta", {}).get("chk_out", "")
+        default_win = f"{chk_in}~{chk_out}" if (chk_in and chk_out) else ""
+        samples = collect_extra_samples(result.get("cities", {}), today_kst, default_win, max_windows=args.max_windows)
+        result["samples_by_win"] = samples
+        result.setdefault("meta", {})["sample_wins"] = sorted(samples.keys())
+        result["meta"]["sample_collected_at"] = NOW_KST.strftime("%Y-%m-%d %H:%M KST")
+        OUT_PATH.write_text(json.dumps(result, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        print(f"Updated {OUT_PATH} with {len(samples)} extra sample windows ({OUT_PATH.stat().st_size:,} bytes).")
+        return
+
     fx = get_fx_rates()
     usd_krw = fx["usd_krw"]
     # Match app default window (defaultDatesForMonth: today+3 ~ today+6)
@@ -231,6 +372,7 @@ def main():
     co_dt = ci_dt + timedelta(days=3)
     chk_in = ci_dt.strftime("%Y-%m-%d")
     chk_out = co_dt.strftime("%Y-%m-%d")
+    default_win = f"{chk_in}~{chk_out}"
 
     print(f"Collecting live multi-OTA hotel rates for 13 cities ({chk_in} ~ {chk_out}), USD={usd_krw:.2f} KRW...")
     result = {
@@ -251,10 +393,15 @@ def main():
             cd, hotels = fut.result()
             result["cities"][cd] = hotels
 
+    samples = collect_extra_samples(result["cities"], today_kst, default_win, max_windows=args.max_windows)
+    result["samples_by_win"] = samples
+    result["meta"]["sample_wins"] = sorted(samples.keys())
+    result["meta"]["sample_collected_at"] = NOW_KST.strftime("%Y-%m-%d %H:%M KST")
+
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    OUT_PATH.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    OUT_PATH.write_text(json.dumps(result, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     total_h = sum(len(v) for v in result["cities"].values())
-    print(f"Saved {OUT_PATH} ({total_h} hotels across {len(result['cities'])} cities).")
+    print(f"Saved {OUT_PATH} ({total_h} hotels across {len(result['cities'])} cities + {len(samples)} extra windows, {OUT_PATH.stat().st_size:,} bytes).")
 
 
 if __name__ == "__main__":

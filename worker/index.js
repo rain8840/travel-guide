@@ -26,7 +26,7 @@ const CACHE_TTL_SEC = 21600;       // 6 hours — flights, hotels, hotel-detail
 const EXPLORE_TTL_SEC = 43200;     // 12 hours — google_travel_explore & google_events
 const PLACES_TTL_SEC = 86400;      // 24 hours — google_maps places & reviews
 const EMPTY_CACHE_TTL_SEC = 10800; // 3 hours — valid empty results (e.g. seasonal no-flight routes)
-const XOTELO_TTL_SEC = 1800;       // 30 min — Xotelo free multi-OTA rates (0 SerpApi credits)
+const XOTELO_TTL_SEC = 10800;      // 3 hours — Xotelo free multi-OTA rates (0 SerpApi credits)
 const YEOGI_TTL_SEC = 900;         // 15 min — Yeogi direct detail page (0 SerpApi credits)
 const SERP_BASE = 'https://serpapi.com/search.json';
 const ENDPOINTS = ['flights', 'hotels', 'hotel-detail', 'explore', 'places', 'events', 'reviews'];
@@ -222,7 +222,7 @@ export default {
       return jsonResp({
         ok: true,
         service: 'travel-guide-live-proxy',
-        version: '3.1',
+        version: '3.2',
         hasKey: Boolean(env && env.SERPAPI_KEY),
         cacheTtlSec: CACHE_TTL_SEC,
         endpoints: ENDPOINTS,

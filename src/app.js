@@ -200,6 +200,7 @@
   const OVS_COSTS = D.ovs_costs || {};
   const OVS_HOTELS = D.ovs_hotels || {};
   const OVS_HOTELS_META = D.ovs_hotels_meta || {};
+  const OVS_HOTELS_SAMPLES = D.ovs_hotels_samples || {};
   const OVS_SPOTS_DATA = D.ovs_spots || {};
   const TTANG_DATA = D.ttang_flights || { meta: {}, deals: [] };
   const TTANG_DEALS = Array.isArray(TTANG_DATA.deals) ? TTANG_DATA.deals : [];
@@ -264,8 +265,8 @@
   const LIVE_FREE_EPS_LS = 'tg_live_free_eps_v1';
   const LIVE_FREE_TTL_MS = 15 * 60 * 1000;
   const VERIFY_STAY_LS = 'tg_verify_stay_v1';
-  const VERIFY_STAY_TTL_MS = 20 * 60 * 1000;
-  const VERIFY_STAY_MAX = 600;
+  const VERIFY_STAY_TTL_MS = 60 * 60 * 1000;
+  const VERIFY_STAY_MAX = 1000;
   const verifyStayMem = new Map();
   const verifyStayInflight = new Map();
   let _verifyStayStoreRaw = null;
@@ -1447,10 +1448,18 @@
       _xotBundleCache = { domMap, domWin, domDate, ovsMap, ovsWin, ovsDate };
     }
     const today = getTodayKstStr();
+    const yest = addDays(today, -1);
     const win = `${d1}~${d2}`;
     let rec = null;
-    if (_xotBundleCache.domWin === win && _xotBundleCache.domDate === today) rec = _xotBundleCache.domMap.get(hkey) || null;
-    if (!rec && _xotBundleCache.ovsWin === win && _xotBundleCache.ovsDate === today) rec = _xotBundleCache.ovsMap.get(hkey) || null;
+    if (_xotBundleCache.domWin === win && (_xotBundleCache.domDate === today || _xotBundleCache.domDate === yest)) rec = _xotBundleCache.domMap.get(hkey) || null;
+    if (!rec && _xotBundleCache.ovsWin === win && (_xotBundleCache.ovsDate === today || _xotBundleCache.ovsDate === yest)) rec = _xotBundleCache.ovsMap.get(hkey) || null;
+    if (!rec && OVS_HOTELS_SAMPLES && OVS_HOTELS_SAMPLES[win] && Object.prototype.hasOwnProperty.call(OVS_HOTELS_SAMPLES[win], hkey)) {
+      const sv = OVS_HOTELS_SAMPLES[win][hkey];
+      if (sv === 0) return { ok: true, fromBundle: true, key: hkey, d1, d2, available: false, rates: [] };
+      if (Array.isArray(sv) && Number(sv[0]) > 0) {
+        return { ok: true, fromBundle: true, key: hkey, d1, d2, available: true, rates: [{ ota: String(sv[1] || 'OTA'), code: '', usd: Number(sv[0]), taxUsd: 0 }] };
+      }
+    }
     if (!rec) return null;
     const rawOtas = Array.isArray(rec.otas) && rec.otas.length ? rec.otas : (rec.min_usd > 0 ? [{ ota: rec.best_ota || 'OTA', usd: rec.min_usd }] : []);
     const rates = rawOtas.filter((r) => r && r.ota && Number(r.usd) > 0).map((r) => ({ ota: r.ota, code: r.code || '', usd: Number(r.usd), taxUsd: Number(r.taxUsd) || 0 }));
@@ -5222,6 +5231,15 @@
           item._checked = true;
           if (!isHostel) checkedCount++;
           if (xPrice > 0) exact.push({ ...item, _pn: xPrice, _src: 'xot_bundle' });
+        } else if (hkey && OVS_HOTELS_SAMPLES && OVS_HOTELS_SAMPLES[winKey] && Object.prototype.hasOwnProperty.call(OVS_HOTELS_SAMPLES[winKey], hkey)) {
+          const sv = OVS_HOTELS_SAMPLES[winKey][hkey];
+          item._checked = true;
+          if (!isHostel) checkedCount++;
+          if (Array.isArray(sv) && Number(sv[0]) > 0) {
+            exact.push({ ...item, _pn: Math.round((Number(sv[0]) * usdKrw) / 100) * 100, _src: 'xot_sample' });
+          } else if (sv === 0 && !isHostel) {
+            soldOutCount++;
+          }
         }
         if (refPn > 0) fallback.push({ ...item, _pn: refPn, _win: refWin });
         if (!isHostel && hkey) {
@@ -5264,7 +5282,7 @@
       && !isDefaultBundled
       && uncheckedVerifiable > 0
       && exactFiltered.pool.length < 5
-      && !(checkedCount >= 7 && exactFiltered.pool.length >= 3)
+      && !(checkedCount >= 5 && exactFiltered.pool.length >= 3)
     );
     const isExactDate = exactFiltered.pool.length > 0;
     const allSoldOut = !isExactDate && soldOutCount > 0 && !needsLiveMedian;
@@ -5298,7 +5316,15 @@
     return out;
   }
 
-  function pickMedianSampleStays(isDom, id, d1, d2, pax, freeEps, targetCount = 7, includeAllXot = false) {
+  function orderMedianFirst(arr) {
+    if (arr.length <= 2) return arr.slice();
+    const mid = Math.floor(arr.length / 2);
+    const out = [arr[mid]];
+    for (let i = 0; i < arr.length; i++) if (i !== mid) out.push(arr[i]);
+    return out;
+  }
+
+  function pickMedianSampleStays(isDom, id, d1, d2, pax, freeEps, targetCount = 5, includeAllXot = false) {
     const canY = isDom && freeEps.includes('yeogi');
     const canX = freeEps.includes('xotelo');
     if (!canY && !canX) return [];
@@ -5332,14 +5358,14 @@
     if (cityMedianInflight.has(doneKey)) return cityMedianInflight.get(doneKey);
 
     const task = (async () => {
-      const picks1 = pickMedianSampleStays(isDom, id, d1, d2, p, freeEps, 7, false);
+      const picks1 = orderMedianFirst(pickMedianSampleStays(isDom, id, d1, d2, p, freeEps, 5, false));
       let anyOk = false;
       let aborted = false;
       let lastNotifiedCnt = collectCityStayPrices(isDom, id, d1, d2, p).exactPool.length;
       const notifyIfReady = () => {
         if (typeof onProgress !== 'function' || !isAlive()) return;
         const curCnt = collectCityStayPrices(isDom, id, d1, d2, p).exactPool.length;
-        if (curCnt >= 3 && curCnt > lastNotifiedCnt) {
+        if (curCnt >= 1 && curCnt > lastNotifiedCnt) {
           lastNotifiedCnt = curCnt;
           try { onProgress(); } catch (_) {}
         }
@@ -5615,15 +5641,20 @@
       const bun = isDom ? getDomValueBundle(id, win.nights, win.pax) : getCityValueBundle(id, win.ym, win.nights, win.pax);
       if (bun.needsLiveMedian) {
         seen.add(spec);
-        targets.push({ tp, id, isDom, hasExact: bun.isExactDate, doneKey: `${base}|${tp}|${id}|${win.d1}|${win.d2}|${win.pax}`, anyOk: false, aborted: false, lastCnt: bun.isExactDate ? bun.stayCount : 0 });
+        const isNo1 = el.dataset.budgetRole === 'no1';
+        targets.push({ tp, id, isDom, isNo1, hasExact: bun.isExactDate, doneKey: `${base}|${tp}|${id}|${win.d1}|${win.d2}|${win.pax}`, anyOk: false, aborted: false, lastCnt: bun.isExactDate ? bun.stayCount : 0 });
       }
     }
     if (!targets.length) return;
+    // Always prioritize AI PICK hero banner first
+    targets.sort((a, b) => (b.isNo1 ? 1 : 0) - (a.isNo1 ? 1 : 0));
     for (const t of targets) {
       if (!t.hasExact) patchBudgetCityDom(mainEl, t.tp, t.id, true);
     }
-    await new Promise((r) => setTimeout(r, 100));
-    if (!isAlive()) return;
+    if (!targets[0].isNo1) {
+      await new Promise((r) => setTimeout(r, 80));
+      if (!isAlive()) return;
+    }
     const freeEps = await ensureWorkerFreeEndpoints();
     if (!isAlive()) return;
     if (!freeEps.length) {
@@ -5631,21 +5662,28 @@
       return;
     }
 
-    // Two-wave breadth-first hydration: Wave 1 fetches 3 core stratified stays (low/mid/high) for ALL visible cities
-    // so every card displays an exact-date median in 1 round-trip; Wave 2 refines each city to the full 7-stay sample.
-    const wave1 = [];
+    // Two-wave median-first breadth-first hydration (5 stays/city instead of 7 -> 29% fewer calls):
+    // AI PICK's 3 core stays run first; then every other city's median stay, then low/high, then Wave 2 (2 extra).
+    const wave1Mid = [];
+    const wave1Rest = [];
     const wave2 = [];
+    const no1Jobs = [];
     for (const t of targets) {
-      const picks = pickMedianSampleStays(t.isDom, t.id, win.d1, win.d2, win.pax, freeEps, 7, false);
+      const picks = pickMedianSampleStays(t.isDom, t.id, win.d1, win.d2, win.pax, freeEps, 5, false);
       t.totalPicks = picks.length;
       if (!picks.length) {
         cityMedianDone.set(t.doneKey, Date.now());
         patchBudgetCityDom(mainEl, t.tp, t.id, false);
         continue;
       }
-      const core = pickStratified(picks, Math.min(3, picks.length));
+      const core = orderMedianFirst(pickStratified(picks, Math.min(3, picks.length)));
       const coreSet = new Set(core);
-      for (const st of core) wave1.push({ t, st });
+      if (t.isNo1) {
+        for (const st of core) no1Jobs.push({ t, st });
+      } else {
+        if (core[0]) wave1Mid.push({ t, st: core[0] });
+        for (let i = 1; i < core.length; i++) wave1Rest.push({ t, st: core[i] });
+      }
       for (const st of picks) if (!coreSet.has(st)) wave2.push({ t, st });
     }
 
@@ -5658,16 +5696,15 @@
       if (r && typeof r.available === 'boolean') t.anyOk = true;
       if (!isAlive()) { t.aborted = true; return; }
       const curCnt = collectCityStayPrices(t.isDom, t.id, win.d1, win.d2, win.pax).exactPool.length;
-      if (curCnt >= 3 && curCnt > t.lastCnt) {
+      if (curCnt >= 1 && curCnt > t.lastCnt) {
         t.lastCnt = curCnt;
         patchBudgetCityDom(mainEl, t.tp, t.id, false);
         patchBudgetFoldSubs(mainEl);
       }
     };
 
-    // Single flat breadth-first queue ([...wave1, ...wave2]) so fast slots never idle waiting on 1 slow hotel.
-    // Cap Xotelo concurrency at 9 (tested sweet spot; >=15 triggers upstream queuing on data.xotelo.com).
-    const allJobs = [...wave1, ...wave2];
+    // Single flat queue; cap Xotelo concurrency at 9 (>=15 triggers upstream queuing on data.xotelo.com).
+    const allJobs = [...no1Jobs, ...wave1Mid, ...wave1Rest, ...wave2];
     const hasXot = allJobs.some(({ t, st }) => !t.isDom || !st.yid);
     if (allJobs.length) await runPool(allJobs, hasXot ? 9 : 12, execJob);
     if (!isAlive()) return;
@@ -9381,7 +9418,7 @@
       </div>
       <div class="card" style="display:flex;flex-direction:column;gap:8px;font-size:12px;line-height:1.5;color:var(--ink-2);">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v7.2</span></div>
+          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v7.3</span></div>
           <button class="mini-btn" id="btnForceReload" type="button">🔄 최신 버전 새로고침</button>
         </div>
         <div style="font-size:11.3px;color:var(--muted);">
@@ -9408,7 +9445,7 @@
               • 6개월 항공: ${esc((sm.months || []).join(', ') || '-')} (${Number(sm.window_count) || 0}구간 · ${Number(sm.fare_count) || 0}건)<br>
               • 과거 시드: ${esc(D.meta?.at || '-')} / 땡처리: ${esc(TTANG_DATA.meta?.at || '-')}<br>
               • 여기어때: ${Number(YEOGI_LIVE.meta?.verified_count || 0)}곳 (${esc(YEOGI_LIVE.meta?.collected_at || '-')})<br>
-              • 해외 숙소: ${esc(OVS_HOTELS_META.collected_at || '-')} / 국내 숙소: ${esc(DOM_LIVE.meta?.collected_at || '-')}
+              • 해외 숙소: ${esc(OVS_HOTELS_META.collected_at || '-')} (사전 표본 ${Object.keys(OVS_HOTELS_SAMPLES || {}).length}구간) / 국내 숙소: ${esc(DOM_LIVE.meta?.collected_at || '-')}
             </div>
           </div>
         `;
@@ -14544,11 +14581,89 @@
       return;
     }
     const d2 = addDays(start, nights);
-    await runPool(targets, 3, async (r) => {
-      if (!isAlive()) return;
-      await hydrateCityMedian(r.tp === 'dom', r.id, start, d2, pax, freeEps, { isAlive });
-    });
+    const base = getLiveProxyUrl();
+    const resWinMd = fmtWinMd(start, d2);
+    const wave1Mid = [];
+    const wave1Rest = [];
+    const wave2 = [];
+    const cityStates = [];
+    for (const r of targets) {
+      const isDom = r.tp === 'dom';
+      const picks = pickMedianSampleStays(isDom, r.id, start, d2, pax, freeEps, 5, false);
+      const stObj = { tp: r.tp, id: r.id, isDom, doneKey: `${base}|${r.tp}|${r.id}|${start}|${d2}|${pax}`, totalPicks: picks.length, anyOk: false, aborted: false, lastCnt: 0, ready: false };
+      cityStates.push(stObj);
+      if (!picks.length) {
+        cityMedianDone.set(stObj.doneKey, Date.now());
+        stObj.ready = true;
+        continue;
+      }
+      const core = orderMedianFirst(pickStratified(picks, Math.min(3, picks.length)));
+      const coreSet = new Set(core);
+      if (core[0]) wave1Mid.push({ t: stObj, st: core[0] });
+      for (let i = 1; i < core.length; i++) wave1Rest.push({ t: stObj, st: core[i] });
+      for (const st of picks) if (!coreSet.has(st)) wave2.push({ t: stObj, st });
+    }
+    const allJobs = [...wave1Mid, ...wave1Rest, ...wave2];
+    let doneJobs = 0;
+    const updateHint = () => {
+      const hint = $('#obLiveHint');
+      if (!hint || !isAlive()) return;
+      const readyCnt = cityStates.filter((c) => c.ready).length;
+      hint.textContent = `⏳ 선택일(${resWinMd}) 숙소 확인 중… ${readyCnt}/${cityStates.length}도시 (${doneJobs}/${allJobs.length}곳)`;
+    };
+    const patchCardInPlace = (t) => {
+      const shell = $('#onboardOverlay');
+      if (!shell) return;
+      const targetKey = `${t.tp}:${t.id}`;
+      const card = Array.from(shell.querySelectorAll('.ob-res-card')).find((el) => el.dataset.wresCity === targetKey);
+      if (!card) return;
+      const cand = computeWizTop5(25).find((x) => x.tp === t.tp && x.id === t.id);
+      if (!cand || !(cand.price > 0)) return;
+      const isTop3 = card.classList.contains('rank-1') || card.classList.contains('rank-2') || card.classList.contains('rank-3');
+      const pxEl = card.querySelector('[data-wres-px]');
+      const subEl = card.querySelector('[data-wres-sub]');
+      const brkEl = card.querySelector('[data-wres-brk]');
+      if (pxEl) {
+        pxEl.textContent = `${cand.isExactDate ? '' : '참고 '}${fmtWon(cand.price)}`;
+        pxEl.style.color = cand.budgetStatus === 'over' ? 'var(--muted)' : (isTop3 ? '#f59e0b' : 'var(--brand)');
+      }
+      if (subEl) {
+        subEl.textContent = `1인·${nights}박 (${cand.isExactDate ? (cand.winMd || resWinMd) : `숙소 ${cand.sampleWinMd || '표본'} 참고`})`;
+      }
+      if (brkEl) {
+        const bp = [];
+        if (cand.flight > 0) bp.push(`✈${fmtMan(cand.flight)}`);
+        if (cand.stayPP > 0) bp.push(`🏨${fmtMan(cand.stayPP)}`);
+        if (cand.foodPP > 0) bp.push(`🍽${fmtMan(cand.foodPP)}`);
+        brkEl.textContent = bp.length ? `${bp.join(' · ')}${cand.tp === 'dom' ? (cand.id === '제주' ? ' · 항공별도' : ' · 교통별도') : ''}` : '';
+      }
+    };
+    updateHint();
+    const hasXot = allJobs.some(({ t, st }) => !t.isDom || !st.yid);
+    // Flat pool capped at 8 for Xotelo (prevents old 3x5=15 upstream queueing)
+    if (allJobs.length) {
+      await runPool(allJobs, hasXot ? 8 : 12, async ({ t, st }) => {
+        if (!isAlive()) { t.aborted = true; return; }
+        const r = await verifyOneStaySpan({
+          yeogiId: st.yid, hotelKey: st.hkey, d1: start, d2, pax,
+          freeEps, allowBundled: true, fastYeogiFirst: true, xotTimeoutMs: 12000,
+        });
+        doneJobs++;
+        if (r && typeof r.available === 'boolean') t.anyOk = true;
+        if (!isAlive()) { t.aborted = true; return; }
+        const curCnt = collectCityStayPrices(t.isDom, t.id, start, d2, pax).exactPool.length;
+        if (curCnt >= 1 && curCnt > t.lastCnt) {
+          t.lastCnt = curCnt;
+          t.ready = true;
+          patchCardInPlace(t);
+        }
+        updateHint();
+      });
+    }
     if (!isAlive()) return;
+    for (const t of cityStates) {
+      if (!t.aborted && (t.anyOk || !t.totalPicks)) cityMedianDone.set(t.doneKey, Date.now());
+    }
     _wizCanHydrate = false;
     const fresh = computeWizTop5(5);
     saveWizResultFromTop5(fresh);
@@ -15252,9 +15367,9 @@
           if (r.flight > 0) brkParts.push(`✈${fmtMan(r.flight)}`);
           if (r.stayPP > 0) brkParts.push(`🏨${fmtMan(r.stayPP)}`);
           if (r.foodPP > 0) brkParts.push(`🍽${fmtMan(r.foodPP)}`);
-          const brkLine = brkParts.length ? `<div style="font-size:10px;color:var(--muted);margin-top:-2px;">${brkParts.join(' · ')}${r.tp === 'dom' ? (r.id === '제주' ? ' · 항공별도' : ' · 교통별도') : ''}</div>` : '';
+          const brkLine = brkParts.length ? `<div data-wres-brk style="font-size:10px;color:var(--muted);margin-top:-2px;">${brkParts.join(' · ')}${r.tp === 'dom' ? (r.id === '제주' ? ' · 항공별도' : ' · 교통별도') : ''}</div>` : '<div data-wres-brk style="font-size:10px;color:var(--muted);margin-top:-2px;"></div>';
           return `
-            <div class="ob-res-card ${isTop3 ? `rank-${i + 1}` : ''}">
+            <div class="ob-res-card ${isTop3 ? `rank-${i + 1}` : ''}" data-wres-city="${esc(`${r.tp}:${r.id}`)}">
               <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
                 <div style="min-width:0;">
                   <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:3px;">
@@ -15265,8 +15380,8 @@
                   <div style="font-size:${isTop3 ? 17 : 15}px;font-weight:900;line-height:1.25;">${esc(r.flag)} ${esc(r.name)} <small style="font-size:11.5px;color:var(--muted);font-weight:700;">${esc(r.sub)}</small></div>
                 </div>
                 <div style="text-align:right;flex:none;">
-                  <div style="font-size:${isTop3 ? 16 : 14}px;font-weight:900;color:${r.budgetStatus === 'over' ? 'var(--muted)' : (isTop3 ? '#f59e0b' : 'var(--brand)')};">${r.price > 0 ? `${r.isExactDate ? '' : '참고 '}${fmtWon(r.price)}` : '실시간 조회'}</div>
-                  <div style="font-size:9.5px;color:var(--muted);">${esc(pxSub)}</div>
+                  <div data-wres-px style="font-size:${isTop3 ? 16 : 14}px;font-weight:900;color:${r.budgetStatus === 'over' ? 'var(--muted)' : (isTop3 ? '#f59e0b' : 'var(--brand)')};">${r.price > 0 ? `${r.isExactDate ? '' : '참고 '}${fmtWon(r.price)}` : '실시간 조회'}</div>
+                  <div data-wres-sub style="font-size:9.5px;color:var(--muted);">${esc(pxSub)}</div>
                 </div>
               </div>
               <div style="font-size:12px;color:var(--ink-2);line-height:1.4;">“${esc(r.line)}”</div>

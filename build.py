@@ -96,6 +96,7 @@ def build():
     seed["ovs_costs_meta"] = ovs_costs["meta"]
     seed["ovs_hotels"] = ovs_hotels.get("cities", {})
     seed["ovs_hotels_meta"] = ovs_hotels.get("meta", {})
+    seed["ovs_hotels_samples"] = ovs_hotels.get("samples_by_win", {})
     seed["dom_hotels_live"] = dom_hotels
     seed["travel_extras"] = travel_extras
     seed["ttang_flights"] = ttang_flights
