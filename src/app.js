@@ -801,11 +801,11 @@
           <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px;">
             ${ap ? `
               <a class="btn primary sm" href="${linkNaverFlights(ap, start, end)}" target="_blank" rel="noopener noreferrer" style="justify-content:center;">네이버 항공권 ↗</a>
-              <a class="btn soft sm" href="${linkSkyscanner(ap, start, end)}" target="_blank" rel="noopener noreferrer" style="justify-content:center;">스카이스캐너 ↗</a>
-              <a class="btn sm" href="${linkGoogleFlights(ap, start, end)}" target="_blank" rel="noopener noreferrer" style="justify-content:center;">구글 항공 ↗</a>
+              <a class="btn soft sm" href="${linkGoogleFlights(ap, start, end)}" target="_blank" rel="noopener noreferrer" style="justify-content:center;">구글 항공 ↗</a>
               <a class="btn sm" href="${linkKayak(ap, start, end)}" target="_blank" rel="noopener noreferrer" style="justify-content:center;">카약 ↗</a>
+              <a class="btn sm" href="${linkSkyscanner(ap, start, end)}" target="_blank" rel="noopener noreferrer" style="justify-content:center;">스카이스캐너 ↗</a>
             ` : `
-              <a class="btn primary sm" href="https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights to ${qEn} on ${start} through ${end}`)}" target="_blank" rel="noopener noreferrer" style="justify-content:center;">구글 항공 ↗</a>
+              <a class="btn primary sm" href="https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights to ${qEn} from ICN on ${start} through ${end} for ${Math.max(1, Number(S.pax) || 1)} ${Number(S.pax) === 1 ? 'adult' : 'adults'}`)}&hl=ko&gl=KR&curr=KRW" target="_blank" rel="noopener noreferrer" style="justify-content:center;">구글 항공 ↗</a>
               <a class="btn soft sm" href="https://flight.naver.com/" target="_blank" rel="noopener noreferrer" style="justify-content:center;">네이버 항공권 ↗</a>
             `}
           </div>
@@ -1525,7 +1525,7 @@
           return {
             date: b.nd,
             nights: curNights,
-            text: `💡 추천: ${fmtDateShort(b.nd)} 출발 (${dir}) · 항공 캐시 ${fmtMan(b.save)}↓`,
+            text: `💡 참고: ${fmtDateShort(b.nd)} 출발 (${dir}) · 과거 캐시 ${fmtMan(b.save)}↓ (실시간 확인 필요)`,
           };
         }
       }
@@ -1595,13 +1595,17 @@
     const f = (s) => s.replace(/-/g, '').slice(2);
     return `https://www.skyscanner.co.kr/transport/flights/${dp}/${ap}/${f(d1)}/${f(d2)}/?adultsv2=${pax}`;
   }
-  function linkGoogleFlights(code, d1, d2) {
-    const ap = AIRPORT_MAP[code] || code;
-    return `https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights to ${ap} from ICN on ${d1} through ${d2}`)}`;
+  function linkGoogleFlights(code, d1, d2, pax = S.pax, dep = 'ICN') {
+    const ap = (AIRPORT_MAP[code] || code).toUpperCase();
+    const dp = String(dep || 'ICN').toUpperCase();
+    const n = Math.max(1, Number(pax) || 1);
+    return `https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights to ${ap} from ${dp} on ${d1} through ${d2} for ${n} ${n === 1 ? 'adult' : 'adults'}`)}&hl=ko&gl=KR&curr=KRW`;
   }
-  function linkKayak(code, d1, d2) {
-    const ap = AIRPORT_MAP[code] || code;
-    return `https://www.kayak.co.kr/flights/ICN-${ap}/${d1}/${d2}`;
+  function linkKayak(code, d1, d2, pax = S.pax, dep = 'ICN') {
+    const ap = (AIRPORT_MAP[code] || code).toUpperCase();
+    const dp = String(dep || 'ICN').toUpperCase();
+    const n = Math.max(1, Number(pax) || 1);
+    return `https://www.kayak.co.kr/flights/${dp}-${ap}/${d1}/${d2}/${n}adults?currency=KRW`;
   }
   function linkBooking(query, d1, d2, pax = S.pax) {
     return `https://www.booking.com/searchresults.ko.html?ss=${encodeURIComponent(query)}&checkin=${d1}&checkout=${d2}&group_adults=${pax}&no_rooms=${Math.ceil(pax / 2)}&selected_currency=KRW`;
@@ -1751,7 +1755,8 @@
 
   function getMonthFares(code, ym) {
     const rows = (D.fares && D.fares[ym] && D.fares[ym][code]) || [];
-    return rows.filter((r) => Array.isArray(r) && r.length >= 2 && typeof r[1] === 'number' && r[1] > 0);
+    const today = getTodayKstStr();
+    return rows.filter((r) => Array.isArray(r) && r.length >= 2 && typeof r[1] === 'number' && r[1] > 0 && String(r[0]) >= today);
   }
 
   function getCityFareSummary(code, ym, targetDate = S.date) {
@@ -1772,7 +1777,7 @@
         exact = true;
       } else {
         // Nearest date within collected rows
-        const target = new Date(S.date).getTime();
+        const target = new Date(targetDate).getTime();
         let best = rows[0];
         let bestDiff = Math.abs(new Date(rows[0][0]).getTime() - target);
         for (const r of rows) {
@@ -2312,7 +2317,7 @@
         const ap = AIRPORT_MAP[code] || code;
         if (`${c.name} ${c.country} ${code} ${ap} ${c.tagline}`.toLowerCase().includes(q)) {
           const fs = getCityFareSummary(code, S.month);
-          byK.ovs.items.push({ badge: fs.picked ? fmtMan(fs.picked) + '~' : '상세', label: `${c.flag} ${c.name} (${c.country})`, sub: WIT[code] || c.tagline, action: () => { closeModal(); openDetail('ovs', code); } });
+          byK.ovs.items.push({ badge: '정밀 · 상세', label: `${c.flag} ${c.name} (${c.country})`, sub: WIT[code] || c.tagline, action: () => { closeModal(); openDetail('ovs', code); } });
         }
         for (const fd of ((D.ovs_food && D.ovs_food[code]) || [])) {
           if (`${fd.name} ${fd.local} ${fd.menu} ${fd.area} ${fd.award} ${fd.cat}`.toLowerCase().includes(q)) {
@@ -2641,7 +2646,7 @@
             <div class="no1-foot">
               <div class="no1-tags">
                 <span class="no1-tag">${no1.climate.ideal ? '☀ ' : ''}${no1.climate.tmax}°C · ${Math.round(no1.climate.rain)}mm</span>
-                <span class="no1-tag">숙소 표본·식비 추정</span>
+                <span class="no1-tag">항공 캐시·숙소 표본·추정</span>
               </div>
               <button class="no1-cta" data-no1-plan="ovs:${no1.code}" type="button">✨ AI가 다 해주는 일정</button>
             </div>
@@ -2778,7 +2783,7 @@
                     </div>
                     <div class="rec-price">
                       <strong>${fmtWon(r.fare.picked)}</strong>
-                      <span>${r.fare.pickedDate ? fmtDateShort(r.fare.pickedDate) + wxSlotHtml('ovs', r.code, r.fare.pickedDate, 'icon') + (S.date && !r.fare.exact ? ' 근접' : '') : ''}</span>
+                      <span>${esc((D.meta?.at || '').slice(5, 10))} 캐시 참고</span>
                     </div>
                   </div>
                 </div>
@@ -2852,7 +2857,7 @@
                   </div>
                   <div class="city-right">
                     <div class="price-main ${fare.picked ? 'brand' : 'muted'}">${fare.picked ? fmtWon(fare.picked) : '운임 미수집'}</div>
-                    ${fare.pickedDate ? `<div style="font-size:10.5px;color:var(--muted);">${fmtDateShort(fare.pickedDate)}${wxSlotHtml('ovs', code, fare.pickedDate, 'icon')}</div>` : ''}
+                    <div style="font-size:10px;color:var(--muted);">${fare.picked ? `${esc((D.meta?.at || '').slice(5, 10))} 캐시 참고` : '실시간 조회'}</div>
                   </div>
                 </div>
               `;
@@ -3087,7 +3092,7 @@
                       </div>
                       <div style="text-align:right;flex:none;">
                         <div style="font-size:12.5px;font-weight:800;color:var(--brand);white-space:nowrap;">${fSum.picked ? fmtWon(fSum.picked) : '상세'}</div>
-                        <div style="font-size:10px;color:var(--muted);">항공 왕복</div>
+                        <div style="font-size:9.5px;color:var(--muted);">캐시 참고</div>
                       </div>
                     </button>
                   `;
@@ -3681,11 +3686,12 @@
     const deepUrl = ttangDeepUrl(d);
     const gubunMatch = String(d.url || '').match(/[?&]gubun=([A-Z]+)/i);
     const gubun = gubunMatch ? gubunMatch[1].toUpperCase() : '';
+    const ttAtShort = esc((TTANG_DATA.meta?.at || '').slice(5, 16) || '수집시점');
     const altBook = gubun === 'VM'
-      ? { label: '모두투어 ↗', url: 'https://www.modetour.com/flights/discount-flight' }
+      ? { label: '모두투어 목록 ↗', url: 'https://www.modetour.com/flights/discount-flight' }
       : (gubun === 'VH'
-        ? { label: '하나투어 ↗', url: 'https://www.hanatour.com/trp/air/CHPC0AIR0233M200' }
-        : { label: '네이버 ↗', url: linkNaverFlights(d.app || d.arr, d.d1, d.d2, Math.max(S.pax || 1, d.mp || 1), d.dep || 'ICN') });
+        ? { label: '하나투어 목록 ↗', url: 'https://www.hanatour.com/trp/air/CHPC0AIR0233M200' }
+        : { label: '네이버 일반가 ↗', url: linkNaverFlights(d.app || d.arr, d.d1, d.d2, Math.max(S.pax || 1, d.mp || 1), d.dep || 'ICN') });
     const naverTtangUrl = linkNaverFlights(d.app || d.arr, d.d1, d.d2, Math.max(S.pax || 1, d.mp || 1), d.dep || 'ICN');
     const addPayload = esc(JSON.stringify({
       cat: 'flight',
@@ -3705,26 +3711,26 @@
           </div>
           <div>
             <div class="tt-price ${isReal ? '' : 'ok'}">${fmtWon(d.p)}</div>
-            ${saveTxt ? `<div class="tt-save">${saveTxt}</div>` : `<div style="font-size:9.5px;color:var(--muted);text-align:right;margin-top:2px;">1인 왕복 확정가</div>`}
+            <div style="font-size:9.3px;color:var(--muted);text-align:right;margin-top:2px;">수집 ${ttAtShort} 블록가</div>
           </div>
         </div>
         <div class="tt-badges">
-          <span class="tt-seat ${isLow ? 'low' : 'mid'}">🪑 잔여 ${d.s}석</span>
+          <span class="tt-seat ${isLow ? 'low' : 'mid'}">🪑 수집시 ${d.s}석</span>
           ${isLim ? `<span class="badge bad" style="font-size:10px;">⏰ ${dTag} 마감임박</span>` : `<span class="badge" style="font-size:10px;">${dTag}</span>`}
-          <span class="badge ${isReal ? 'good' : ''}" style="font-size:10px;">${isReal ? '확정 블록가' : '공동구매 블록'}</span>
+          <span class="badge ${isReal ? 'good' : ''}" style="font-size:10px;">${isReal ? '블록 특가(수집)' : '공동구매(수집)'}</span>
           ${d.bm ? `<span class="badge good" style="font-size:10px;">월최저 돌파</span>` : ''}
           ${d.mp > 1 ? `<span class="badge warn" style="font-size:10px;">${d.mp}인↑ 필수</span>` : ''}
           ${!d.m ? `<span class="badge" style="font-size:10px;">${esc(d.dep_ko)} 출발</span>` : ''}
         </div>
         <div style="font-size:10px;color:var(--muted);margin-top:-2px;">
-          📌 이동 후 표에서 <strong>${fmtDateShort(d.d1)} · ${d.s}석 · ${fmtWon(d.p)}</strong> 행 선택 (유류·제세 포함, 미끼 동적가 제외)
+          📌 위 가격은 <strong>원본(땡처리닷컴)</strong> 블록 기준이며(수집 ${ttAtShort}), 소진 시 매진될 수 있습니다. <strong>네이버 일반가</strong>는 일반 항공권이라 가격이 다릅니다.
         </div>
         <div class="tt-actions">
           ${d.app && slotIdx >= 0
             ? `<button class="btn primary sm" data-tt-pick="${slotIdx}" type="button" style="flex:1;min-width:108px;justify-content:center;padding:0 8px;">✨ 자동일정 짜기</button>`
-            : `<a class="btn primary sm" href="${esc(naverTtangUrl)}" target="_blank" rel="noopener noreferrer" style="flex:1;min-width:108px;justify-content:center;padding:0 8px;">네이버 항공 ↗</a>`}
+            : `<a class="btn primary sm" href="${esc(naverTtangUrl)}" target="_blank" rel="noopener noreferrer" style="flex:1;min-width:108px;justify-content:center;padding:0 8px;">네이버 일반가 ↗</a>`}
           <a class="btn soft sm" href="${esc(altBook.url)}" target="_blank" rel="noopener noreferrer">${altBook.label}</a>
-          <a class="btn sm" href="${esc(deepUrl)}" target="_blank" rel="noopener noreferrer" title="같은 Wi-Fi에서 Request rejected가 뜨면 5G/LTE로 전환하세요">원본 ↗</a>
+          <a class="btn sm" href="${esc(deepUrl)}" target="_blank" rel="noopener noreferrer" title="위 블록가 원본 · 같은 Wi-Fi에서 Request rejected가 뜨면 5G/LTE로 전환하세요">원본(블록) ↗</a>
           ${!d.app ? `<a class="btn sm" href="${esc(bonusStayUrl)}" target="_blank" rel="noopener noreferrer">🏨 숙소</a>` : ''}
           ${!compact && d.app ? `<button class="btn sm" data-add-plan="${addPayload}" type="button">+ 담기</button>` : ''}
         </div>
@@ -3780,7 +3786,7 @@
           ${meta.at ? `<span style="flex:none;align-self:flex-start;font-size:10px;font-weight:800;padding:3px 7px;border-radius:999px;background:rgba(255,255,255,.22);white-space:nowrap;">${meta.stale ? '⚠ 이전 ' : ''}${esc(meta.at.slice(5, 16))}</span>` : ''}
         </div>
         <div style="font-size:10.5px;opacity:.9;margin-top:6px;">
-          ${TTANG_DEALS.length ? `21일내 진짜 땡처리 <strong>${realSteals.length}건</strong> · 공동구매 특가 ${groupSteals.length}건 (하루 4회 자동 갱신) · 카드를 누르면 <strong>땡처리 확정가로 숙소·맛집까지 자동 편성!</strong>` : '수집 대기 중 · 1일 4회 자동 갱신되며 아래 10곳 바로가기에서 즉시 실시간 조회 가능합니다.'}
+          ${TTANG_DEALS.length ? `21일내 땡처리 <strong>${realSteals.length}건</strong> · 공동구매 특가 ${groupSteals.length}건 (하루 4회 자동 갱신 · 갱신 사이 소진/매진 가능)` : '수집 대기 중 · 1일 4회 자동 갱신되며 아래 10곳 바로가기에서 즉시 실시간 조회 가능합니다.'}
         </div>
         <div style="font-size:9.8px;opacity:.88;margin-top:5px;padding-top:5px;border-top:1px dashed rgba(255,255,255,.3);">
           ※ 공용 Wi-Fi에서 땡처리닷컴 <strong>Request rejected</strong>가 뜨면 5G/LTE로 전환하거나 카드 옆 <strong>모두투어·하나투어·네이버</strong> 버튼으로 확인하세요.
@@ -3824,7 +3830,7 @@
           </div>
         `}
         <div style="font-size:10.5px;color:var(--muted);margin-top:9px;line-height:1.45;">
-          ※ 날짜별 블록 확정가(fare_detail 표 직접 파싱)만 표시합니다. 예약 페이지 상단에 다른 비싼 날짜가 먼저 보일 수 있으니 반드시 표에서 <strong>해당 출발일 행</strong>을 선택하세요. 잔여석 소진 시 매진되며 수하물·취소 규정을 꼭 확인하세요.
+          ※ 수집 시점의 날짜별 블록가(fare_detail 표 직접 파싱)만 표시합니다. 갱신 사이(하루 4회) 소진·매진될 수 있으며, <strong>네이버 일반가</strong>는 일반 항공권이라 블록가와 다릅니다. 예약 페이지에서는 반드시 <strong>해당 출발일 행</strong>을 선택하세요.
         </div>
       ` : `
         <div class="empty-state" style="padding:22px 14px;">
@@ -3862,7 +3868,7 @@
       <div class="controls-bar">
         <div>
           <h2 class="sec-title" style="margin:0;">✈ 항공 특가 · 도시 비교</h2>
-          <p class="sec-sub" style="margin:2px 0 0;">ICN 출발 직항 1인 왕복 최저가 (아비아세일즈 캐시 · ${esc(D.meta?.at || '')})</p>
+          <p class="sec-sub" style="margin:2px 0 0;">ICN 출발 과거 캐시 참고 (${esc(D.meta?.at || '')} · 귀국일 미반영 · 실시간 아님)</p>
         </div>
         <div class="chip-strip">
           ${MONTHS.map((m) => `<button class="chip brand ${S.month === m ? 'active' : ''}" data-month="${m}" type="button">${fmtMonthKo(m)}</button>`).join('')}
@@ -3939,8 +3945,8 @@
         </thead>
         <tbody>
           <tr>
-            <td>왕복 운임</td>
-            ${cols.map((c) => `<td><strong style="color:var(--brand);">${c.fs.picked ? fmtWon(c.fs.picked) : '미수집'}</strong></td>`).join('')}
+            <td>과거 캐시 참고</td>
+            ${cols.map((c) => `<td><strong style="color:var(--brand);">${c.fs.picked ? fmtWon(c.fs.picked) : '미수집'}</strong><br><small style="color:var(--muted);">${esc((D.meta?.at || '').slice(5, 10))} 기준</small></td>`).join('')}
           </tr>
           <tr>
             <td>최저 날짜</td>
@@ -3963,8 +3969,8 @@
             ${cols.map((c) => `<td>${c.jpMin && c.jpMin < 9e9 ? fmtWon(c.jpMin) + '<br><small style="color:var(--muted);">라쿠텐</small>' : '<span style="color:var(--muted);">미수집</span>'}</td>`).join('')}
           </tr>
           <tr>
-            <td>예약 링크</td>
-            ${cols.map((c) => `<td><a class="btn sm soft" href="${linkSkyscanner(c.cd, c.d1, c.d2)}" target="_blank" rel="noopener noreferrer">항공 검색</a></td>`).join('')}
+            <td>실시간 조회</td>
+            ${cols.map((c) => `<td><a class="btn sm primary" href="${linkNaverFlights(c.cd, c.d1, c.d2)}" target="_blank" rel="noopener noreferrer">네이버 ↗</a></td>`).join('')}
           </tr>
         </tbody>
       </table>
@@ -4241,7 +4247,7 @@
     if (bd.foodEst > 0) estTags.push('식비');
     if (meta && meta.rentalIsEst && bd.transit > 0) estTags.push('렌터카');
     const rowAmt = (val) => `${fmtWon(pp(val))}${pax > 1 ? ` <span style="font-size:10px;color:var(--muted);font-weight:600;">(총 ${fmtWon(val)})</span>` : ''}`;
-    const ttBadge = (meta && meta.ttang) ? `<span class="badge bad" style="font-size:10px;">🔥 땡처리 확정가</span>` : '';
+    const ttBadge = (meta && meta.ttang) ? `<span class="badge bad" style="font-size:10px;">🔥 땡처리 (수집가)</span>` : '';
     const budgetBoxHtml = (S.plan.items.length || (meta && meta.stays && meta.stays.length)) ? `
       <div class="plan-budget-box">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:7px;">
@@ -4820,7 +4826,7 @@
         <h2 class="sec-title">📊 데이터 출처 및 수집 시각</h2>
       </div>
       <div class="notice">
-        <div><strong>앱 버전:</strong> v4.8 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
+        <div><strong>앱 버전:</strong> v4.9 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
         <div style="margin-top:4px;"><strong>원칙:</strong> 검증·수집된 가격과 공시 통계만 표시하며, 미수집 항목은 추정·보간하지 않고 '미수집'으로 표기합니다.</div>
         <div style="margin-top:6px;">
           • <strong>데이터 수집 시각:</strong> ${esc(D.meta?.at || '확인 불가')} ${liveApplied ? '(live.js 최신 자동갱신 적용됨)' : '(내장 검증 데이터 기준)'}<br>
@@ -4940,7 +4946,7 @@
             const dr = resolvePlanDraft({ tp: 'ovs', id, date: S.date || dd1, nights: S.nights, pax: S.pax, style: 'value', stayMode: 'auto' });
             const fEst = getFoodPerPaxDay('ovs', id, S.planFoodTier || 'normal') * S.pax * dr.days;
             const pp = Math.round((dr.collectedTotal + fEst) / Math.max(S.pax, 1));
-            const sub = `${pp > 0 ? `1인 약 ${fmtMan(pp)}원(참고)` : '실시간 계산'}${dr.flightTotal === 0 ? '(항공별도)' : ''} · 숙소 표본·식비 추정 · 자동저장`;
+            const sub = `${pp > 0 ? `1인 약 ${fmtMan(pp)}원(참고)` : '실시간 계산'}${dr.flightTotal === 0 ? '(항공별도)' : ''} · 캐시·표본·추정`;
             return `<button class="ai-plan-cta" id="btnDetailAutoPlan" type="button">
               <span class="ai-plan-cta-main">
                 <span class="ai-plan-cta-title">✨ ${esc(c.name)} ${S.nights}박 ${S.nights + 1}일</span>
@@ -5075,10 +5081,12 @@
     const locUnsupported = oi.cc === 'TW' || oi.cc === 'TH';
 
     let cells = '';
+    const todayKst = getTodayKstStr();
     for (let i = 0; i < firstDow; i++) cells += `<div class="cal-cell empty"></div>`;
     for (let day = 1; day <= lastDay; day++) {
       const ds = `${ymPrefix}-${String(day).padStart(2, '0')}`;
-      const p = fareMap.get(ds);
+      const isPast = ds < todayKst;
+      const p = isPast ? 0 : fareMap.get(ds);
       let cls = 'no-data';
       if (p) {
         if (p === fs.min) cls = 'is-min';
@@ -5090,14 +5098,15 @@
       const krH = krHolMap.get(ds);
       const locH = locHolMap.get(ds);
       const tipParts = [ds];
+      if (isPast) tipParts.push('지난 날짜');
       if (krH) tipParts.push(`한국: ${krH}`);
       if (locH) tipParts.push(`현지: ${locH}`);
       cells += `
-        <button class="cal-cell ${cls} ${isSel ? 'selected' : ''} ${krH ? 'is-kr-hol' : ''}" type="button" data-pick-date="${ds}" title="${esc(tipParts.join(' · '))}">
+        <button class="cal-cell ${cls} ${isSel ? 'selected' : ''} ${krH ? 'is-kr-hol' : ''}" type="button" ${isPast ? 'disabled style="opacity:.3;cursor:default;"' : `data-pick-date="${ds}"`} title="${esc(tipParts.join(' · '))}">
           ${krH ? '<span class="cal-hol-dot" aria-hidden="true"></span>' : ''}
           ${locH ? '<span class="cal-hol-dot local" aria-hidden="true"></span>' : ''}
-          <span class="cal-day-row"><span class="cal-day">${day}</span>${wxSlotHtml('ovs', code, ds, 'icon')}</span>
-          <span class="cal-fare">${p ? fmtMan(p) : '-'}</span>
+          <span class="cal-day-row"><span class="cal-day">${day}</span>${isPast ? '' : wxSlotHtml('ovs', code, ds, 'icon')}</span>
+          <span class="cal-fare">${isPast ? '지남' : (p ? fmtMan(p) : '-')}</span>
         </button>
       `;
     }
@@ -5122,24 +5131,32 @@
             </div>
             <div style="font-size:16.5px;font-weight:900;margin-top:4px;line-height:1.25;">${fmtDateShort(chosenDate)}${wxSlotHtml('ovs', code, chosenDate, 'mini')} → ${fmtDateShort(chosenEnd)}${wxSlotHtml('ovs', code, chosenEnd, 'mini')}</div>
           </div>
-          <div style="text-align:right;flex:none;">
-            <div style="font-size:10.5px;color:var(--muted);">${exactFare ? '1인 왕복 최저가 (캐시)' : (bestShownFare ? '근접일 최저가 (캐시)' : '캐시 운임 미수집')}</div>
-            <div style="font-size:20px;font-weight:900;color:var(--brand);line-height:1.15;">${bestShownFare ? fmtWon(bestShownFare) : '실시간 조회'}</div>
-          </div>
+          <a href="${linkNaverFlights(code, chosenDate, chosenEnd)}" target="_blank" rel="noopener noreferrer" style="text-align:right;flex:none;text-decoration:none;">
+            <div style="font-size:15px;font-weight:900;color:var(--brand);line-height:1.15;">실시간 확인 ↗</div>
+            <div style="font-size:10.5px;color:var(--muted);margin-top:2px;">성인 ${S.pax}명 · 왕복</div>
+          </a>
         </div>
-        ${exactTtang ? `<div style="margin-top:7px;padding:6px 9px;border-radius:10px;background:rgba(244,63,94,.12);border:1px solid rgba(244,63,94,.3);font-size:11px;font-weight:800;color:#fb7185;">🔥 같은 날 땡처리 확정가: ${esc(exactTtang.dep_ko)}→${esc(c.name)} ${fmtWon(exactTtang.p)} (${exactTtang.s}석 · ${exactTtang.n}박)</div>` : ''}
+        <div style="margin-top:7px;padding:6px 9px;border-radius:9px;background:var(--surface-pill);border:1px solid var(--line);font-size:10.5px;color:var(--muted);line-height:1.4;">
+          ${exactFare
+            ? `※ 과거 캐시 참고 (${esc((D.meta?.at || '').slice(0, 10))} 수집 · <strong>귀국일 미반영 · 실시간 아님</strong>): 1인 약 ${fmtMan(exactFare)}`
+            : (bestShownFare
+              ? `※ 과거 근접일 캐시 참고 (${fmtDateShort(chosenFs.pickedDate)} · ${esc((D.meta?.at || '').slice(0, 10))} 수집 · <strong>선택일 아님</strong>): 1인 약 ${fmtMan(bestShownFare)}`
+              : `※ 과거 캐시 없음 · 아래 버튼에서 ${fmtDateShort(chosenDate)}~${fmtDateShort(chosenEnd)} 실시간 운임을 확인하세요.`)}
+          <br>항공권은 잔여좌석·귀국일·인원에 따라 시시각각 변동되므로 과거 캐시를 선택일 최저가처럼 표시하지 않습니다.
+        </div>
+        ${exactTtang ? `<div style="margin-top:7px;padding:6px 9px;border-radius:10px;background:rgba(244,63,94,.12);border:1px solid rgba(244,63,94,.3);font-size:11px;font-weight:800;color:#fb7185;">🔥 같은 날 땡처리 블록 (수집 ${esc((TTANG_DATA.meta?.at || '').slice(5, 16))} 기준): ${esc(exactTtang.dep_ko)}→${esc(c.name)} ${fmtWon(exactTtang.p)} (${exactTtang.s}석 · ${exactTtang.n}박 · 소진/변동 가능)</div>` : ''}
         ${(() => {
           const tip = getCheapestTripTip('ovs', code, chosenDate, S.nights, S.pax);
           return (tip && (tip.date !== chosenDate || tip.nights !== S.nights)) ? `<button type="button" data-apply-trip="${esc(tip.date)}:${tip.nights}" style="margin-top:6px;width:100%;text-align:left;padding:5px 8px;border-radius:9px;border:1px solid rgba(16,185,129,.35);background:rgba(16,185,129,.1);color:#34d399;font-size:10.3px;font-weight:800;cursor:pointer;line-height:1.3;">${esc(tip.text)} <span style="opacity:.8;float:right;">적용</span></button>` : '';
         })()}
         <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:10px;">
           <a class="btn primary sm" href="${linkNaverFlights(code, chosenDate, chosenEnd)}" target="_blank" rel="noopener noreferrer" style="justify-content:center;">네이버 항공권 ↗</a>
-          <a class="btn soft sm" href="${linkSkyscanner(code, chosenDate, chosenEnd)}" target="_blank" rel="noopener noreferrer" style="justify-content:center;">스카이스캐너 ↗</a>
-          <a class="btn sm" href="${linkGoogleFlights(code, chosenDate, chosenEnd)}" target="_blank" rel="noopener noreferrer" style="justify-content:center;">구글 항공 ↗</a>
+          <a class="btn soft sm" href="${linkGoogleFlights(code, chosenDate, chosenEnd)}" target="_blank" rel="noopener noreferrer" style="justify-content:center;">구글 항공 ↗</a>
           <a class="btn sm" href="${linkKayak(code, chosenDate, chosenEnd)}" target="_blank" rel="noopener noreferrer" style="justify-content:center;">카약 ↗</a>
+          <a class="btn sm" href="${linkSkyscanner(code, chosenDate, chosenEnd)}" target="_blank" rel="noopener noreferrer" style="justify-content:center;">스카이스캐너 ↗</a>
         </div>
         <div style="display:flex;gap:7px;margin-top:7px;">
-          <button class="btn sm" style="flex:1;justify-content:center;" data-add-plan="${esc(JSON.stringify({ cat: 'flight', name: `인천(ICN) → ${c.name}(${c.airport}) 항공편`, note: `${chosenDate}~${chosenEnd} (${S.nights}박)`, cost: bestShownFare }))}" type="button">+ 일정에 담기</button>
+          <button class="btn sm" style="flex:1;justify-content:center;" data-add-plan="${esc(JSON.stringify({ cat: 'flight', name: `인천(ICN) → ${c.name}(${c.airport}) 항공편`, note: `${chosenDate}~${chosenEnd} (${S.nights}박) · 실시간 확인 필요`, cost: 0, mapUrl: linkNaverFlights(code, chosenDate, chosenEnd) }))}" type="button">+ 일정에 담기</button>
           ${oi.cc && TICKET_GUIDE[oi.cc] ? `<button class="btn sm soft" data-ticket-guide="${esc(oi.cc)}" type="button">🎫 ${esc(c.country)} 교통 발권 요령</button>` : ''}
         </div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:8px;padding-top:7px;border-top:1px dashed var(--line);font-size:10px;color:var(--muted);line-height:1.35;">
@@ -5180,8 +5197,8 @@
           ${MONTHS.map((m) => `<button class="chip brand ${S.month === m ? 'active' : ''}" data-detail-month="${m}" type="button">${fmtMonthKo(m)}</button>`).join('')}
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;flex-wrap:wrap;">
-          <strong style="font-size:14.5px;">📅 ${fmtMonthKo(S.month)} 날짜별 최저가 달력</strong>
-          ${fs.min ? `<span class="badge good">월 최저 ${fmtWon(fs.min)} (${fmtDateShort(fs.minDate)})</span>` : `<span class="badge">운임 미수집</span>`}
+          <strong style="font-size:14.5px;">📅 ${fmtMonthKo(S.month)} 과거 캐시 추이 달력 (${esc((D.meta?.at || '').slice(5, 10))} 기준)</strong>
+          ${fs.min ? `<span class="badge good">캐시 최저 참고 ${fmtWon(fs.min)} (${fmtDateShort(fs.minDate)})</span>` : `<span class="badge">캐시 없음</span>`}
         </div>
         <div class="cal-legend">
           <span class="legend-dot"><i style="background:var(--good);"></i>최저가일</span>
@@ -5203,7 +5220,7 @@
           </div>
         ` : ''}
         <div class="notice" style="margin-top:12px;">
-          출처: 아비아세일즈 캐시(${esc(D.meta?.at || '')}, ICN→${c.airport} 직항 1인 왕복). 달력 날짜를 누르면 위 예약 버튼 날짜가 즉시 바뀝니다.
+          출처: 아비아세일즈 과거 캐시(${esc(D.meta?.at || '')}, ICN→${c.airport} 1인 왕복 · 귀국일 미반영 · 지난 날짜 제외). 달력 날짜를 누르면 위 실시간 예약 버튼 날짜가 즉시 바뀝니다.
         </div>
       </div>
     `;
@@ -6657,7 +6674,7 @@
         const bun = getCityValueBundle(cd, S.month, S.nights, S.pax);
         S.budget.cityKey = 'ovs:' + cd;
         S.budget.flightPerPax = bun.flightPerPax;
-        S.budget.flightSource = '수집 운임';
+        S.budget.flightSource = '과거 캐시 참고';
         S.budget.stayTotal = bun.stayTotalAll;
         S.budget.staySource = bun.stayLabel;
         S.budget.transportTotal = bun.transitPerPax * S.pax;
@@ -7017,7 +7034,7 @@
         if (tp === 'ovs') {
           const fs = getCityFareSummary(key, S.month);
           S.budget.flightPerPax = fs.picked || 0;
-          S.budget.flightSource = fs.picked ? '수집 운임' : '미수집';
+          S.budget.flightSource = fs.picked ? '과거 캐시 참고' : '실시간 조회';
           const jp = (D.jp && D.jp[key] && D.jp[key].L) || [];
           const jpMin = jp.length ? Math.min(...jp.map((x) => x.price_per_night || 9e9)) : 0;
           if (jpMin && jpMin < 9e9) {
@@ -7749,7 +7766,7 @@
           ttBanner.style.justifyContent = 'space-between';
           ttBanner.style.alignItems = 'center';
           ttBanner.style.gap = '8px';
-          ttBanner.innerHTML = `<div><strong style="color:#f43f5e;">🔥 땡처리 확정가 적용 중</strong><br>${esc(activeTtang.dep_ko)}→${esc(activeTtang.city)} (${esc(activeTtang.air)}) · <strong>1인 ${fmtWon(activeTtang.p)}</strong> · 잔여 ${activeTtang.s}석${activeTtang.mp > 1 ? ` · ${activeTtang.mp}인↑ 필수` : ''}</div><button type="button" id="btnClearApTtang" class="mini-btn" style="flex:none;">해제</button>`;
+          ttBanner.innerHTML = `<div><strong style="color:#f43f5e;">🔥 땡처리 블록 적용 중 (수집시점)</strong><br>${esc(activeTtang.dep_ko)}→${esc(activeTtang.city)} (${esc(activeTtang.air)}) · <strong>1인 ${fmtWon(activeTtang.p)}</strong> · 수집시 ${activeTtang.s}석${activeTtang.mp > 1 ? ` · ${activeTtang.mp}인↑ 필수` : ''} · 예약 시 매진 여부 확인</div><button type="button" id="btnClearApTtang" class="mini-btn" style="flex:none;">해제</button>`;
           const clr = $('#btnClearApTtang');
           if (clr) clr.onclick = () => { activeTtang = null; updatePreview(true); };
         } else {
@@ -8322,15 +8339,15 @@
       const pickFood = makeZonePicker(foods, splitUsed ? zoneCfg : null, (f) => `${f.name} ${f.area || ''}`);
       const pickSpot = makeZonePicker(spots, splitUsed ? zoneCfg : null, (s) => `${s.name} ${s.area || ''}`);
       const useTt = dr.ttang || null;
-      const flightUrl = useTt ? ttangDeepUrl(useTt) : linkSkyscanner(id, date, endDate, pax);
+      const flightUrl = useTt ? ttangDeepUrl(useTt) : linkNaverFlights(id, date, endDate, pax);
       const flightTitle = useTt
         ? `🔥 [땡처리] ${useTt.dep_ko}(${useTt.dep}) 출발 → ${c.name}(${useTt.arr}) (${useTt.air})`
         : `인천공항(ICN) 출발 → ${c.name}(${c.airport})`;
       const flightNote = useTt
-        ? `${date}~${endDate} · ${useTt.air} · ${useTt.dir ? '직항' : '경유'} 왕복 확정 블록가 1인 ${fmtWon(useTt.p)} (유류·제세 포함 · 수집시점 잔여 ${useTt.s}석 · 표에서 ${fmtDateShort(date)} 행 선택)`
+        ? `${date}~${endDate} · ${useTt.air} · ${useTt.dir ? '직항' : '경유'} 왕복 블록(수집시점) 1인 ${fmtWon(useTt.p)} (유류·제세 포함 · 수집시 ${useTt.s}석 · 소진/변동 가능)`
         : (fare.picked
-          ? `${date}~${endDate} · ICN→${c.airport} 직항 왕복 캐시 ${fmtWon(fare.picked)}/인 (${pax}명 약 ${fmtWon(fare.picked * pax)}) · 예약: 스카이스캐너/구글항공`
-          : `${date}~${endDate} · ICN→${c.airport} 운임 미수집 (스카이스캐너에서 실시간 확인)`);
+          ? `${date}~${endDate} · ICN→${c.airport} 과거 캐시 참고 ${fmtWon(fare.picked)}/인 (${esc((D.meta?.at || '').slice(0, 10))} 수집 · 실시간 아님 · 네이버/구글항공에서 재확인)`
+          : `${date}~${endDate} · ICN→${c.airport} 실시간 확인 필요 (네이버/구글항공)`);
       const oneWayAirport = Math.round((cost.airport_rt_krw || 0) / 2);
       const outAirportCost = oneWayAirport * pax;
       const retAirportCost = Math.max(0, dr.airportRtTotal - outAirportCost);
@@ -8392,7 +8409,7 @@
       S.checklistMode = 'ovs';
       S.budget.cityKey = 'ovs:' + id;
       S.budget.flightPerPax = useTt ? useTt.p : (fare.picked || 0);
-      S.budget.flightSource = useTt ? `땡처리 확정가(${useTt.air})` : (fare.picked ? '수집 운임' : '미수집');
+      S.budget.flightSource = useTt ? `땡처리 수집가(${useTt.air})` : (fare.picked ? '과거 캐시 참고' : '실시간 조회');
       S.budget.stayTotal = dr.stayTotal;
       S.budget.staySource = splitUsed ? `2곳 분할(${leg1.ota})` : `${leg1.ota} 수집`;
       S.budget.transportTotal = dr.transitTotal;
@@ -9252,7 +9269,7 @@
     if (WIZ.step === 'gate') {
       shell.innerHTML = `
         <div class="ob-gate-center">
-          <span class="ob-logo-pill">✈️ 여행 길잡이 <span class="badge brand" style="font-size:9.5px;">v4.8</span></span>
+          <span class="ob-logo-pill">✈️ 여행 길잡이 <span class="badge brand" style="font-size:9.5px;">v4.9</span></span>
           <h1 class="ob-h1">이번 여행,<br>어떻게 시작할까요?</h1>
           <p class="ob-sub">질문 5개만 톡톡 고르면 예산·일정·테마에 딱 맞는 <strong>AI PICK TOP 3</strong>와 <strong>TOP 5</strong>를 바로 조합해 드립니다.</p>
           <div class="ob-stack" style="margin-top:8px;">
