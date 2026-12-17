@@ -176,9 +176,16 @@
   const LIVE_FREE_TTL_MS = 15 * 60 * 1000;
   const VERIFY_STAY_LS = 'tg_verify_stay_v1';
   const VERIFY_STAY_TTL_MS = 15 * 60 * 1000;
-  const VERIFY_STAY_MAX = 180;
+  const VERIFY_STAY_MAX = 400;
   const verifyStayMem = new Map();
   const verifyStayInflight = new Map();
+  let _verifyStayStoreRaw = null;
+  let _verifyStayStoreObj = {};
+  const cityMedianDone = new Map();
+  const cityMedianInflight = new Map();
+  let _homeBudgetGen = 0;
+  const MEDIAN_HOSTEL_RE = /hostel|guesthouse|guest house|dorm|capsule|backpacker|minbak|게스트하우스|호스텔|민박|도미토리|캡슐/i;
+  const MEDIAN_MOTEL_RE = /\bmotel\b|love hotel|모텔/i;
   let freeEpsInflight = null;
   let _verifyRenderSeq = 0;
   let _verifyObserver = null;
@@ -1227,9 +1234,13 @@
   }
   function readVerifyStayStore() {
     try {
-      const o = JSON.parse(localStorage.getItem(VERIFY_STAY_LS) || '{}');
-      return (o && typeof o === 'object') ? o : {};
-    } catch (_) { return {}; }
+      const raw = localStorage.getItem(VERIFY_STAY_LS) || '';
+      if (raw === _verifyStayStoreRaw && _verifyStayStoreObj) return _verifyStayStoreObj;
+      _verifyStayStoreRaw = raw;
+      const o = raw ? JSON.parse(raw) : {};
+      _verifyStayStoreObj = (o && typeof o === 'object') ? o : {};
+      return _verifyStayStoreObj;
+    } catch (_) { _verifyStayStoreRaw = ''; _verifyStayStoreObj = {}; return _verifyStayStoreObj; }
   }
   function getVerifyStayCached(key) {
     const now = Date.now();
@@ -1247,14 +1258,17 @@
     const entry = { ts: Date.now(), data };
     verifyStayMem.set(key, entry);
     try {
-      const st = readVerifyStayStore();
+      const st = { ...readVerifyStayStore() };
       st[key] = entry;
       const ks = Object.keys(st);
       if (ks.length > VERIFY_STAY_MAX) {
         ks.sort((a, b) => (st[a]?.ts || 0) - (st[b]?.ts || 0));
         for (const k of ks.slice(0, ks.length - VERIFY_STAY_MAX)) delete st[k];
       }
-      localStorage.setItem(VERIFY_STAY_LS, JSON.stringify(st));
+      const raw = JSON.stringify(st);
+      localStorage.setItem(VERIFY_STAY_LS, raw);
+      _verifyStayStoreRaw = raw;
+      _verifyStayStoreObj = st;
     } catch (_) {}
   }
   async function fetchFreeYeogi(id, d1, d2, pax) {
@@ -4758,14 +4772,582 @@
     return Math.round(raw / 100) * 100;
   }
 
-  // Real-time Best-Value Cost Estimator per Overseas City (Flight + Median Stay + Airport/City Transit + Normal Food)
+  function getSelectedTripWindow(nights = S.nights, pax = S.pax) {
+    const n = Math.max(1, Math.min(10, Number(nights) || Number(S.nights) || 3));
+    const p = Math.max(1, Math.min(6, Number(pax) || Number(S.pax) || 2));
+    const { d1 } = defaultDatesForMonth(S.month);
+    const d2 = addDays(d1, n);
+    return { d1, d2, nights: n, pax: p, ym: d1.slice(0, 7), winMd: fmtWinMd(d1, d2) };
+  }
+
+  function filterMedianStayPool(items) {
+    if (!items.length) return { pool: [], motelFiltered: false };
+    const noHostel = items.filter((x) => !x._isHostel);
+    const base = noHostel.length ? noHostel : items;
+    const noMotel = base.filter((x) => !x._isMotel);
+    const motelFiltered = noMotel.length >= 3 && noMotel.length < base.length;
+    const step2 = motelFiltered ? noMotel : base;
+    const good = step2.filter((x) => x._rt >= 7.5 || x._rt === 0);
+    return { pool: good.length >= 3 ? good : step2, motelFiltered };
+  }
+
+  function getCachedStayVerifyAny(base, yid, hkey, d1, d2, pax) {
+    const p = Math.max(1, Math.min(6, Number(pax) || 2));
+    const fullCk = `${base}|${yid}|${hkey}|${d1}|${d2}|${p}`;
+    let v = getVerifyStayCached(fullCk);
+    if (v) return v;
+    if (yid && hkey) {
+      v = getVerifyStayCached(`${fullCk}|fy`);
+      if (v) return v;
+      v = getVerifyStayCached(`${base}|${yid}||${d1}|${d2}|${p}`);
+      if (v) return v;
+      v = getVerifyStayCached(`${base}||${hkey}|${d1}|${d2}|${p}`);
+      if (v) return v;
+    }
+    return null;
+  }
+
+  // Strictly separates exact-date (d1~d2, pax) stay prices from bundled fallback reference prices (never mixes dates)
+  function collectCityStayPrices(isDom, id, d1, d2, pax = S.pax) {
+    const base = getLiveProxyUrl();
+    const p = Math.max(1, Math.min(6, Number(pax) || 2));
+    const winKey = `${d1}~${d2}`;
+    const usdKrw = FX.rates.KRW || (isDom ? DOM_LIVE.meta?.fx?.usd_krw : OVS_HOTELS_META?.fx?.usd_krw) || 1353.95;
+    const xIn = (isDom ? DOM_LIVE.meta?.chk_in : OVS_HOTELS_META?.chk_in) || '';
+    const xOut = (isDom ? DOM_LIVE.meta?.chk_out : OVS_HOTELS_META?.chk_out) || '';
+    const isXotExact = Boolean(xIn && xOut && xIn === d1 && xOut === d2);
+    const xotWinKey = (xIn && xOut) ? `${xIn}~${xOut}` : '';
+
+    let rawList = [];
+    if (isDom) {
+      const cur = getDomesticStayCurated(id);
+      const ext = getDomesticThemedExtras(id);
+      rawList = [...(cur.luxury || []), ...(cur.unique || []), ...getDomesticStays(id), ...ext.all];
+    } else {
+      rawList = (OVS_HOTELS && OVS_HOTELS[id]) || [];
+    }
+
+    const seenY = new Set();
+    const seenH = new Set();
+    const seenN = new Set();
+    const allItems = [];
+    const exact = [];
+    const fallback = [];
+    let checkedCount = 0;
+    let soldOutCount = 0;
+    let hasLive = false;
+    let verifiableCount = 0;
+    let uncheckedVerifiable = 0;
+
+    for (const x of rawList) {
+      if (!x || !x.name) continue;
+      const yid = isDom ? extractYeogiId(x) : '';
+      const hkey = getStayHotelKey(x);
+      const nKey = normHotelName(x.name).strict;
+      if ((yid && seenY.has(yid)) || (hkey && seenH.has(hkey)) || (!yid && !hkey && nKey && seenN.has(nKey))) continue;
+      if (yid) seenY.add(yid);
+      if (hkey) seenH.add(hkey);
+      if (nKey) seenN.add(nKey);
+
+      const yRec = yid ? getYeogiRecord(yid) : null;
+      const liveV = (yid || hkey) ? getCachedStayVerifyAny(base, yid, hkey, d1, d2, p) : null;
+      const grade = String(liveV?.yeogi?.grade || yRec?.grade || '').trim();
+      const atype = String(x.type || '').trim();
+      const blob = `${x.name} ${atype} ${grade}`;
+      const isHostel = MEDIAN_HOSTEL_RE.test(blob);
+      const isMotel = MEDIAN_MOTEL_RE.test(blob);
+      const rt = isDom
+        ? (Number(yRec?.rate) || (x.ta_rating ? Number(x.ta_rating) * 2 : Number(x.rating) || 0))
+        : (x.rating ? Number(x.rating) * 2 : 0);
+
+      let refPn = 0;
+      let refWin = '';
+      if (isDom) {
+        const ys = yid ? getYeogiSample(yid, d1, d2, p) : { exact: null, fallback: null, fallbackWin: '' };
+        const xRate = hkey ? getDomCuratedRate({ hotel_key: hkey }) : null;
+        const xPrice = (xRate ? xRate.krw : 0) || (x._isExtra && Number(x.price) > 0 ? Number(x.price) : 0);
+        if (ys.exact && ys.exact.av && Number(ys.exact.p) > 0) { refPn = Number(ys.exact.p); refWin = winKey; }
+        else if (ys.fallback && Number(ys.fallback.p) > 0) { refPn = Number(ys.fallback.p); refWin = ys.fallbackWin || YEOGI_LIVE.meta?.default_win || ''; }
+        else if (xPrice > 0) { refPn = xPrice; refWin = xotWinKey; }
+        else if (!x._isExtra && typeof x.price === 'number' && x.price > 0) { refPn = Number(x.price); refWin = ''; }
+
+        const item = { raw: x, name: x.name, yid, hkey, grade, _rt: rt, _isHostel: isHostel, _isMotel: isMotel, _refPn: refPn, _refWin: refWin, _checked: false };
+        if (liveV && typeof liveV.available === 'boolean') {
+          item._checked = true;
+          if (!isHostel) checkedCount++;
+          if (liveV.available === true && liveV.best?.krw > 0) {
+            const yOta = (liveV.otas || []).find((o) => o.ota === '여기어때' && o.krw > 0);
+            exact.push({ ...item, _pn: Number(yOta ? yOta.krw : liveV.best.krw), _src: 'live' });
+            hasLive = true;
+          } else if (liveV.available === false && !isHostel) {
+            soldOutCount++;
+          }
+        } else if (ys.exact && ys.exact.av && Number(ys.exact.p) > 0) {
+          item._checked = true;
+          if (!isHostel) checkedCount++;
+          exact.push({ ...item, _pn: Number(ys.exact.p), _src: 'yeogi_bundle' });
+        } else if (isXotExact && xPrice > 0) {
+          item._checked = true;
+          if (!isHostel) checkedCount++;
+          exact.push({ ...item, _pn: xPrice, _src: 'xot_bundle' });
+        } else if (ys.exact && ys.exact.av === false && (!hkey || isXotExact)) {
+          item._checked = true;
+          if (!isHostel) { checkedCount++; soldOutCount++; }
+        } else if (isXotExact && !yid && hkey && !xPrice) {
+          item._checked = true;
+          if (!isHostel) checkedCount++;
+        }
+
+        if (refPn > 0) fallback.push({ ...item, _pn: refPn, _win: refWin });
+        if (!isHostel && (yid || hkey)) {
+          verifiableCount++;
+          if (!item._checked) uncheckedVerifiable++;
+        }
+        allItems.push(item);
+      } else {
+        const xPrice = x.min_usd ? Math.round((x.min_usd * usdKrw) / 100) * 100 : 0;
+        refPn = xPrice;
+        refWin = xotWinKey;
+        const item = { raw: x, name: x.name, yid: '', hkey, grade: '', _rt: rt, _isHostel: isHostel, _isMotel: false, _refPn: refPn, _refWin: refWin, _checked: false };
+        if (liveV && typeof liveV.available === 'boolean') {
+          item._checked = true;
+          if (!isHostel) checkedCount++;
+          if (liveV.available === true && liveV.best?.krw > 0) {
+            exact.push({ ...item, _pn: Number(liveV.best.krw), _src: 'live' });
+            hasLive = true;
+          } else if (liveV.available === false && !isHostel) {
+            soldOutCount++;
+          }
+        } else if (isXotExact) {
+          item._checked = true;
+          if (!isHostel) checkedCount++;
+          if (xPrice > 0) exact.push({ ...item, _pn: xPrice, _src: 'xot_bundle' });
+        }
+        if (refPn > 0) fallback.push({ ...item, _pn: refPn, _win: refWin });
+        if (!isHostel && hkey) {
+          verifiableCount++;
+          if (!item._checked) uncheckedVerifiable++;
+        }
+        allItems.push(item);
+      }
+    }
+
+    const doneKey = `${base}|${isDom ? 'dom' : 'ovs'}|${id}|${d1}|${d2}|${p}`;
+    const doneTs = cityMedianDone.get(doneKey) || 0;
+    const isDoneFresh = doneTs > 0 && (Date.now() - doneTs < VERIFY_STAY_TTL_MS);
+    const isDefaultBundled = isDom
+      ? Boolean(isXotExact && p <= 2 && (YEOGI_LIVE.meta?.default_win === winKey || YEOGI_LIVE.meta?.weekend_win === winKey))
+      : Boolean(isXotExact);
+
+    const exactFiltered = filterMedianStayPool(exact);
+    // Keep fallback consistent on a single primary window (prefer default bundled window)
+    let fallbackWinKey = '';
+    if (fallback.length) {
+      const counts = new Map();
+      for (const f of fallback) {
+        if (!f._win) continue;
+        counts.set(f._win, (counts.get(f._win) || 0) + 1);
+      }
+      const prefWin = isDom ? (YEOGI_LIVE.meta?.default_win || xotWinKey) : xotWinKey;
+      if (prefWin && counts.get(prefWin) >= 1) fallbackWinKey = prefWin;
+      else {
+        let bestC = 0;
+        for (const [w, c] of counts.entries()) if (c > bestC) { bestC = c; fallbackWinKey = w; }
+      }
+    }
+    const fbSameWin = fallbackWinKey ? fallback.filter((f) => f._win === fallbackWinKey) : fallback;
+    const fallbackFiltered = filterMedianStayPool(fbSameWin.length >= 2 ? fbSameWin : fallback);
+    const fallbackWinMd = fallbackWinKey ? fmtWinMd(...fallbackWinKey.split('~')) : '';
+
+    const needsLiveMedian = Boolean(
+      !isDoneFresh
+      && !isDefaultBundled
+      && uncheckedVerifiable > 0
+      && exactFiltered.pool.length < 5
+      && !(checkedCount >= 7 && exactFiltered.pool.length >= 3)
+    );
+    const isExactDate = exactFiltered.pool.length > 0;
+    const allSoldOut = !isExactDate && soldOutCount > 0 && !needsLiveMedian;
+
+    return {
+      allItems,
+      exactPool: exactFiltered.pool,
+      fallbackPool: fallbackFiltered.pool,
+      fallbackWinMd,
+      isExactDate,
+      isLiveFetched: hasLive,
+      isMotelFiltered: isExactDate ? exactFiltered.motelFiltered : fallbackFiltered.motelFiltered,
+      checkedCount,
+      soldOutCount,
+      verifiableCount,
+      uncheckedVerifiable,
+      needsLiveMedian,
+      allSoldOut,
+      doneKey,
+    };
+  }
+
+  function pickStratified(sortedArr, targetCount) {
+    if (sortedArr.length <= targetCount) return sortedArr.slice();
+    const out = [];
+    const used = new Set();
+    for (let i = 0; i < targetCount; i++) {
+      const idx = Math.round((i * (sortedArr.length - 1)) / (targetCount - 1));
+      if (!used.has(idx)) { used.add(idx); out.push(sortedArr[idx]); }
+    }
+    return out;
+  }
+
+  function pickMedianSampleStays(isDom, id, d1, d2, pax, freeEps, targetCount = 7, includeAllXot = false) {
+    const canY = isDom && freeEps.includes('yeogi');
+    const canX = freeEps.includes('xotelo');
+    if (!canY && !canX) return [];
+    const col = collectCityStayPrices(isDom, id, d1, d2, pax);
+    const eligible = col.allItems.filter((x) => !x._isHostel && ((x.yid && canY) || (x.hkey && canX)));
+    const nonMotel = eligible.filter((x) => !x._isMotel);
+    let pool = nonMotel.length >= 3 ? nonMotel : eligible;
+    if (isDom && canY && !includeAllXot) {
+      const yeogiOnly = pool.filter((x) => x.yid);
+      if (yeogiOnly.length >= 5) pool = yeogiOnly;
+    }
+    pool.sort((a, b) => {
+      const ap = a._refPn > 0 ? a._refPn : 9e9;
+      const bp = b._refPn > 0 ? b._refPn : 9e9;
+      return ap - bp;
+    });
+    const chosen = includeAllXot
+      ? pickStratified(pool.filter((x) => !x._checked), targetCount)
+      : pickStratified(pool, targetCount).filter((x) => !x._checked);
+    return chosen;
+  }
+
+  async function hydrateCityMedian(isDom, id, d1, d2, pax, freeEps, onUpdate) {
+    const base = getLiveProxyUrl();
+    const p = Math.max(1, Math.min(6, Number(pax) || 2));
+    const doneKey = `${base}|${isDom ? 'dom' : 'ovs'}|${id}|${d1}|${d2}|${p}`;
+    const prevTs = cityMedianDone.get(doneKey) || 0;
+    if (prevTs && Date.now() - prevTs < VERIFY_STAY_TTL_MS) return;
+    if (cityMedianInflight.has(doneKey)) return cityMedianInflight.get(doneKey);
+
+    const task = (async () => {
+      const picks1 = pickMedianSampleStays(isDom, id, d1, d2, p, freeEps, 7, false);
+      let anyOk = false;
+      if (picks1.length) {
+        const res1 = await runPool(picks1, 4, (st) => verifyOneStaySpan({
+          yeogiId: st.yid, hotelKey: st.hkey, d1, d2, pax: p, freeEps, allowBundled: true, fastYeogiFirst: true,
+        }));
+        if (res1.some((r) => r && typeof r.available === 'boolean')) anyOk = true;
+      }
+      const after1 = collectCityStayPrices(isDom, id, d1, d2, p);
+      if (after1.exactPool.length < 3 && after1.uncheckedVerifiable > 0) {
+        const picks2 = pickMedianSampleStays(isDom, id, d1, d2, p, freeEps, 4, true);
+        if (picks2.length) {
+          const res2 = await runPool(picks2, 4, (st) => verifyOneStaySpan({
+            yeogiId: st.yid, hotelKey: st.hkey, d1, d2, pax: p, freeEps, allowBundled: true, fastYeogiFirst: true,
+          }));
+          if (res2.some((r) => r && typeof r.available === 'boolean')) anyOk = true;
+        }
+      }
+      if (anyOk || !picks1.length) cityMedianDone.set(doneKey, Date.now());
+      if (typeof onUpdate === 'function') onUpdate();
+    })().finally(() => { cityMedianInflight.delete(doneKey); });
+
+    cityMedianInflight.set(doneKey, task);
+    return task;
+  }
+
+  function fmtThemeBudget(tp, id, bun, checking = false) {
+    const isDom = tp === 'dom';
+    const hasData = isDom ? bun.hasStay : ((bun.hasFlight ? bun.totalWithFoodPerPax : (bun.stayPerPax + bun.transitPerPax + bun.foodPerPax)) > 0);
+    if (!hasData) {
+      return { priceText: '상세', priceCls: isDom ? 'dom' : '', subText: isDom ? (id === '제주' ? '숙소·렌터카' : '숙소 3종') : '상세 보기', breakHtml: '', isRef: false };
+    }
+    const tot = isDom ? bun.totalAllInPerPax : (bun.hasFlight ? bun.totalWithFoodPerPax : (bun.stayPerPax + bun.transitPerPax + bun.foodPerPax));
+    const stayPp = isDom ? bun.perPax : bun.stayPerPax;
+    const pn = isDom ? bun.perNight : bun.roomPerNight;
+    const cntTag = (bun.isExactDate && bun.stayCount > 0) ? `·${bun.stayCount}곳` : '';
+    const stayTag = pn > 0 ? `🏨${fmtMan(stayPp)}(${fmtMan(pn)}×${bun.nights}박${cntTag})` : `🏨${fmtMan(stayPp)}`;
+    const parts = isDom
+      ? [stayTag, `🍽${fmtMan(bun.foodPerPax)}`, bun.rentalPerPax ? `🚗${fmtMan(bun.rentalPerPax)}` : '', id === '제주' ? '항공별도' : '교통별도']
+      : (bun.hasFlight
+        ? [`✈${fmtMan(bun.flightPerPax)}`, stayTag, bun.transitPerPax ? `🚇${fmtMan(bun.transitPerPax)}` : '', `🍽${fmtMan(bun.foodPerPax)}`]
+        : [stayTag, bun.transitPerPax ? `🚇${fmtMan(bun.transitPerPax)}` : '', `🍽${fmtMan(bun.foodPerPax)}`, '항공별도']);
+    const brkHtml = parts.filter(Boolean).map((t) => `<span style="white-space:nowrap;">${esc(t)}</span>`).join(' · ');
+
+    if (bun.allSoldOut) {
+      return {
+        priceText: '매진 다수',
+        priceCls: `${isDom ? 'dom ' : ''}is-ref`,
+        subText: `${bun.winMd} 확인`,
+        breakHtml: bun.sampleWinMd ? `<span style="white-space:nowrap;">참고 약 ${fmtWon(tot)} (${esc(bun.sampleWinMd)})</span>` : '',
+        isRef: true,
+      };
+    }
+    if (bun.isExactDate) {
+      return {
+        priceText: `약 ${fmtWon(tot)}`,
+        priceCls: isDom ? 'dom' : '',
+        subText: `1인·${bun.nights}박${bun.nights + 1}일 (${bun.winMd})${!isDom && !bun.hasFlight ? '·항공별도' : ''}`,
+        breakHtml: brkHtml,
+        isRef: false,
+      };
+    }
+    if (checking) {
+      return {
+        priceText: '⏳ 확인 중…',
+        priceCls: `${isDom ? 'dom ' : ''}is-checking`,
+        subText: `${bun.winMd} 계산 중`,
+        breakHtml: bun.sampleWinMd ? `<span style="white-space:nowrap;">참고 약 ${fmtWon(tot)} (${esc(bun.sampleWinMd)})</span>` : '',
+        isRef: true,
+      };
+    }
+    return {
+      priceText: `참고 ${fmtWon(tot)}`,
+      priceCls: `${isDom ? 'dom ' : ''}is-ref`,
+      subText: `${bun.sampleWinMd || '표본'} 기준`,
+      breakHtml: brkHtml,
+      isRef: true,
+    };
+  }
+
+  function fmtNo1Budget(tp, id, bun, checking = false) {
+    const isDom = tp === 'dom';
+    const tot = isDom ? bun.totalAllInPerPax : bun.totalWithFoodPerPax;
+    const tag = isDom
+      ? `🏨${fmtMan(bun.perPax)} + 🍽${fmtMan(bun.foodPerPax)}${bun.rentalPerPax ? ` + 🚗${fmtMan(bun.rentalPerPax)}` : ''} (${id === '제주' ? '항공별도' : '교통별도'})`
+      : `항공 ${bun.fareExact ? '선택일' : '월 캐시'} · 숙소 ${bun.isExactDate ? `${bun.winMd} ${bun.stayCount}곳` : `${bun.sampleWinMd || '표본'} 참고`} · 추정`;
+    if (bun.allSoldOut) return { priceText: '매진 다수', priceCls: 'b-px-ref', subText: `${bun.winMd} · 참고 ${fmtWon(tot)}`, breakText: tag };
+    if (bun.isExactDate) return { priceText: fmtWon(tot), priceCls: '', subText: `1인 · ${bun.winMd} (${bun.nights}박${bun.nights + 1}일)`, breakText: tag };
+    if (checking) return { priceText: '⏳ 확인 중…', priceCls: 'b-px-checking', subText: `${bun.winMd} 보통가 계산 중`, breakText: bun.sampleWinMd ? `참고 ${fmtWon(tot)} (${bun.sampleWinMd})` : tag };
+    return { priceText: `참고 ${fmtWon(tot)}`, priceCls: 'b-px-ref', subText: `1인 · ${bun.sampleWinMd || '표본'} 기준`, breakText: tag };
+  }
+
+  function fmtValBudget(tp, bun, checking = false) {
+    const isDom = tp === 'dom';
+    const tot = isDom ? bun.totalAllInPerPax : bun.totalWithFoodPerPax;
+    const stayPp = isDom ? bun.perPax : bun.stayPerPax;
+    const pn = isDom ? bun.perNight : bun.roomPerNight;
+    const totAll = isDom ? bun.totalAllInAll : bun.totalWithFoodAll;
+    const metaTag = bun.isExactDate
+      ? `보통 ${fmtMan(pn)}×${bun.nights}박(${bun.stayCount}곳)`
+      : `참고 ${fmtMan(pn)}×${bun.nights}박`;
+    const tailMeta = [bun.isExactDate ? bun.winMd : (bun.sampleWinMd ? `${bun.sampleWinMd} 참고` : ''), bun.pax > 1 ? `${bun.pax}명 ${fmtMan(totAll)}` : ''].filter(Boolean).join(' · ');
+    const breakHtml = isDom
+      ? `<span>🏨${fmtMan(stayPp)}</span><span style="color:#f59e0b;font-weight:700;">🍽${fmtMan(bun.foodPerPax)}</span>${bun.rentalPerPax ? `<span style="color:#38bdf8;font-weight:700;">🚗${fmtMan(bun.rentalPerPax)}</span>` : ''}<span>· ${esc(metaTag)}</span>${tailMeta ? `<span style="opacity:.75;">(${esc(tailMeta)})</span>` : ''}`
+      : `<span style="color:#60a5fa;font-weight:700;">✈${fmtMan(bun.flightPerPax)}</span><span style="color:#34d399;font-weight:700;">🏨${fmtMan(stayPp)}</span><span style="color:#a78bfa;font-weight:700;">🚇${fmtMan(bun.transitPerPax)}</span><span style="color:#f59e0b;font-weight:700;">🍽${fmtMan(bun.foodPerPax)}</span>${pn > 0 ? `<span style="opacity:.78;">· ${esc(metaTag)}</span>` : ''}${tailMeta ? `<span style="opacity:.75;">(${esc(tailMeta)})</span>` : ''}`;
+    if (bun.allSoldOut) return { priceText: '매진 다수', priceCls: 'b-px-ref', subText: '/확인', breakHtml };
+    if (bun.isExactDate) return { priceText: fmtWon(tot), priceCls: '', subText: `/1인·${bun.nights}박`, breakHtml };
+    if (checking) return { priceText: '⏳ 확인 중…', priceCls: 'b-px-checking', subText: '/계산 중', breakHtml: bun.sampleWinMd ? `<span>참고 ${fmtWon(tot)} (${esc(bun.sampleWinMd)})</span>` : breakHtml };
+    return { priceText: `참고 ${fmtWon(tot)}`, priceCls: 'b-px-ref', subText: '/참고', breakHtml };
+  }
+
+  function fmtSimpleDomBudget(bun, checking = false) {
+    if (!bun.hasStay) return { priceText: '상세', priceCls: 'muted', subText: '3종 숙소' };
+    if (bun.allSoldOut) return { priceText: '매진 다수', priceCls: 'b-px-ref', subText: `${bun.winMd} 확인` };
+    if (bun.isExactDate) return { priceText: `약 ${fmtWon(bun.totalAllInPerPax)}`, priceCls: 'coral', subText: `1인·${bun.winMd}` };
+    if (checking) return { priceText: '⏳ 확인 중…', priceCls: 'b-px-checking', subText: `${bun.winMd} 확인 중` };
+    return { priceText: `참고 ${fmtWon(bun.totalAllInPerPax)}`, priceCls: 'b-px-ref', subText: `${bun.sampleWinMd || '표본'} 기준` };
+  }
+
+  function patchBudgetCityDom(mainEl, tp, id, checking = false) {
+    if (!mainEl) return;
+    const keyAttr = `${tp}:${id}`;
+    const els = Array.from(mainEl.querySelectorAll('[data-budget-city]')).filter((el) => el.dataset.budgetCity === keyAttr);
+    if (!els.length) return;
+    const isDom = tp === 'dom';
+    const bun = isDom ? getDomValueBundle(id, S.nights, S.pax) : getCityValueBundle(id, S.month, S.nights, S.pax);
+    for (const el of els) {
+      const role = el.dataset.budgetRole || '';
+      const pEl = el.querySelector('[data-b-price]');
+      const sEl = el.querySelector('[data-b-sub]');
+      const bEl = el.querySelector('[data-b-break]');
+      if (role === 'theme') {
+        const f = fmtThemeBudget(tp, id, bun, checking);
+        if (pEl) { pEl.textContent = f.priceText; pEl.className = `theme-reg-price ${f.priceCls}`.trim(); }
+        if (sEl) sEl.textContent = f.subText;
+        if (bEl) { bEl.innerHTML = f.breakHtml; bEl.classList.toggle('is-ref', f.isRef); }
+      } else if (role === 'no1') {
+        const f = fmtNo1Budget(tp, id, bun, checking);
+        if (pEl) { pEl.textContent = f.priceText; pEl.className = f.priceCls; }
+        if (sEl) sEl.textContent = f.subText;
+        if (bEl) bEl.textContent = f.breakText;
+      } else if (role === 'val') {
+        const f = fmtValBudget(tp, bun, checking);
+        if (pEl) { pEl.textContent = f.priceText; pEl.className = f.priceCls; }
+        if (sEl) sEl.textContent = f.subText;
+        if (bEl) bEl.innerHTML = f.breakHtml;
+      } else if (role === 'card' || role === 'top') {
+        const f = fmtSimpleDomBudget(bun, checking);
+        if (pEl) { pEl.textContent = f.priceText; pEl.className = role === 'card' ? `price-main ${f.priceCls}` : (f.priceCls === 'coral' ? '' : f.priceCls); }
+        if (sEl) sEl.textContent = f.subText;
+      }
+    }
+  }
+
+  function patchBudgetFoldSubs(mainEl) {
+    if (!mainEl) return;
+    const domSub = mainEl.querySelector('[data-fold-sub="domVal"]');
+    if (domSub) {
+      const ranked = getAllDomesticKeys()
+        .map((k) => getDomValueBundle(k, S.nights, S.pax))
+        .filter((b) => b.hasStay && (!S.domValFestOnly || b.festCount > 0))
+        .sort((a, b) => (b.isExactDate ? 1 : 0) - (a.isExactDate ? 1 : 0) || a.totalAllInPerPax - b.totalAllInPerPax);
+      const top = ranked[0];
+      if (top) {
+        domSub.textContent = top.isExactDate
+          ? `1위 ${top.key} · ${fmtWon(top.totalAllInPerPax)}/인 (${top.winMd})`
+          : `참고 1위 ${top.key} · ${top.sampleWinMd || '표본'} 기준 (펼쳐서 확인)`;
+      }
+      const vList = mainEl.querySelector('.value-panel.dom-theme .value-list');
+      if (vList) {
+        const cards = Array.from(vList.querySelectorAll('[data-budget-role="val"]'));
+        const byKey = new Map(ranked.map((b) => [b.key, b]));
+        cards.sort((a, b) => {
+          const ba = byKey.get((a.dataset.budgetCity || '').slice(4));
+          const bb = byKey.get((b.dataset.budgetCity || '').slice(4));
+          return ((bb?.isExactDate ? 1 : 0) - (ba?.isExactDate ? 1 : 0)) || ((ba?.totalAllInPerPax || 9e9) - (bb?.totalAllInPerPax || 9e9));
+        });
+        cards.forEach((c, i) => {
+          c.classList.toggle('rank-1', i === 0);
+          const rk = c.querySelector('.vc-rank');
+          if (rk) rk.textContent = String(i + 1);
+          const bar0 = c.querySelector('.cost-bar > span:first-child');
+          if (bar0) bar0.style.background = i === 0 ? '#10b981' : '#f43f5e';
+          vList.appendChild(c);
+        });
+      }
+    }
+    const ovsSub = mainEl.querySelector('[data-fold-sub="ovsVal"]');
+    if (ovsSub) {
+      const ranked = OVS_CODES
+        .map((cd) => getCityValueBundle(cd, S.month, S.nights, S.pax))
+        .filter((b) => b.hasFlight && (!S.valueWeatherOnly || b.climate.ideal))
+        .sort((a, b) => (b.isExactDate ? 1 : 0) - (a.isExactDate ? 1 : 0) || a.totalWithFoodPerPax - b.totalWithFoodPerPax);
+      const top = ranked[0];
+      if (top) {
+        ovsSub.textContent = top.isExactDate
+          ? `1위 ${top.city.flag} ${top.city.name} · ${fmtWon(top.totalWithFoodPerPax)}/인 (${top.winMd})`
+          : `참고 1위 ${top.city.flag} ${top.city.name} · ${top.sampleWinMd || '표본'} 기준 (펼쳐서 확인)`;
+      }
+      const vList = mainEl.querySelector('.value-panel:not(.dom-theme) .value-list');
+      if (vList) {
+        const cards = Array.from(vList.querySelectorAll('[data-budget-role="val"]'));
+        const byKey = new Map(ranked.map((b) => [b.code, b]));
+        cards.sort((a, b) => {
+          const ba = byKey.get((a.dataset.budgetCity || '').slice(4));
+          const bb = byKey.get((b.dataset.budgetCity || '').slice(4));
+          return ((bb?.isExactDate ? 1 : 0) - (ba?.isExactDate ? 1 : 0)) || ((ba?.totalWithFoodPerPax || 9e9) - (bb?.totalWithFoodPerPax || 9e9));
+        });
+        cards.forEach((c, i) => {
+          c.classList.toggle('rank-1', i === 0);
+          const rk = c.querySelector('.vc-rank');
+          if (rk) rk.textContent = String(i + 1);
+          vList.appendChild(c);
+        });
+      }
+    }
+  }
+
+  async function hydrateHomeBudgets(mainEl) {
+    if (!mainEl || S.tab !== 'explore') return;
+    const gen = ++_homeBudgetGen;
+    const isAlive = () => gen === _homeBudgetGen && S.tab === 'explore' && document.body.contains(mainEl);
+    const win = getSelectedTripWindow();
+    const seen = new Set();
+    const targets = [];
+    for (const el of mainEl.querySelectorAll('[data-budget-city]')) {
+      if (el.offsetParent === null) continue;
+      const spec = el.dataset.budgetCity || '';
+      if (!spec || seen.has(spec)) continue;
+      const sep = spec.indexOf(':');
+      if (sep < 1) continue;
+      const tp = spec.slice(0, sep);
+      const id = spec.slice(sep + 1);
+      const isDom = tp === 'dom';
+      const bun = isDom ? getDomValueBundle(id, win.nights, win.pax) : getCityValueBundle(id, win.ym, win.nights, win.pax);
+      if (bun.needsLiveMedian) {
+        seen.add(spec);
+        targets.push({ tp, id, isDom, hasExact: bun.isExactDate });
+      }
+    }
+    if (!targets.length) return;
+    for (const t of targets) {
+      if (!t.hasExact) patchBudgetCityDom(mainEl, t.tp, t.id, true);
+    }
+    await new Promise((r) => setTimeout(r, 150));
+    if (!isAlive()) return;
+    const freeEps = await ensureWorkerFreeEndpoints();
+    if (!isAlive()) return;
+    if (!freeEps.length) {
+      for (const t of targets) patchBudgetCityDom(mainEl, t.tp, t.id, false);
+      return;
+    }
+    await runPool(targets, 2, async (t) => {
+      if (!isAlive()) return;
+      await hydrateCityMedian(t.isDom, t.id, win.d1, win.d2, win.pax, freeEps);
+      if (isAlive()) patchBudgetCityDom(mainEl, t.tp, t.id, false);
+    });
+    if (isAlive()) patchBudgetFoldSubs(mainEl);
+  }
+
+  async function loadBundleToBudget(tp, key, { openTab = false, triggerBtn = null } = {}) {
+    const isDom = tp === 'dom';
+    const win = getSelectedTripWindow();
+    const cityKey = `${tp}:${key}`;
+    const apply = (bun, checking = false, switchTab = false) => {
+      S.budget.cityKey = cityKey;
+      if (isDom) {
+        S.budget.flightPerPax = 0;
+        S.budget.flightSource = '국내 직접입력';
+        S.budget.stayTotal = bun.hasStay ? bun.totalAll : 0;
+        S.budget.staySource = checking ? `${win.winMd} 보통가 확인 중…` : (bun.hasStay ? bun.stayLabel : '미수집');
+        S.budget.transportTotal = bun.hasStay ? (bun.rentalTotal || 0) : 0;
+        S.budget.foodPerDay = bun.hasStay ? bun.foodPerPaxDay : getFoodPerPaxDay('dom', key, 'normal');
+      } else {
+        S.budget.flightPerPax = bun.flightPerPax || 0;
+        S.budget.flightSource = bun.hasFlight ? (bun.fareExact ? `${fmtShortMd(win.d1)} 운임 캐시` : `${fmtMonthKo(win.ym)} 캐시 참고`) : '실시간 조회';
+        S.budget.stayTotal = bun.stayTotalAll || 0;
+        S.budget.staySource = checking ? `${win.winMd} 보통가 확인 중…` : (bun.stayTotalAll ? bun.stayLabel : '미수집');
+        S.budget.transportTotal = (bun.transitPerPax || 0) * win.pax;
+        S.budget.foodPerDay = bun.foodPerPaxDay || 0;
+      }
+      if (switchTab) { S.tab = 'tools'; S.toolsSub = 'budget'; }
+      persist();
+      if (switchTab) renderAll();
+      else if (S.tab === 'tools') renderMain();
+    };
+    const curBun = isDom ? getDomValueBundle(key, win.nights, win.pax) : getCityValueBundle(key, win.ym, win.nights, win.pax);
+    if (curBun.needsLiveMedian) {
+      if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.textContent = '⏳ 확인 중…'; }
+      apply(curBun, true, openTab);
+      showToast(`${win.winMd} 선택일 숙소 보통가를 확인 중입니다…`);
+      const freeEps = await ensureWorkerFreeEndpoints();
+      if (freeEps.length) {
+        await hydrateCityMedian(isDom, key, win.d1, win.d2, win.pax, freeEps);
+      }
+      const curWin = getSelectedTripWindow();
+      if (S.budget.cityKey === cityKey && curWin.d1 === win.d1 && curWin.d2 === win.d2 && curWin.pax === win.pax) {
+        const fresh = isDom ? getDomValueBundle(key, win.nights, win.pax) : getCityValueBundle(key, win.ym, win.nights, win.pax);
+        apply(fresh, false, false);
+        showToast(fresh.isExactDate
+          ? `${isDom ? key : (fresh.city?.name || key)} ${win.winMd} 보통가(${fresh.stayCount}곳)를 반영했습니다`
+          : `${win.winMd} 확인 완료 — 참고 시세로 반영했습니다`);
+      }
+      return;
+    }
+    apply(curBun, false, openTab);
+    showToast(`${isDom ? key : (curBun.city?.name || key)} ${win.winMd} (${win.nights}박 ${win.nights + 1}일) 견적을 반영했습니다`);
+  }
+
+  // Real-time Best-Value Cost Estimator per Overseas City (Flight + Selected-Date Median Stay + Airport/City Transit + Normal Food)
   function getCityValueBundle(code, ym, nights = S.nights, pax = S.pax) {
+    const win = getSelectedTripWindow(nights, pax);
+    const fareYm = win.ym || ym;
     const city = CLIMATE[code];
-    const climate = getCityClimate(code, ym);
-    const fare = getCityFareSummary(code, ym);
+    const climate = getCityClimate(code, fareYm);
+    const fare = getCityFareSummary(code, fareYm, win.d1);
     const cost = OVS_COSTS[code] || {};
-    const hotels = OVS_HOTELS[code] || [];
-    const usdKrw = FX.rates.KRW || 1340.71;
+    const col = collectCityStayPrices(false, code, win.d1, win.d2, win.pax);
 
     let roomPerNight = 0;
     let minPerNight = 0;
@@ -4773,19 +5355,17 @@
     let stayType = 'est';
     let stayLabel = cost.stay_label || '참고 시세(추정)';
     let stayHotel = null;
-
-    const pricedHotels = hotels
-      .map((h) => ({ h, p: h.min_usd ? Math.round((h.min_usd * usdKrw) / 100) * 100 : 0 }))
-      .filter((x) => x.p > 0)
-      .sort((a, b) => a.p - b.p);
-    if (pricedHotels.length) {
-      const prices = pricedHotels.map((x) => x.p);
+    const activePool = (col.isExactDate ? col.exactPool : col.fallbackPool).slice().sort((a, b) => a._pn - b._pn);
+    if (activePool.length) {
+      const prices = activePool.map((x) => x._pn);
       roomPerNight = calcMedianPrice(prices);
       minPerNight = prices[0];
       stayCount = prices.length;
-      stayHotel = pricedHotels.reduce((best, cur) => (Math.abs(cur.p - roomPerNight) < Math.abs(best.p - roomPerNight) ? cur : best), pricedHotels[0]).h;
-      stayType = 'collected';
-      stayLabel = `보통 ${fmtMan(roomPerNight)}×${nights}박 (${stayCount}곳 중앙값)`;
+      stayHotel = activePool.reduce((best, cur) => (Math.abs(cur._pn - roomPerNight) < Math.abs(best._pn - roomPerNight) ? cur : best), activePool[0]).raw;
+      stayType = col.isExactDate ? (col.isLiveFetched ? 'live' : 'collected') : 'ref';
+      stayLabel = col.isExactDate
+        ? `보통 ${fmtMan(roomPerNight)}×${win.nights}박 (${stayCount}곳 · ${win.winMd})`
+        : `참고 ${fmtMan(roomPerNight)} (${col.fallbackWinMd || '표본'} 기준)`;
     } else if (cost.stay_krw) {
       roomPerNight = cost.stay_krw;
       minPerNight = cost.stay_krw;
@@ -4794,11 +5374,11 @@
       stayLabel = cost.stay_label || '3성급 참고(추정)';
     }
 
-    const rooms = Math.max(1, Math.ceil(pax / 2));
-    const stayTotalAll = roomPerNight * nights * rooms;
-    const stayPerPax = Math.round(stayTotalAll / pax);
+    const rooms = Math.max(1, Math.ceil(win.pax / 2));
+    const stayTotalAll = roomPerNight * win.nights * rooms;
+    const stayPerPax = Math.round(stayTotalAll / win.pax);
 
-    const days = nights + 1;
+    const days = win.nights + 1;
     const airportRt = cost.airport_rt_krw || 0;
     const dailyT = cost.daily_krw || 0;
     const transitPerPax = airportRt + dailyT * days;
@@ -4806,17 +5386,21 @@
     const flightPerPax = fare.picked || 0;
     const hasFlight = flightPerPax > 0;
     const totalPerPax = hasFlight ? (flightPerPax + stayPerPax + transitPerPax) : null;
-    const totalAll = hasFlight ? (flightPerPax * pax + stayTotalAll + transitPerPax * pax) : null;
+    const totalAll = hasFlight ? (flightPerPax * win.pax + stayTotalAll + transitPerPax * win.pax) : null;
     const foodPerPaxDay = getFoodPerPaxDay('ovs', code, 'normal');
     const foodPerPax = foodPerPaxDay * days;
     const totalWithFoodPerPax = hasFlight ? (totalPerPax + foodPerPax) : null;
-    const totalWithFoodAll = hasFlight ? (totalAll + foodPerPax * pax) : null;
+    const totalWithFoodAll = hasFlight ? (totalAll + foodPerPax * win.pax) : null;
 
     return {
       code, city, climate, fare, cost, stayHotel,
-      nights, days, pax, rooms,
-      flightPerPax, hasFlight,
+      d1: win.d1, d2: win.d2, winMd: win.winMd,
+      nights: win.nights, days, pax: win.pax, rooms,
+      flightPerPax, hasFlight, fareExact: Boolean(fare.exact),
       roomPerNight, minPerNight, stayCount, stayPerPax, stayTotalAll, stayType, stayLabel,
+      isExactDate: col.isExactDate, isLiveFetched: col.isLiveFetched,
+      sampleWinMd: col.fallbackWinMd, needsLiveMedian: col.needsLiveMedian,
+      allSoldOut: col.allSoldOut, soldOutCount: col.soldOutCount, checkedCount: col.checkedCount,
       airportRt, dailyT, transitPerPax,
       foodPerPaxDay, foodPerPax,
       totalPerPax, totalAll, totalWithFoodPerPax, totalWithFoodAll,
@@ -5726,7 +6310,7 @@
             <span class="sec-fold-ico">${icon}</span>
             <span class="sec-fold-txt">
               <div class="sec-fold-title">${esc(title)}</div>
-              ${sub ? `<div class="sec-fold-sub">${esc(sub)}</div>` : ''}
+              ${sub ? `<div class="sec-fold-sub" data-fold-sub="${esc(key)}">${esc(sub)}</div>` : ''}
             </span>
           </span>
           <span class="sec-fold-right">
@@ -5785,21 +6369,24 @@
     const allBundles = OVS_CODES.map((cd) => getCityValueBundle(cd, S.month, S.nights, S.pax));
     const rankedBundles = allBundles
       .filter((b) => b.hasFlight && (!S.valueWeatherOnly || b.climate.ideal))
-      .sort((a, b) => a.totalWithFoodPerPax - b.totalWithFoodPerPax);
+      .sort((a, b) => (b.isExactDate ? 1 : 0) - (a.isExactDate ? 1 : 0) || a.totalWithFoodPerPax - b.totalWithFoodPerPax);
     const missingFareBundles = allBundles.filter((b) => !b.hasFlight);
     const shownBundles = S.valueShowAll ? rankedBundles : rankedBundles.slice(0, 5);
     const bundleByCode = new Map(allBundles.map((b) => [b.code, b]));
 
     // Pick AI Number 1 Overseas Destination (ideal weather + lowest total cost; fallback to lowest total cost)
-    const idealBundles = allBundles.filter((b) => b.hasFlight && b.climate.ideal).sort((a, b) => a.totalWithFoodPerPax - b.totalWithFoodPerPax);
+    const idealBundles = allBundles
+      .filter((b) => b.hasFlight && b.climate.ideal)
+      .sort((a, b) => (b.isExactDate ? 1 : 0) - (a.isExactDate ? 1 : 0) || a.totalWithFoodPerPax - b.totalWithFoodPerPax);
     const no1 = idealBundles[0] || rankedBundles[0] || null;
     const no1Section = no1 ? (() => {
       const photo = getOvsHeroPhoto(no1.code);
       const [c1, c2] = no1.city.theme;
       const line = NO1_COPY[no1.code] || WIT[no1.code] || no1.city.tagline;
       const basis = no1.climate.ideal ? '최적 날씨 × 최저 총액 1위' : '최저 총액 가성비 1위';
+      const nf = fmtNo1Budget('ovs', no1.code, no1);
       return `
-        <section class="no1-banner" data-open-ovs="${no1.code}" style="background:linear-gradient(135deg,${c1},${c2});" aria-label="오늘의 추천 해외 여행지">
+        <section class="no1-banner" data-open-ovs="${no1.code}" data-budget-city="ovs:${no1.code}" data-budget-role="no1" style="background:linear-gradient(135deg,${c1},${c2});" aria-label="오늘의 추천 해외 여행지">
           ${photo ? `<img class="no1-photo" src="${esc(photo)}" alt="" loading="eager" onerror="this.remove()">` : ''}
           <div class="no1-scrim"></div>
           <div class="no1-glow"></div>
@@ -5815,14 +6402,14 @@
                 <p class="no1-wit">“${esc(line)}”</p>
               </div>
               <div class="no1-price-box">
-                <strong>${fmtWon(no1.totalWithFoodPerPax)}</strong>
-                <span>1인 · ${S.nights}박${S.nights + 1}일 참고</span>
+                <strong data-b-price class="${nf.priceCls}">${esc(nf.priceText)}</strong>
+                <span data-b-sub>${esc(nf.subText)}</span>
               </div>
             </div>
             <div class="no1-foot">
               <div class="no1-tags">
                 <span class="no1-tag">${no1.climate.ideal ? '☀ ' : ''}${no1.climate.tmax}°C · ${Math.round(no1.climate.rain)}mm</span>
-                <span class="no1-tag">항공 캐시·숙소 표본·추정</span>
+                <span class="no1-tag" data-b-break>${esc(nf.breakText)}</span>
               </div>
               <button class="no1-cta" data-no1-plan="ovs:${no1.code}" type="button">✨ AI가 다 해주는 일정</button>
             </div>
@@ -5866,8 +6453,9 @@
               const pS = Math.round((b.stayPerPax / pTot) * 100);
               const pT = Math.round((b.transitPerPax / pTot) * 100);
               const pFd = Math.max(4, 100 - pF - pS - pT);
+              const vf = fmtValBudget('ovs', b);
               return `
-                <article class="value-card ${i === 0 ? 'rank-1' : ''}" data-open-ovs="${b.code}">
+                <article class="value-card ${i === 0 ? 'rank-1' : ''}" data-open-ovs="${b.code}" data-budget-city="ovs:${b.code}" data-budget-role="val">
                   <div class="vc-top">
                     <div class="vc-city">
                       <span class="vc-rank">${i + 1}</span>
@@ -5875,8 +6463,8 @@
                       <span style="font-size:10.5px;color:var(--muted);white-space:nowrap;">${b.climate.ideal ? '☀' : ''}${b.climate.tmax}°</span>
                     </div>
                     <div class="vc-price">
-                      <strong>${fmtWon(b.totalWithFoodPerPax)}</strong>
-                      <small>/1인·참고</small>
+                      <strong data-b-price class="${vf.priceCls}">${esc(vf.priceText)}</strong>
+                      <small data-b-sub>${esc(vf.subText)}</small>
                     </div>
                   </div>
                   <div class="cost-bar" title="항공 ${pF}% / 숙소 ${pS}% / 교통 ${pT}% / 식비(추정) ${pFd}%">
@@ -5886,14 +6474,7 @@
                     <span class="seg-fd" style="width:${pFd}%"></span>
                   </div>
                   <div class="vc-foot">
-                    <div class="cost-break">
-                      <span style="color:#60a5fa;font-weight:700;">✈${fmtMan(b.flightPerPax)}</span>
-                      <span style="color:#34d399;font-weight:700;">🏨${fmtMan(b.stayPerPax)}</span>
-                      <span style="color:#a78bfa;font-weight:700;">🚇${fmtMan(b.transitPerPax)}</span>
-                      <span style="color:#f59e0b;font-weight:700;">🍽${fmtMan(b.foodPerPax)}</span>
-                      ${b.roomPerNight > 0 ? `<span style="opacity:.78;">· 1박 ${fmtMan(b.roomPerNight)}×${b.nights}박</span>` : ''}
-                      ${b.pax > 1 ? `<span style="opacity:.75;">(${b.pax}명 ${fmtMan(b.totalWithFoodAll)})</span>` : ''}
-                    </div>
+                    <div class="cost-break" data-b-break>${vf.breakHtml}</div>
                     <button class="mini-btn" data-load-bundle="${b.code}" type="button">예산+</button>
                   </div>
                 </article>
@@ -6067,7 +6648,7 @@
           <input class="v-inp" id="valEndInp" type="date" aria-label="귀국일" min="${esc(addDays(qbStart, 1))}" value="${esc(qbEnd)}">
         </div>
         <div class="quick-trip-meta">
-          <span class="badge brand" style="font-size:10.5px;">🗓️ ${S.nights}박 ${S.nights + 1}일 (자동 계산)</span>
+          <span class="badge brand" style="font-size:10.5px;">🗓️ ${S.nights}박 ${S.nights + 1}일 (${esc(fmtWinMd(qbStart, qbEnd))})</span>
           <select class="v-inp" id="valPaxSel" aria-label="인원" style="width:auto;padding:2px 8px;height:26px;font-size:11px;">
             ${[1, 2, 3, 4, 5, 6].map((p) => `<option value="${p}" ${S.pax === p ? 'selected' : ''}>성인 ${p}명</option>`).join('')}
           </select>
@@ -6083,7 +6664,11 @@
       color: '#2563eb',
       icon: '💵',
       title: `가성비 BEST TOP 5 · ${S.nights}박${S.nights + 1}일`,
-      sub: topVal ? `1위 ${topVal.city.flag} ${topVal.city.name} · 1인 ${fmtWon(topVal.totalWithFoodPerPax)} (식비·보통 추정 포함)` : '항공·숙소·교통·식비 합산 순위',
+      sub: topVal
+        ? (topVal.isExactDate
+          ? `1위 ${topVal.city.flag} ${topVal.city.name} · 1인 ${fmtWon(topVal.totalWithFoodPerPax)} (${topVal.winMd})`
+          : `참고 1위 ${topVal.city.flag} ${topVal.city.name} · ${topVal.sampleWinMd || '표본'} 기준 (펼쳐서 선택일 확인)`)
+        : '항공·숙소·교통·식비 합산 순위',
       pill: `TOP ${Math.min(5, rankedBundles.length)}`,
       body: valueSection.replace(/<div class="value-inputs">[\s\S]*?<\/div>\s*/,''),
     });
@@ -6219,7 +6804,7 @@
       <div class="sec-head" style="margin-top:4px;">
         <div>
           <h2 class="sec-title">${curOvsSInfo.ico} 해외 ${curOvsSInfo.label} 테마 여행</h2>
-          <p class="sec-sub">${esc(ovsThData.sub)} · <strong>${S.nights}박 ${S.nights + 1}일 1인 총 경비</strong> (${S.pax}명 기준)</p>
+          <p class="sec-sub">${esc(ovsThData.sub)} · <strong>${esc(fmtWinMd(qbStart, qbEnd))} · ${S.nights}박 ${S.nights + 1}일 1인 총 경비</strong> (${S.pax}명 기준)</p>
         </div>
       </div>
       <div class="season-bar" role="tablist" aria-label="해외 계절 선택">
@@ -6260,24 +6845,18 @@
                   const ct = CLIMATE[it.c];
                   if (!ct) return '';
                   const bun = getCityValueBundle(it.c, S.month, S.nights, S.pax);
-                  const noFltTot = bun.stayPerPax + bun.transitPerPax + bun.foodPerPax;
-                  const tot = bun.hasFlight ? bun.totalWithFoodPerPax : (noFltTot > 0 ? noFltTot : null);
-                  const stayTag = bun.roomPerNight > 0 ? `🏨${fmtMan(bun.stayPerPax)}(${fmtMan(bun.roomPerNight)}×${S.nights}박)` : `🏨${fmtMan(bun.stayPerPax)}`;
-                  const brkParts = bun.hasFlight
-                    ? [`✈${fmtMan(bun.flightPerPax)}`, stayTag, bun.transitPerPax ? `🚇${fmtMan(bun.transitPerPax)}` : '', `🍽${fmtMan(bun.foodPerPax)}`]
-                    : [stayTag, bun.transitPerPax ? `🚇${fmtMan(bun.transitPerPax)}` : '', `🍽${fmtMan(bun.foodPerPax)}`, '항공별도'];
-                  const brkHtml = brkParts.filter(Boolean).map((t) => `<span style="white-space:nowrap;">${esc(t)}</span>`).join(' · ');
+                  const tf = fmtThemeBudget('ovs', it.c, bun);
                   return `
-                    <button class="theme-reg-btn t-${tid}" type="button" data-open-ovs="${it.c}">
+                    <button class="theme-reg-btn t-${tid}" type="button" data-open-ovs="${it.c}" data-budget-city="ovs:${it.c}" data-budget-role="theme">
                       <span class="theme-reg-num">${idx + 1}</span>
                       <div style="min-width:0;">
                         <div style="font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ct.flag} ${esc(it.t)}</div>
                         <div style="font-size:10.8px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(it.w)}</div>
-                        ${tot ? `<div class="theme-reg-break">${brkHtml}</div>` : ''}
+                        <div class="theme-reg-break ${tf.isRef ? 'is-ref' : ''}" data-b-break>${tf.breakHtml}</div>
                       </div>
                       <div style="text-align:right;flex:none;">
-                        <div style="font-size:12.5px;font-weight:900;color:var(--brand);white-space:nowrap;">${tot ? `약 ${fmtWon(tot)}` : '상세'}</div>
-                        <div style="font-size:9.3px;color:var(--muted);white-space:nowrap;">${tot ? `1인·${S.nights}박${S.nights + 1}일${bun.hasFlight ? '' : '(항공별도)'}` : '상세 보기'}</div>
+                        <div class="theme-reg-price ${tf.priceCls}" data-b-price>${esc(tf.priceText)}</div>
+                        <div class="theme-reg-sub" data-b-sub>${esc(tf.subText)}</div>
                       </div>
                     </button>
                   `;
@@ -6287,7 +6866,7 @@
           `;
         }).join('')}
       </div>
-      <p class="sec-sub" style="margin-top:8px;font-size:10.5px;">※ ${S.nights}박 ${S.nights + 1}일 · 성인 ${S.pax}명 기준 <strong>1인 예상 총 경비</strong> = 항공(왕복 캐시) + 숙소(보통가·중앙값×${S.nights}박${Math.ceil(S.pax / 2) > 1 ? `×${Math.ceil(S.pax / 2)}실` : ''}÷${S.pax}명) + 공항·시내 교통(${S.nights + 1}일) + 식비·보통(추정, ${S.nights + 1}일). 실제 예약 시 변동 가능.</p>
+      <p class="sec-sub" style="margin-top:8px;font-size:10.5px;">※ <strong>${esc(fmtWinMd(qbStart, qbEnd))}</strong> · ${S.nights}박 ${S.nights + 1}일 · 성인 ${S.pax}명 기준 <strong>1인 예상 총 경비</strong> = 항공(왕복 월 캐시·선택일 우선) + 숙소(선택일 중앙값×${S.nights}박${Math.ceil(S.pax / 2) > 1 ? `×${Math.ceil(S.pax / 2)}실` : ''}÷${S.pax}명, 2인실 기준) + 공항·시내 교통(${S.nights + 1}일) + 식비·보통(추정, ${S.nights + 1}일). 수집일과 다른 날짜는 화면에 보이는 도시만 최대 7곳 표본 실시간 조회(SerpApi 0회 차감 · 15분 캐시).</p>
     `;
     const ovsThemeFold = foldBanner('ovsTheme', {
       color: '#0ea5e9',
@@ -6329,42 +6908,30 @@
   }
 
   function getDomValueBundle(key, nights = S.nights, pax = S.pax) {
-    const { d1 } = defaultDatesForMonth(S.month);
-    const d2 = addDays(d1, nights);
-    const cur = getDomesticStayCurated(key);
-    const ext = getDomesticThemedExtras(key);
-    const rawPool = [...getDomesticStays(key), ...(cur.luxury || []), ...(cur.unique || []), ...ext.all];
-    const seen = new Set();
-    const priced = [];
-    for (const x of rawPool) {
-      if (!x || !x.name) continue;
-      const dk = extractYeogiId(x) || getStayHotelKey(x) || normHotelName(x.name).strict;
-      if (!dk || seen.has(dk)) continue;
-      seen.add(dk);
-      const ys = getYeogiSample(x, d1, d2, pax);
-      if (ys.exact && ys.exact.av === false && !getStayHotelKey(x)) continue;
-      const yExactP = (ys.exact && ys.exact.av && Number(ys.exact.p) > 0) ? Number(ys.exact.p) : 0;
-      const yFallP = (ys.fallback && Number(ys.fallback.p) > 0) ? Number(ys.fallback.p) : 0;
-      const xRate = getDomCuratedRate(x);
-      const pn = yExactP || yFallP || (xRate ? xRate.krw : 0) || (typeof x.price === 'number' && x.price > 0 ? x.price : 0);
-      if (!(pn > 0)) continue;
-      const rt = Number(ys.rec?.rate) || (x.ta_rating ? Number(x.ta_rating) * 2 : Number(x.rating) || 0);
-      priced.push({ ...x, _pn: pn, _rt: rt, _exact: Boolean(yExactP) });
+    const win = getSelectedTripWindow(nights, pax);
+    const col = collectCityStayPrices(true, key, win.d1, win.d2, win.pax);
+    const pool = (col.isExactDate ? col.exactPool : col.fallbackPool).slice().sort((a, b) => a._pn - b._pn || b._rt - a._rt);
+    if (!pool.length) {
+      return {
+        key, hasStay: false, d1: win.d1, d2: win.d2, winMd: win.winMd,
+        nights: win.nights, days: win.nights + 1, pax: win.pax,
+        isExactDate: false, needsLiveMedian: col.needsLiveMedian, allSoldOut: col.allSoldOut,
+        soldOutCount: col.soldOutCount, checkedCount: col.checkedCount, sampleWinMd: col.fallbackWinMd,
+      };
     }
-    if (!priced.length) return { key, hasStay: false };
-    const good = priced.filter((x) => x._rt >= 7.5 || x._rt === 0);
-    const pool = good.length >= 3 ? good : priced;
-    pool.sort((a, b) => a._pn - b._pn || b._rt - a._rt);
     const prices = pool.map((x) => x._pn);
     const perNight = calcMedianPrice(prices);
     const minPerNight = prices[0];
     const stayCount = prices.length;
-    const best = pool.reduce((cur, x) => (Math.abs(x._pn - perNight) < Math.abs(cur._pn - perNight) ? x : cur), pool[0]);
-    const stayLabel = `보통 ${fmtMan(perNight)}×${nights}박 (${stayCount}곳 중앙값)`;
-    const rooms = Math.max(1, Math.ceil(pax / 2));
-    const days = nights + 1;
-    const totalAll = perNight * nights * rooms;
-    const perPax = Math.round(totalAll / pax);
+    const bestItem = pool.reduce((cur, x) => (Math.abs(x._pn - perNight) < Math.abs(cur._pn - perNight) ? x : cur), pool[0]);
+    const best = { ...bestItem.raw, _pn: bestItem._pn, _rt: bestItem._rt, _exact: col.isExactDate };
+    const stayLabel = col.isExactDate
+      ? `보통 ${fmtMan(perNight)}×${win.nights}박 (${stayCount}곳 · ${win.winMd})`
+      : `참고 ${fmtMan(perNight)} (${col.fallbackWinMd || '표본'} 기준)`;
+    const rooms = Math.max(1, Math.ceil(win.pax / 2));
+    const days = win.nights + 1;
+    const totalAll = perNight * win.nights * rooms;
+    const perPax = Math.round(totalAll / win.pax);
     const foodPerPaxDay = getFoodPerPaxDay('dom', key, 'normal');
     const foodPerPax = foodPerPaxDay * days;
     let rentalTotal = 0;
@@ -6372,20 +6939,24 @@
     if (key === '제주') {
       const small0 = JEJU_RENTAL.classes?.small?.items?.[0];
       if (small0 && Number(small0.price) > 0) {
-        rentalTotal = nights === 3 ? Number(small0.price) : Math.round((Number(small0.price) / 3) * nights / 100) * 100;
-        rentalPerPax = Math.round(rentalTotal / pax);
+        rentalTotal = win.nights === 3 ? Number(small0.price) : Math.round((Number(small0.price) / 3) * win.nights / 100) * 100;
+        rentalPerPax = Math.round(rentalTotal / win.pax);
       }
     }
     const totalWithFoodPerPax = perPax + foodPerPax;
-    const totalWithFoodAll = totalAll + foodPerPax * pax;
+    const totalWithFoodAll = totalAll + foodPerPax * win.pax;
     const totalAllInPerPax = perPax + foodPerPax + rentalPerPax;
-    const totalAllInAll = totalAll + foodPerPax * pax + rentalTotal;
-    const fests = getDomesticFestivals(key, S.month).filter((f) => FEST_2050_SET.has(f.t));
+    const totalAllInAll = totalAll + foodPerPax * win.pax + rentalTotal;
+    const fests = getDomesticFestivals(key, win.ym || S.month).filter((f) => FEST_2050_SET.has(f.t));
     return {
-      key, hasStay: true, best, perNight, minPerNight, stayCount, stayLabel, rooms, totalAll, perPax, nights, days, pax,
+      key, hasStay: true, best, d1: win.d1, d2: win.d2, winMd: win.winMd,
+      perNight, minPerNight, stayCount, stayLabel, rooms, totalAll, perPax, nights: win.nights, days, pax: win.pax,
+      isExactDate: col.isExactDate, isLiveFetched: col.isLiveFetched, isMotelFiltered: col.isMotelFiltered,
+      sampleWinMd: col.fallbackWinMd, needsLiveMedian: col.needsLiveMedian,
+      allSoldOut: col.allSoldOut, soldOutCount: col.soldOutCount, checkedCount: col.checkedCount,
       foodPerPaxDay, foodPerPax, rentalTotal, rentalPerPax,
       totalWithFoodPerPax, totalWithFoodAll, totalAllInPerPax, totalAllInAll,
-      festCount: fests.length, isGoodRating: good.length > 0,
+      festCount: fests.length, isGoodRating: pool.some((x) => x._rt >= 7.5 || x._rt === 0),
     };
   }
 
@@ -6404,25 +6975,28 @@
     const curSInfo = SEASON_LIST.find((x) => x.k === activeSeason) || SEASON_LIST[0];
     const seasonName = curSInfo.label;
 
-    const { d1: valD1 } = defaultDatesForMonth(S.month);
+    const { d1: valD1, d2: valD2, winMd: valWinMd } = getSelectedTripWindow();
     const allDomKeysForVal = getAllDomesticKeys();
     const domBundlesAll = allDomKeysForVal.map((k) => getDomValueBundle(k, S.nights, S.pax));
     const domRanked = domBundlesAll
       .filter((b) => b.hasStay && (!S.domValFestOnly || b.festCount > 0))
-      .sort((a, b) => a.totalAllInPerPax - b.totalAllInPerPax || (b.best._rt || 0) - (a.best._rt || 0));
+      .sort((a, b) => (b.isExactDate ? 1 : 0) - (a.isExactDate ? 1 : 0) || a.totalAllInPerPax - b.totalAllInPerPax || (b.best._rt || 0) - (a.best._rt || 0));
     const domMissing = domBundlesAll.filter((b) => !b.hasStay);
     const domShown = S.domValShowAll ? domRanked : domRanked.slice(0, 5);
     const domMaxP = domShown.length ? Math.max(...domShown.map((x) => x.perPax), 1) : 1;
 
     // Pick AI Number 1 Domestic Destination (has 2050 festival + lowest 1-person stay; fallback to lowest stay)
-    const domFestRanked = domBundlesAll.filter((b) => b.hasStay && b.festCount > 0).sort((a, b) => a.totalAllInPerPax - b.totalAllInPerPax || b.festCount - a.festCount);
+    const domFestRanked = domBundlesAll
+      .filter((b) => b.hasStay && b.festCount > 0)
+      .sort((a, b) => (b.isExactDate ? 1 : 0) - (a.isExactDate ? 1 : 0) || a.totalAllInPerPax - b.totalAllInPerPax || b.festCount - a.festCount);
     const domNo1 = (S.domValFestOnly && domFestRanked[0]) ? domFestRanked[0] : (domRanked[0] || domFestRanked[0] || null);
     const domNo1Section = domNo1 ? (() => {
       const meta = DOM_META[domNo1.key] || { theme: ['#be123c', '#f59e0b'], badge: '국내' };
       const line = NO1_COPY[domNo1.key] || WIT[domNo1.key] || meta.tag;
-      const basis = domNo1.festCount > 0 ? `추천 축제 ${domNo1.festCount}건 × 가성비 1위` : '여기어때 가성비 1위';
+      const basis = domNo1.festCount > 0 ? `추천 축제 ${domNo1.festCount}건 × 가성비 1위` : '숙소 보통가 가성비 1위';
+      const nf = fmtNo1Budget('dom', domNo1.key, domNo1);
       return `
-        <section class="no1-banner dom" data-open-dom="${esc(domNo1.key)}" style="background:linear-gradient(135deg,${meta.theme[0]},${meta.theme[1]});" aria-label="오늘의 추천 국내 여행지">
+        <section class="no1-banner dom" data-open-dom="${esc(domNo1.key)}" data-budget-city="dom:${esc(domNo1.key)}" data-budget-role="no1" style="background:linear-gradient(135deg,${meta.theme[0]},${meta.theme[1]});" aria-label="오늘의 추천 국내 여행지">
           <div class="no1-scrim"></div>
           <div class="no1-glow"></div>
           <span class="no1-wm">AI PICK</span>
@@ -6437,14 +7011,14 @@
                 <p class="no1-wit">“${esc(line)}”</p>
               </div>
               <div class="no1-price-box">
-                <strong>${fmtWon(domNo1.totalAllInPerPax)}</strong>
-                <span>1인 · ${S.nights}박${S.nights + 1}일 총 경비</span>
+                <strong data-b-price class="${nf.priceCls}">${esc(nf.priceText)}</strong>
+                <span data-b-sub>${esc(nf.subText)}</span>
               </div>
             </div>
             <div class="no1-foot">
               <div class="no1-tags">
                 ${domNo1.festCount > 0 ? `<span class="no1-tag">🎉 추천 축제 ${domNo1.festCount}건</span>` : ''}
-                <span class="no1-tag">🏨${fmtMan(domNo1.perPax)} + 🍽${fmtMan(domNo1.foodPerPax)}${domNo1.rentalPerPax ? ` + 🚗${fmtMan(domNo1.rentalPerPax)}` : ''} (${domNo1.key === '제주' ? '항공별도' : '교통별도'})</span>
+                <span class="no1-tag" data-b-break>${esc(nf.breakText)}</span>
               </div>
               <button class="no1-cta" data-no1-plan="dom:${esc(domNo1.key)}" type="button">✨ AI가 다 해주는 일정</button>
             </div>
@@ -6486,8 +7060,9 @@
               const pS = Math.max(10, Math.round((b.perPax / totPp) * 100));
               const pR = b.rentalPerPax ? Math.max(6, Math.round((b.rentalPerPax / totPp) * 100)) : 0;
               const pFd = Math.max(10, 100 - pS - pR);
+              const vf = fmtValBudget('dom', b);
               return `
-                <article class="value-card ${i === 0 ? 'rank-1' : ''}" data-open-dom="${esc(b.key)}">
+                <article class="value-card ${i === 0 ? 'rank-1' : ''}" data-open-dom="${esc(b.key)}" data-budget-city="dom:${esc(b.key)}" data-budget-role="val">
                   <div class="vc-top">
                     <div class="vc-city">
                       <span class="vc-rank">${i + 1}</span>
@@ -6495,8 +7070,8 @@
                       <span style="font-size:10.5px;color:var(--muted);white-space:nowrap;">${esc(meta.badge)}${b.festCount ? ` · 🎉${b.festCount}` : ''}</span>
                     </div>
                     <div class="vc-price">
-                      <strong>${fmtWon(b.totalAllInPerPax)}</strong>
-                      <small>/1인·${S.nights}박${S.nights + 1}일</small>
+                      <strong data-b-price class="${vf.priceCls}">${esc(vf.priceText)}</strong>
+                      <small data-b-sub>${esc(vf.subText)}</small>
                     </div>
                   </div>
                   <div class="cost-bar" title="숙소 ${pS}% / 식비(추정) ${pFd}%${pR ? ` / 렌터카 ${pR}%` : ''}">
@@ -6505,13 +7080,7 @@
                     ${pR ? `<span style="width:${pR}%;background:#38bdf8;"></span>` : ''}
                   </div>
                   <div class="vc-foot">
-                    <div class="cost-break">
-                      <span>🏨${fmtMan(b.perPax)}</span>
-                      <span style="color:#f59e0b;font-weight:700;">🍽${fmtMan(b.foodPerPax)}</span>
-                      ${b.rentalPerPax ? `<span style="color:#38bdf8;font-weight:700;">🚗${fmtMan(b.rentalPerPax)}</span>` : ''}
-                      <span>· 보통 ${fmtMan(b.perNight)}×${b.nights}박 (${b.stayCount}곳)</span>
-                      ${b.pax > 1 ? `<span style="opacity:.75;">(${b.pax}명 ${fmtMan(b.totalAllInAll)})</span>` : ''}
-                    </div>
+                    <div class="cost-break" data-b-break>${vf.breakHtml}</div>
                     <button class="mini-btn" data-load-dombundle="${esc(b.key)}" type="button">예산+</button>
                   </div>
                 </article>
@@ -6544,7 +7113,7 @@
       <div class="sec-head">
         <div>
           <h2 class="sec-title">${curSInfo.ico} ${seasonName} 테마 여행 큐레이션</h2>
-          <p class="sec-sub">${esc(seasonSubText)} · <strong>${S.nights}박 ${S.nights + 1}일 1인 총 경비</strong> (${S.pax}명 기준)</p>
+          <p class="sec-sub">${esc(seasonSubText)} · <strong>${esc(valWinMd)} · ${S.nights}박 ${S.nights + 1}일 1인 총 경비</strong> (${S.pax}명 기준)</p>
         </div>
       </div>
       <div class="season-bar" role="tablist" aria-label="계절 선택">
@@ -6590,20 +7159,18 @@
               ${regs.map((reg, rIdx) => {
                 const bun = getDomValueBundle(reg.r, S.nights, S.pax);
                 const lineTxt = (!isWinter || reg.r === '제주') ? (reg.why || WIT[reg.r] || '') : (WIT[reg.r] || reg.why || '');
-                const brkHtml = bun.hasStay
-                  ? [`🏨${fmtMan(bun.perPax)}(${fmtMan(bun.perNight)}×${S.nights}박)`, `🍽${fmtMan(bun.foodPerPax)}`, bun.rentalPerPax ? `🚗${fmtMan(bun.rentalPerPax)}` : '', reg.r === '제주' ? '항공별도' : '교통별도'].filter(Boolean).map((t) => `<span style="white-space:nowrap;">${esc(t)}</span>`).join(' · ')
-                  : '';
+                const tf = fmtThemeBudget('dom', reg.r, bun);
                 return `
-                  <button class="theme-reg-btn t-${esc(tid)}" type="button" data-open-dom="${esc(reg.r)}">
+                  <button class="theme-reg-btn t-${esc(tid)}" type="button" data-open-dom="${esc(reg.r)}" data-budget-city="dom:${esc(reg.r)}" data-budget-role="theme">
                     <span class="theme-reg-num">${rIdx + 1}</span>
                     <div style="min-width:0;">
                       <div style="font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(reg.title)}</div>
                       <div style="font-size:10.8px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(lineTxt)}</div>
-                      ${brkHtml ? `<div class="theme-reg-break">${brkHtml}</div>` : ''}
+                      <div class="theme-reg-break ${tf.isRef ? 'is-ref' : ''}" data-b-break>${tf.breakHtml}</div>
                     </div>
                     <div style="text-align:right;flex:none;">
-                      <div style="font-size:12.5px;font-weight:900;color:var(--coral);white-space:nowrap;">${bun.hasStay ? `약 ${fmtWon(bun.totalAllInPerPax)}` : '상세'}</div>
-                      <div style="font-size:9.3px;color:var(--muted);white-space:nowrap;">${bun.hasStay ? `1인·${S.nights}박${S.nights + 1}일` : (reg.r === '제주' ? '숙소·렌터카' : '숙소 3종')}</div>
+                      <div class="theme-reg-price ${tf.priceCls}" data-b-price>${esc(tf.priceText)}</div>
+                      <div class="theme-reg-sub" data-b-sub>${esc(tf.subText)}</div>
                     </div>
                   </button>
                 `;
@@ -6613,7 +7180,7 @@
         `;
         }).join('')}
       </div>
-      <p class="sec-sub" style="margin-top:8px;font-size:10.5px;">※ ${S.nights}박 ${S.nights + 1}일 · 성인 ${S.pax}명 기준 <strong>1인 예상 총 경비</strong> = 숙소(보통가·중앙값×${S.nights}박${Math.ceil(S.pax / 2) > 1 ? `×${Math.ceil(S.pax / 2)}실` : ''}÷${S.pax}명) + 식비·보통(추정, ${S.nights + 1}일) + 제주 렌터카 소형 1/${S.pax}. 출발지별 왕복 교통(제주 항공)은 별도.${!isWinter ? ` (${esc((DOM_SEASONS.meta && DOM_SEASONS.meta.note) || '예년 시즌 기준')})` : ''}</p>
+      <p class="sec-sub" style="margin-top:8px;font-size:10.5px;">※ <strong>${esc(valWinMd)}</strong> · ${S.nights}박 ${S.nights + 1}일 · 성인 ${S.pax}명 기준 <strong>1인 예상 총 경비</strong> = 숙소(선택일 중앙값×${S.nights}박${Math.ceil(S.pax / 2) > 1 ? `×${Math.ceil(S.pax / 2)}실` : ''}÷${S.pax}명 · 호스텔·게스트하우스 제외, 모텔은 일반 숙소 3곳↑ 시 제외) + 식비·보통(추정, ${S.nights + 1}일) + 제주 렌터카 소형 1/${S.pax}. 왕복 교통(제주 항공) 별도. 다른 날짜·3인 이상은 화면에 보이는 지역만 최대 7곳 표본 실시간 조회(SerpApi 0회 차감 · 15분 캐시).${!isWinter ? ` (${esc((DOM_SEASONS.meta && DOM_SEASONS.meta.note) || '예년 시즌 기준')})` : ''}</p>
     `;
 
     const allDom = getAllDomesticKeys();
@@ -6630,8 +7197,9 @@
       const fests = getDomesticFestivals(k, S.month);
       const savedFlag = isCitySaved('dom', k);
       const stayTotalCnt = stays.length + (curSt.luxury?.length || 0) + (curSt.unique?.length || 0) + extSt.all.length;
+      const sf = fmtSimpleDomBudget(bun);
       return `
-        <div class="city-card" data-open-dom="${esc(k)}">
+        <div class="city-card" data-open-dom="${esc(k)}" data-budget-city="dom:${esc(k)}" data-budget-role="card">
           <div class="city-thumb" style="background:linear-gradient(145deg,${meta.theme[0]},${meta.theme[1]});">
             <span class="code" style="font-size:16px;">${esc(k.slice(0, 2))}</span>
             <span style="font-size:10px;opacity:.9;">${esc(meta.badge)}</span>
@@ -6649,8 +7217,8 @@
             </div>
           </div>
           <div class="city-right">
-            <div class="price-main ${bun.hasStay ? 'coral' : 'muted'}">${bun.hasStay ? `약 ${fmtWon(bun.totalAllInPerPax)}` : '상세'}</div>
-            <div style="font-size:9.8px;color:var(--muted);white-space:nowrap;">${bun.hasStay ? `1인·${S.nights}박${S.nights + 1}일` : '3종 숙소'}</div>
+            <div class="price-main ${sf.priceCls}" data-b-price>${esc(sf.priceText)}</div>
+            <div style="font-size:9.8px;color:var(--muted);white-space:nowrap;" data-b-sub>${esc(sf.subText)}</div>
           </div>
         </div>
       `;
@@ -6665,8 +7233,9 @@
       const foodsCnt = getDomesticFoods(k).length + getDomesticFoodCurated(k).length;
       const fests = getDomesticFestivals(k, S.month);
       const stayTotalCnt = stays.length + (curSt.luxury?.length || 0) + (curSt.unique?.length || 0) + extSt.all.length;
+      const sf = fmtSimpleDomBudget(bun);
       return `
-        <article class="rec-card" data-open-dom="${esc(k)}">
+        <article class="rec-card" data-open-dom="${esc(k)}" data-budget-city="dom:${esc(k)}" data-budget-role="top">
           <div class="rec-banner" style="background:linear-gradient(135deg,${meta.theme[0]},${meta.theme[1]});">
             <span class="rec-watermark">${esc(k)}</span>
             <div class="rec-banner-top">
@@ -6679,8 +7248,8 @@
                 <div class="rec-city-sub">고오오급 · 가성비 · 이색 숙소</div>
               </div>
               <div class="rec-price">
-                <strong>${bun.hasStay ? `약 ${fmtWon(bun.totalAllInPerPax)}` : '상세'}</strong>
-                <span>${bun.hasStay ? `1인·${S.nights}박${S.nights + 1}일` : '3종 숙소'}</span>
+                <strong data-b-price class="${sf.priceCls === 'coral' ? '' : sf.priceCls}">${esc(sf.priceText)}</strong>
+                <span data-b-sub>${esc(sf.subText)}</span>
               </div>
             </div>
           </div>
@@ -6808,7 +7377,7 @@
           <input class="v-inp" id="valEndInp" type="date" aria-label="귀국일" min="${esc(addDays(dqbStart, 1))}" value="${esc(dqbEnd)}">
         </div>
         <div class="quick-trip-meta">
-          <span class="badge coral" style="font-size:10.5px;">🗓️ ${S.nights}박 ${S.nights + 1}일 (자동 계산)</span>
+          <span class="badge coral" style="font-size:10.5px;">🗓️ ${S.nights}박 ${S.nights + 1}일 (${esc(fmtWinMd(dqbStart, dqbEnd))})</span>
           <select class="v-inp" id="valPaxSel" aria-label="인원" style="width:auto;padding:2px 8px;height:26px;font-size:11px;">
             ${[1, 2, 3, 4, 5, 6].map((p) => `<option value="${p}" ${S.pax === p ? 'selected' : ''}>성인 ${p}명</option>`).join('')}
           </select>
@@ -6819,7 +7388,11 @@
       color: '#f43f5e',
       icon: '💵',
       title: `국내 가성비 BEST TOP 5 · ${S.nights}박${S.nights + 1}일`,
-      sub: topDomVal ? `1위 ${topDomVal.key} · 1인 ${fmtWon(topDomVal.totalAllInPerPax)} (숙소·식비·제주렌터카 합산)` : '숙소·식비 합산 순위',
+      sub: topDomVal
+        ? (topDomVal.isExactDate
+          ? `1위 ${topDomVal.key} · 1인 ${fmtWon(topDomVal.totalAllInPerPax)} (${topDomVal.winMd})`
+          : `참고 1위 ${topDomVal.key} · ${topDomVal.sampleWinMd || '표본'} 기준 (펼쳐서 선택일 확인)`)
+        : '숙소·식비 합산 순위',
       pill: `TOP ${Math.min(5, domRanked.length)}`,
       body: domValueSection.replace(/<div class="value-inputs">[\s\S]*?<\/div>\s*/,''),
     });
@@ -7959,7 +8532,7 @@
       <div class="sec-head" style="margin-top:0;">
         <div>
           <h2 class="sec-title">💰 여행 예산 계산기</h2>
-          <p class="sec-sub">수집 운임·숙소가 불러오기 + 직접 입력 항목으로 ${S.nights}박 ${S.pax}명 예산 산출</p>
+          <p class="sec-sub"><strong>${esc(getSelectedTripWindow().winMd)}</strong> · ${S.nights}박 ${S.nights + 1}일 · ${S.pax}명 기준 선택일 운임·숙소 보통가 자동 연동</p>
         </div>
       </div>
       <div class="card">
@@ -8089,7 +8662,7 @@
         <h2 class="sec-title">📊 데이터 출처 및 수집 시각</h2>
       </div>
       <div class="notice">
-        <div><strong>앱 버전:</strong> v5.9 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
+        <div><strong>앱 버전:</strong> v6.0 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
         <div style="margin-top:4px;"><strong>원칙:</strong> 검증·수집된 가격과 공시 통계만 표시하며, 미수집 항목은 추정·보간하지 않고 '가격 미확인'으로 표기합니다.</div>
         <div style="margin-top:6px;">
           • <strong>데이터 수집 시각:</strong> ${esc(D.meta?.at || '확인 불가')} ${liveApplied ? '(live.js 최신 자동갱신 적용됨)' : '(내장 검증 데이터 기준)'}<br>
@@ -8163,11 +8736,18 @@
   function closeDetail(fromPop = false) {
     if (!S.detail) return;
     const closedSeq = S.detail.seq;
+    const closedType = S.detail.type;
+    const closedId = S.detail.id;
     const backToWiz = !!S.detail.fromWiz;
     S.detail = null;
     $('#detailOverlay').classList.remove('open');
     $('#detailOverlay').setAttribute('aria-hidden', 'true');
     document.body.style.overflow = '';
+    if (S.tab === 'explore' && (closedType === 'dom' || closedType === 'ovs')) {
+      const mv = $('#mainView');
+      patchBudgetCityDom(mv, closedType, closedId, false);
+      patchBudgetFoldSubs(mv);
+    }
     if (!fromPop && history.state && history.state.detail && history.state.detail.seq === closedSeq) {
       _pendingBacks++;
       try { history.back(); } catch (_) { _pendingBacks = Math.max(0, _pendingBacks - 1); }
@@ -10413,6 +10993,7 @@
 
     bindMainEvents();
     hydrateWeatherSlots(main);
+    if (S.tab === 'explore') hydrateHomeBudgets(main);
   }
 
   function renderAll() {
@@ -10545,40 +11126,13 @@
     main.querySelectorAll('[data-load-dombundle]').forEach((b) => {
       b.onclick = (e) => {
         e.stopPropagation();
-        const k = b.dataset.loadDombundle;
-        const bun = getDomValueBundle(k, S.nights, S.pax);
-        if (!bun.hasStay) return;
-        S.budget.cityKey = 'dom:' + k;
-        S.budget.flightPerPax = 0;
-        S.budget.flightSource = '국내 직접입력';
-        S.budget.stayTotal = bun.totalAll;
-        S.budget.staySource = bun.stayLabel;
-        S.budget.foodPerDay = bun.foodPerPaxDay;
-        S.budget.transportTotal = bun.rentalTotal || 0;
-        S.tab = 'tools';
-        S.toolsSub = 'budget';
-        persist();
-        renderAll();
-        showToast(`${k} ${S.nights}박 ${S.nights + 1}일 보통가 견적을 예산 계산기에 담았습니다`);
+        loadBundleToBudget('dom', b.dataset.loadDombundle, { openTab: true });
       };
     });
     main.querySelectorAll('[data-load-bundle]').forEach((b) => {
       b.onclick = (e) => {
         e.stopPropagation();
-        const cd = b.dataset.loadBundle;
-        const bun = getCityValueBundle(cd, S.month, S.nights, S.pax);
-        S.budget.cityKey = 'ovs:' + cd;
-        S.budget.flightPerPax = bun.flightPerPax;
-        S.budget.flightSource = '과거 캐시 참고';
-        S.budget.stayTotal = bun.stayTotalAll;
-        S.budget.staySource = bun.stayLabel;
-        S.budget.transportTotal = bun.transitPerPax * S.pax;
-        S.budget.foodPerDay = bun.foodPerPaxDay;
-        S.tab = 'tools';
-        S.toolsSub = 'budget';
-        persist();
-        renderAll();
-        showToast(`${bun.city.name} ${S.nights}박 ${S.nights + 1}일 견적을 예산 계산기에 담았습니다`);
+        loadBundleToBudget('ovs', b.dataset.loadBundle, { openTab: true });
       };
     });
 
@@ -10924,28 +11478,9 @@
     if (loadCostBtn) {
       loadCostBtn.onclick = () => {
         const val = $('#budgetCitySelect').value;
-        S.budget.cityKey = val;
-        const [tp, key] = val.split(':');
-        if (tp === 'ovs') {
-          const bun = getCityValueBundle(key, S.month, S.nights, S.pax);
-          S.budget.flightPerPax = bun.flightPerPax || 0;
-          S.budget.flightSource = bun.hasFlight ? '과거 캐시 참고' : '실시간 조회';
-          S.budget.stayTotal = bun.stayTotalAll || 0;
-          S.budget.staySource = bun.stayTotalAll ? bun.stayLabel : '미수집';
-          S.budget.transportTotal = (bun.transitPerPax || 0) * S.pax;
-          S.budget.foodPerDay = bun.foodPerPaxDay || 0;
-        } else {
-          const bun = getDomValueBundle(key, S.nights, S.pax);
-          S.budget.flightPerPax = 0;
-          S.budget.flightSource = '국내 직접입력';
-          S.budget.stayTotal = bun.hasStay ? bun.totalAll : 0;
-          S.budget.staySource = bun.hasStay ? bun.stayLabel : '미수집';
-          S.budget.transportTotal = bun.hasStay ? (bun.rentalTotal || 0) : 0;
-          S.budget.foodPerDay = bun.hasStay ? bun.foodPerPaxDay : getFoodPerPaxDay('dom', key, 'normal');
-        }
-        persist();
-        renderMain();
-        showToast('수집 데이터를 예산 계산기에 반영했습니다');
+        const sep = val.indexOf(':');
+        if (sep < 1) return;
+        loadBundleToBudget(val.slice(0, sep), val.slice(sep + 1), { openTab: false, triggerBtn: loadCostBtn });
       };
     }
 
@@ -13212,7 +13747,7 @@
     if (WIZ.step === 'gate') {
       shell.innerHTML = `
         <div class="ob-gate-center">
-          <span class="ob-logo-pill">✈️ 여행 길잡이 <span class="badge brand" style="font-size:9.5px;">v5.9</span></span>
+          <span class="ob-logo-pill">✈️ 여행 길잡이 <span class="badge brand" style="font-size:9.5px;">v6.0</span></span>
           <h1 class="ob-h1">이번 여행,<br>어떻게 시작할까요?</h1>
           <p class="ob-sub">질문 5개만 톡톡 고르면 예산·일정·테마에 딱 맞는 <strong>AI PICK TOP 3</strong>와 <strong>TOP 5</strong>를 바로 조합해 드립니다.</p>
           <div class="ob-stack" style="margin-top:8px;">

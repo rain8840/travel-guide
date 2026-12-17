@@ -97,9 +97,9 @@ def fetch_regional_list(reg: str, loc_key: str, existing_keys: set) -> list:
                 hname = (h.get("name") or "").strip()
                 if not hk or not hname or hk in existing_keys:
                     continue
-                if DOM_EXCLUDE_RE.search(hname) and not small_town:
-                    continue
                 atype = (h.get("accommodation_type") or "").lower()
+                if DOM_EXCLUDE_RE.search(f"{hname} {atype}"):
+                    continue
                 if atype and atype not in ("hotel", "resort", "inn", "ryokan", "specialty lodging", "bed and breakfast", "condominium") and not small_town:
                     continue
                 rev = h.get("review_summary") or {}
