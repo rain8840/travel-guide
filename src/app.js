@@ -146,6 +146,596 @@
   const wgGuideInflight = new Map();
   const geoSearchCache = new Map();
 
+  // ===== Live Flight & Hotel Price Proxy Client (SerpApi via Cloudflare Worker, v5.1) =====
+  // NOTE: Never put SERPAPI_KEY here. API key stays strictly inside Cloudflare Worker Secrets.
+  const DEFAULT_LIVE_PROXY = '';
+  const LIVE_PROXY_LS = 'tg_live_proxy_url';
+  const LIVE_AUTO_LS = 'tg_live_auto_v1';
+  const LIVE_API_LS = 'tg_live_api_v1';
+  const LIVE_API_TTL_MS = 30 * 60 * 1000;
+  const LIVE_API_MAX = 45;
+  const liveApiMem = new Map();
+  const liveApiInflight = new Map();
+
+  function normProxyUrl(raw) {
+    const s = String(raw || '').trim().replace(/\/+$/, '');
+    if (!s || !/^https?:\/\/[a-zA-Z0-9.-]+(:\d+)?(\/[^\s?#]*)?$/.test(s)) return '';
+    return s;
+  }
+  function getLiveProxyUrl() {
+    let saved = '';
+    try { saved = localStorage.getItem(LIVE_PROXY_LS) || ''; } catch (_) {}
+    return normProxyUrl(saved) || normProxyUrl(window.__LIVE_PROXY) || normProxyUrl(DEFAULT_LIVE_PROXY);
+  }
+  function isLiveAutoEnabled() {
+    try { return localStorage.getItem(LIVE_AUTO_LS) !== '0'; } catch (_) { return true; }
+  }
+  function safeHttpUrl(u, fallback = '') {
+    const s = String(u || '').trim();
+    return /^https?:\/\//i.test(s) ? s : fallback;
+  }
+  function fmtKrw(n) {
+    const v = Number(n);
+    return Number.isFinite(v) && v > 0 ? `₩${Math.round(v).toLocaleString('ko-KR')}` : '';
+  }
+  function fmtDurKo(min) {
+    const m = Math.round(Number(min) || 0);
+    if (m <= 0) return '';
+    const h = Math.floor(m / 60);
+    const r = m % 60;
+    return h ? (r ? `${h}시간 ${r}분` : `${h}시간`) : `${r}분`;
+  }
+  function fmtLiveTime(iso) {
+    if (!iso) return '방금';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '방금';
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+  function readLiveCacheStore() {
+    try {
+      const obj = JSON.parse(localStorage.getItem(LIVE_API_LS) || '{}');
+      return (obj && typeof obj === 'object') ? obj : {};
+    } catch (_) { return {}; }
+  }
+  function getLiveCached(key) {
+    const now = Date.now();
+    const m = liveApiMem.get(key);
+    if (m && now - m.ts < LIVE_API_TTL_MS) return m.data;
+    const store = readLiveCacheStore();
+    const e = store[key];
+    if (e && now - e.ts < LIVE_API_TTL_MS) {
+      liveApiMem.set(key, e);
+      return e.data;
+    }
+    return null;
+  }
+  function setLiveCached(key, data) {
+    const entry = { ts: Date.now(), data };
+    liveApiMem.set(key, entry);
+    try {
+      const store = readLiveCacheStore();
+      store[key] = entry;
+      const keys = Object.keys(store);
+      if (keys.length > LIVE_API_MAX) {
+        keys.sort((a, b) => (store[a]?.ts || 0) - (store[b]?.ts || 0));
+        for (const k of keys.slice(0, keys.length - LIVE_API_MAX)) delete store[k];
+      }
+      localStorage.setItem(LIVE_API_LS, JSON.stringify(store));
+    } catch (_) {}
+  }
+  function clearLiveCache() {
+    liveApiMem.clear();
+    try { localStorage.removeItem(LIVE_API_LS); } catch (_) {}
+  }
+  function liveFlightKey({ dep = 'ICN', arr, d1, d2, pax }) {
+    return `f|${getLiveProxyUrl()}|${String(dep).toUpperCase()}|${String(arr).toUpperCase()}|${d1}|${d2}|${pax}`;
+  }
+  function liveHotelKey({ q, d1, d2, pax }) {
+    return `h|${getLiveProxyUrl()}|${String(q || '').trim().toLowerCase()}|${d1}|${d2}|${pax}`;
+  }
+  async function liveFetchJson(url, timeoutMs = 15000) {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+    try {
+      const resp = await fetch(url, { mode: 'cors', credentials: 'omit', signal: ctrl ? ctrl.signal : undefined });
+      const data = await resp.json().catch(() => null);
+      if (!resp.ok || !data || data.ok === false) {
+        const msg = data?.error || `HTTP ${resp.status}`;
+        const err = new Error(msg);
+        err.status = resp.status;
+        throw err;
+      }
+      return data;
+    } catch (e) {
+      if (e && e.name === 'AbortError') throw new Error('응답 시간 초과 (15초)');
+      throw e;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+  async function fetchLiveFlights({ dep = 'ICN', arr, d1, d2, pax = S.pax, force = false }) {
+    const base = getLiveProxyUrl();
+    if (!base) throw new Error('프록시 미연결');
+    const a = String(arr || '').trim().toUpperCase();
+    const dp = String(dep || 'ICN').trim().toUpperCase();
+    const p = Math.min(6, Math.max(1, Number(pax) || 2));
+    const key = liveFlightKey({ dep: dp, arr: a, d1, d2, pax: p });
+    if (!force) {
+      const hit = getLiveCached(key);
+      if (hit) return { ...hit, _cached: true };
+      if (liveApiInflight.has(key)) return liveApiInflight.get(key);
+    }
+    const qs = new URLSearchParams({ dep: dp, arr: a, d1, d2, pax: String(p) });
+    if (force) qs.set('nocache', '1');
+    const prom = liveFetchJson(`${base}/flights?${qs.toString()}`)
+      .then((data) => { setLiveCached(key, data); return data; })
+      .finally(() => { liveApiInflight.delete(key); });
+    if (!force) liveApiInflight.set(key, prom);
+    return prom;
+  }
+  async function fetchLiveHotels({ q, d1, d2, pax = S.pax, force = false }) {
+    const base = getLiveProxyUrl();
+    if (!base) throw new Error('프록시 미연결');
+    const qsText = String(q || '').trim().slice(0, 90);
+    const p = Math.min(6, Math.max(1, Number(pax) || 2));
+    const key = liveHotelKey({ q: qsText, d1, d2, pax: p });
+    if (!force) {
+      const hit = getLiveCached(key);
+      if (hit) return { ...hit, _cached: true };
+      if (liveApiInflight.has(key)) return liveApiInflight.get(key);
+    }
+    const qs = new URLSearchParams({ q: qsText, d1, d2, pax: String(p) });
+    if (force) qs.set('nocache', '1');
+    const prom = liveFetchJson(`${base}/hotels?${qs.toString()}`)
+      .then((data) => { setLiveCached(key, data); return data; })
+      .finally(() => { liveApiInflight.delete(key); });
+    if (!force) liveApiInflight.set(key, prom);
+    return prom;
+  }
+  async function fetchLiveAccount(urlOverride) {
+    const base = normProxyUrl(urlOverride) || getLiveProxyUrl();
+    if (!base) throw new Error('프록시 미연결');
+    const health = await liveFetchJson(`${base}/health`, 8000);
+    if (!health.hasKey) return { health, account: null };
+    const account = await liveFetchJson(`${base}/account`, 10000);
+    return { health, account };
+  }
+  function normHotelName(s) {
+    const core = String(s || '').toLowerCase().replace(/\([^)]*\)/g, ' ');
+    const strict = core.replace(/\bthe\b/g, ' ').replace(/[^a-z0-9가-힣]/g, '');
+    const tokens = core
+      .replace(/[^a-z0-9가-힣]+/g, ' ')
+      .trim()
+      .split(/\s+/)
+      .filter((t) => t && t !== 'the');
+    return { strict, tokens };
+  }
+  function isSameHotelName(a, b) {
+    const na = normHotelName(a);
+    const nb = normHotelName(b);
+    if (!na.strict || !nb.strict) return false;
+    if (na.strict === nb.strict) return true;
+    const minLen = Math.min(na.tokens.length, nb.tokens.length);
+    if (minLen >= 2) {
+      const sa = new Set(na.tokens);
+      const sb = new Set(nb.tokens);
+      let inter = 0;
+      for (const t of sa) if (sb.has(t)) inter++;
+      const union = sa.size + sb.size - inter;
+      if (union > 0 && inter / union >= 0.8) return true;
+    }
+    return false;
+  }
+  function openLiveProxyConfig() {
+    if (S.detail) S.detail.fromWiz = false;
+    closeDetail();
+    S.tab = 'tools';
+    S.toolsSub = 'saved';
+    persist();
+    renderAll();
+    setTimeout(() => {
+      const el = $('#liveProxyCard');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 80);
+  }
+  function bindLiveSlotCommon(slotEl) {
+    slotEl.querySelectorAll('[data-open-live-cfg]').forEach((b) => {
+      b.onclick = (e) => { e.preventDefault(); openLiveProxyConfig(); };
+    });
+    slotEl.querySelectorAll('[data-add-plan]').forEach((b) => {
+      b.onclick = (e) => {
+        e.stopPropagation();
+        try { openAddToPlanModal(JSON.parse(b.dataset.addPlan)); } catch (_) {}
+      };
+    });
+  }
+  function renderLiveFlightsBoxHtml(res, ctx) {
+    const pax = Number(res.pax || ctx.pax || 2);
+    const nights = Math.max(1, Math.round((new Date(`${ctx.d2}T00:00:00Z`) - new Date(`${ctx.d1}T00:00:00Z`)) / 86400000));
+    const merged = [...(res.best || []), ...(res.other || [])].filter((x) => x && x.price > 0).sort((a, b) => a.price - b.price);
+    const shown = merged.slice(0, 5);
+    const lowTot = Number(res.lowestTotal) || (shown[0]?.price || 0);
+    const lowPp = Number(res.lowestPerPax) || (lowTot ? Math.round(lowTot / pax) : 0);
+    const gUrl = safeHttpUrl(res.googleUrl, ctx.fallbackUrl || linkGoogleFlights(ctx.arr, ctx.d1, ctx.d2, pax));
+    const lvlMap = { low: '저렴한 편', typical: '보통 가격대', high: '비싼 편' };
+    const lvlTxt = lvlMap[String(res.priceLevel || '').toLowerCase()] || '';
+    const rowsHtml = shown.length
+      ? shown.map((f) => {
+          const stopTxt = f.stops === 0 ? '직항' : `경유 ${f.stops}회`;
+          const durTxt = fmtDurKo(f.durMin);
+          const timeTxt = (f.depTime && f.arrTime) ? `${f.depTime}→${f.arrTime}` : '';
+          const pp = Math.round(f.price / pax);
+          return `
+            <a class="lp-flt-row" href="${esc(gUrl)}" target="_blank" rel="noopener noreferrer">
+              <div style="min-width:0;">
+                <div style="font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(f.airline)} <span style="font-size:10px;font-weight:700;color:${f.stops === 0 ? '#10b981' : 'var(--muted)'};">${stopTxt}</span></div>
+                <div style="font-size:10.2px;color:var(--muted);margin-top:1px;">${[timeTxt, durTxt, f.flightNo].filter(Boolean).map(esc).join(' · ')}</div>
+              </div>
+              <div style="text-align:right;flex:none;">
+                <div style="font-size:12.8px;font-weight:900;color:#10b981;">${fmtKrw(f.price)}</div>
+                <div style="font-size:9.6px;color:var(--muted);">${pax >= 2 ? `1인 약 ${fmtKrw(pp)} · ` : ''}예약 ↗</div>
+              </div>
+            </a>
+          `;
+        }).join('')
+      : `<div style="font-size:11px;color:var(--muted);">선택 조건의 왕복 항공편이 반환되지 않았습니다. 아래 예약 버튼에서 직접 확인하세요.</div>`;
+    const addPayload = lowTot ? esc(JSON.stringify({
+      cat: 'flight',
+      name: `인천(ICN) → ${ctx.cityName || ctx.arr}(${ctx.arr}) 항공편`,
+      note: `${ctx.d1}~${ctx.d2} (${nights}박 · ${pax}명 총 ${fmtKrw(lowTot)} · 1인 약 ${fmtKrw(lowPp)} · Google Flights LIVE)`,
+      cost: lowPp,
+      mapUrl: gUrl,
+    })) : '';
+    return `
+      <div class="lp-box">
+        <div class="lp-head">
+          <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+            <span class="lp-dot">⚡ LIVE · Google Flights</span>
+            ${lvlTxt ? `<span class="badge" style="font-size:9.5px;">${lvlTxt}</span>` : ''}
+            <span style="font-size:9.8px;color:var(--muted);">${fmtLiveTime(res.at)}${res._cached ? ' (캐시)' : ''}</span>
+          </div>
+          <button class="mini-btn" type="button" data-lp-refresh title="최신 가격 다시 조회 (캐시 갱신)">🔄</button>
+        </div>
+        ${lowTot ? `
+          <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <div>
+              <span style="font-size:10.5px;color:var(--muted);font-weight:700;">성인 ${pax}명 왕복 총액 최저</span>
+              <div style="font-size:17.5px;font-weight:900;color:#10b981;line-height:1.2;">${fmtKrw(lowTot)}</div>
+            </div>
+            <div style="text-align:right;font-size:11px;color:var(--ink-2);font-weight:800;">
+              1인 약 ${fmtKrw(lowPp)}
+              ${addPayload ? `<div style="margin-top:3px;"><button class="mini-btn" type="button" data-add-plan="${addPayload}">+ 1인가 일정 담기</button></div>` : ''}
+            </div>
+          </div>
+        ` : ''}
+        ${rowsHtml}
+        <div style="font-size:9.8px;color:var(--muted);line-height:1.35;">※ ${esc(ctx.d1)}~${esc(ctx.d2)} · 성인 ${pax}명 · ICN↔${esc(ctx.arr)} 실시간 조회가입니다. 최종 운임·수하물·좌석은 결제 화면에서 확정됩니다.</div>
+      </div>
+    `;
+  }
+  function renderLiveHotelsBoxHtml(res, ctx) {
+    const pax = Number(res.pax || ctx.pax || 2);
+    const nights = Math.max(1, Math.round((new Date(`${ctx.d2}T00:00:00Z`) - new Date(`${ctx.d1}T00:00:00Z`)) / 86400000));
+    const list = (res.hotels || []).filter((h) => h && h.name && (h.perNight > 0 || h.total > 0)).slice(0, 10);
+    const initShow = ctx.compact ? 4 : 5;
+    const gUrl = safeHttpUrl(res.googleUrl, linkGoogleHotels(ctx.q, ctx.d1, ctx.d2, pax));
+    const cardHtml = (h, idx) => {
+      const pn = Number(h.perNight) || (h.total ? Math.round(h.total / nights) : 0);
+      const tot = Number(h.total) || (pn * nights);
+      const taxLbl = h.perNightTaxIncl || h.totalTaxIncl ? '세금포함' : '세전';
+      const bestOta = Array.isArray(h.prices) && h.prices[0] ? h.prices[0] : null;
+      const bookUrl = safeHttpUrl(bestOta?.link || h.link, ctx.isDom ? `https://www.yeogi.com/domestic-accommodations?keyword=${encodeURIComponent(h.name)}&checkIn=${ctx.d1}&checkOut=${ctx.d2}&personal=${pax}` : linkBooking(`${h.name} ${ctx.cityName || ''}`, ctx.d1, ctx.d2, pax));
+      const bookLbl = bestOta?.ota ? `${bestOta.ota} ↗` : (ctx.isDom ? '여기어때 ↗' : '예약 ↗');
+      const imgUrl = safeHttpUrl(h.img);
+      const ppCost = Math.round(tot / pax);
+      const addPayload = esc(JSON.stringify({
+        cat: 'stay',
+        name: h.name,
+        note: `${ctx.cityName || ''} · ${ctx.d1}~${ctx.d2} (${nights}박 총 ${fmtKrw(tot)} · 1인 약 ${fmtKrw(ppCost)} · ${taxLbl} · Google 호텔 LIVE)`,
+        cost: ppCost,
+        mapUrl: bookUrl,
+      }));
+      const planBtn = ctx.tp === 'world'
+        ? `<button class="btn sm primary" type="button" data-lp-wplan="${idx}">✨ 이 숙소로 일정</button>`
+        : (ctx.tp && ctx.id
+          ? `<button class="btn sm primary" type="button" data-lp-plan="${esc(JSON.stringify({ tp: ctx.tp, id: ctx.id, name: h.name, perNight: pn, area: ctx.cityName || '', ota: 'Google 호텔 LIVE', tier: h.stars >= 5 ? 'luxury' : 'value', url: bookUrl }))}">✨ 이 숙소로 일정</button>`
+          : '');
+      return `
+        <div class="lp-htl-card" ${idx >= initShow ? 'data-lp-extra hidden' : ''}>
+          ${imgUrl ? `<img class="lp-htl-img" src="${esc(imgUrl)}" alt="" loading="lazy" onerror="this.style.display='none'">` : ''}
+          <div class="lp-htl-body">
+            <div class="lp-htl-top">
+              <div style="min-width:0;">
+                <div class="lp-htl-name">${esc(h.name)}</div>
+                <div style="font-size:10px;color:var(--muted);margin-top:2px;display:flex;gap:5px;flex-wrap:wrap;">
+                  ${h.stars > 0 ? `<span style="color:#f59e0b;font-weight:800;">${h.stars}성급</span>` : ''}
+                  ${h.rating > 0 ? `<span>★ ${Number(h.rating).toFixed(1)}${h.reviews ? ` (${Number(h.reviews).toLocaleString()})` : ''}</span>` : ''}
+                  ${h.deal ? `<span style="color:#10b981;font-weight:800;">${esc(h.deal)}</span>` : ''}
+                </div>
+              </div>
+              <div class="lp-htl-price">
+                <strong>${fmtKrw(pn)}</strong>
+                <span>1박 · ${taxLbl}</span>
+                ${nights >= 1 && tot ? `<span>${nights}박 총 ${fmtKrw(tot)}</span>` : ''}
+              </div>
+            </div>
+            <div class="lp-htl-acts">
+              ${planBtn}
+              <a class="btn sm soft" href="${esc(bookUrl)}" target="_blank" rel="noopener noreferrer">${esc(bookLbl)}</a>
+              <button class="btn sm" type="button" data-add-plan="${addPayload}">+ 담기</button>
+            </div>
+          </div>
+        </div>
+      `;
+    };
+    const extraCnt = Math.max(0, list.length - initShow);
+    return `
+      <div class="lp-box">
+        <div class="lp-head">
+          <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+            <span class="lp-dot">⚡ LIVE · Google 호텔 실시간</span>
+            <span style="font-size:10px;color:var(--muted);">${fmtDateShort(ctx.d1)}~${fmtDateShort(ctx.d2)} · ${nights}박 · ${pax}명</span>
+            <span style="font-size:9.8px;color:var(--muted);">${fmtLiveTime(res.at)}${res._cached ? ' (캐시)' : ''}</span>
+          </div>
+          <div style="display:flex;gap:4px;align-items:center;">
+            <a class="mini-btn" href="${esc(gUrl)}" target="_blank" rel="noopener noreferrer">전체 ↗</a>
+            <button class="mini-btn" type="button" data-lp-refresh title="최신 가격 다시 조회 (캐시 갱신)">🔄</button>
+          </div>
+        </div>
+        ${list.length ? list.map(cardHtml).join('') : `<div style="font-size:11px;color:var(--muted);">선택 날짜의 실시간 요금 숙소가 반환되지 않았습니다. 위 예약 버튼에서 직접 확인하세요.</div>`}
+        ${extraCnt > 0 ? `<button class="btn sm full" type="button" data-lp-more="0">실시간 숙소 ${extraCnt}곳 더 보기 (총 ${list.length}곳)</button>` : ''}
+        <div style="font-size:9.8px;color:var(--muted);line-height:1.35;">※ Google Hotels 실시간 조회가입니다. 카드사·회원 쿠폰 및 최종 세금은 예약처 결제 화면에서 확정됩니다.</div>
+      </div>
+    `;
+  }
+  function applyLiveHotelsToCards(root, res, ctx) {
+    const hotels = (res && Array.isArray(res.hotels)) ? res.hotels.filter((h) => h && h.name && (h.perNight > 0 || h.total > 0)) : [];
+    if (!root || !hotels.length) return;
+    const nights = Math.max(1, Math.round((new Date(`${ctx.d2}T00:00:00Z`) - new Date(`${ctx.d1}T00:00:00Z`)) / 86400000));
+    const pax = Number(res.pax || ctx.pax || 2);
+    root.querySelectorAll('[data-live-hname]').forEach((card) => {
+      const target = card.getAttribute('data-live-hname') || '';
+      const hit = hotels.find((h) => isSameHotelName(target, h.name));
+      if (!hit) return;
+      const pn = Number(hit.perNight) || Math.round(hit.total / nights);
+      const tot = Number(hit.total) || pn * nights;
+      const taxLbl = (hit.perNightTaxIncl || hit.totalTaxIncl) ? '세금포함' : '세전';
+      const priceEl = card.querySelector('.place-price');
+      if (priceEl) {
+        priceEl.innerHTML = `<strong style="font-size:13.2px;color:#10b981;"><span class="lp-live-tag">LIVE</span>${fmtKrw(pn)}</strong><span>1박 · ${taxLbl} · 총 ${fmtKrw(tot)}</span>`;
+        card.setAttribute('data-live-matched', '1');
+      }
+      const badgeEl = card.querySelector('[data-live-badge]');
+      if (badgeEl) {
+        badgeEl.className = 'badge good';
+        badgeEl.textContent = `⚡ LIVE 1박 ${fmtKrw(pn)}`;
+        card.setAttribute('data-live-matched', '1');
+      }
+      const planBtn = card.querySelector('[data-plan-stay]');
+      if (planBtn) {
+        try {
+          const p = JSON.parse(planBtn.dataset.planStay);
+          p.perNight = pn;
+          p.ota = 'Google 호텔 LIVE';
+          planBtn.dataset.planStay = JSON.stringify(p);
+        } catch (_) {}
+      }
+      const addBtn = card.querySelector('[data-add-plan]');
+      if (addBtn) {
+        try {
+          const a = JSON.parse(addBtn.dataset.addPlan);
+          a.cost = Math.round(tot / pax);
+          a.note = `${ctx.cityName || ''} · ${ctx.d1}~${ctx.d2} (${nights}박 총 ${fmtKrw(tot)} · ${taxLbl} · LIVE)`;
+          addBtn.dataset.addPlan = JSON.stringify(a);
+        } catch (_) {}
+      }
+    });
+  }
+  async function hydrateLiveFlightsSlot(slotEl, ctx, force = false) {
+    if (!slotEl || !ctx || !ctx.arr || !ctx.d1 || !ctx.d2) return;
+    const proxy = getLiveProxyUrl();
+    if (!proxy) {
+      slotEl.innerHTML = `<button class="lp-setup-strip" type="button" data-open-live-cfg><span>⚡ 실시간 항공권 가격 자동 조회 연결하기 <span style="font-weight:600;color:var(--muted);">(무료 250회/월)</span></span><span style="color:#10b981;">설정 →</span></button>`;
+      bindLiveSlotCommon(slotEl);
+      return;
+    }
+    if (ctx.d1 < getTodayKstStr() || ctx.d2 <= ctx.d1) {
+      slotEl.innerHTML = `<div class="lp-box err">지난 날짜이거나 귀국일이 출발일 이전이라 실시간 항공권을 조회할 수 없습니다.</div>`;
+      return;
+    }
+    const key = liveFlightKey({ dep: ctx.dep || 'ICN', arr: ctx.arr, d1: ctx.d1, d2: ctx.d2, pax: ctx.pax || S.pax });
+    const cached = !force ? getLiveCached(key) : null;
+    if (!isLiveAutoEnabled() && !cached && !force) {
+      slotEl.innerHTML = `<button class="lp-setup-strip" type="button" data-lp-fetch><span>⚡ 지금 ${esc(ctx.d1.slice(5))}~${esc(ctx.d2.slice(5))} 실시간 항공권 조회 <span style="font-weight:600;color:var(--muted);">(1회 차감)</span></span><span style="color:#10b981;">조회</span></button>`;
+      const fb = slotEl.querySelector('[data-lp-fetch]');
+      if (fb) fb.onclick = () => hydrateLiveFlightsSlot(slotEl, ctx, true);
+      return;
+    }
+    const reqId = (slotEl._lpReq = (slotEl._lpReq || 0) + 1);
+    if (!cached) {
+      slotEl.innerHTML = `<div class="lp-box loading">✈️ Google Flights에서 ${esc(fmtDateShort(ctx.d1))}~${esc(fmtDateShort(ctx.d2))} (성인 ${ctx.pax || S.pax}명) 실시간 항공권을 조회하고 있습니다…</div>`;
+    }
+    try {
+      const res = await fetchLiveFlights({ dep: ctx.dep || 'ICN', arr: ctx.arr, d1: ctx.d1, d2: ctx.d2, pax: ctx.pax || S.pax, force });
+      if (slotEl._lpReq !== reqId || !document.body.contains(slotEl)) return;
+      slotEl.innerHTML = renderLiveFlightsBoxHtml(res, ctx);
+      bindLiveSlotCommon(slotEl);
+      const refBtn = slotEl.querySelector('[data-lp-refresh]');
+      if (refBtn) refBtn.onclick = () => hydrateLiveFlightsSlot(slotEl, ctx, true);
+      if (ctx.heroEl && res.lowestTotal > 0 && document.body.contains(ctx.heroEl)) {
+        const pax = Number(res.pax || ctx.pax || 2);
+        const pp = Number(res.lowestPerPax) || Math.round(res.lowestTotal / pax);
+        ctx.heroEl.innerHTML = `<div style="font-size:15.5px;font-weight:900;color:#10b981;line-height:1.15;"><span class="lp-live-tag">LIVE</span>${fmtKrw(res.lowestTotal)}</div><div style="font-size:10.2px;color:var(--muted);margin-top:2px;">성인 ${pax}명 총액 · 1인 약 ${fmtKrw(pp)}</div>`;
+        if (safeHttpUrl(res.googleUrl)) ctx.heroEl.href = safeHttpUrl(res.googleUrl);
+      }
+      if (ctx.addBtnEl && res.lowestTotal > 0 && document.body.contains(ctx.addBtnEl)) {
+        try {
+          const pax = Number(res.pax || ctx.pax || 2);
+          const pp = Number(res.lowestPerPax) || Math.round(res.lowestTotal / pax);
+          const p = JSON.parse(ctx.addBtnEl.dataset.addPlan);
+          p.cost = pp;
+          p.note = `${ctx.d1}~${ctx.d2} (${pax}명 총 ${fmtKrw(res.lowestTotal)} · 1인 약 ${fmtKrw(pp)} · Google Flights LIVE)`;
+          ctx.addBtnEl.dataset.addPlan = JSON.stringify(p);
+        } catch (_) {}
+      }
+    } catch (err) {
+      if (slotEl._lpReq !== reqId || !document.body.contains(slotEl)) return;
+      slotEl.innerHTML = `<div class="lp-box err"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><span>⚠️ 실시간 항공권 조회 실패: ${esc(err?.message || '연결 오류')}</span><span style="display:flex;gap:4px;"><button class="mini-btn" type="button" data-lp-fetch>재시도</button><button class="mini-btn" type="button" data-open-live-cfg>설정</button></span></div></div>`;
+      bindLiveSlotCommon(slotEl);
+      const fb = slotEl.querySelector('[data-lp-fetch]');
+      if (fb) fb.onclick = () => hydrateLiveFlightsSlot(slotEl, ctx, true);
+    }
+  }
+  async function hydrateLiveHotelsSlot(slotEl, ctx, force = false) {
+    if (!slotEl || !ctx || !ctx.q || !ctx.d1 || !ctx.d2) return;
+    const proxy = getLiveProxyUrl();
+    if (!proxy) {
+      slotEl.innerHTML = `<button class="lp-setup-strip" type="button" data-open-live-cfg><span>⚡ 실시간 숙소 가격 자동 조회 연결하기 <span style="font-weight:600;color:var(--muted);">(무료 250회/월)</span></span><span style="color:#10b981;">설정 →</span></button>`;
+      bindLiveSlotCommon(slotEl);
+      return;
+    }
+    if (ctx.d1 < getTodayKstStr() || ctx.d2 <= ctx.d1) {
+      slotEl.innerHTML = `<div class="lp-box err">지난 날짜이거나 체크아웃이 체크인 이전이라 실시간 숙소를 조회할 수 없습니다.</div>`;
+      return;
+    }
+    const key = liveHotelKey({ q: ctx.q, d1: ctx.d1, d2: ctx.d2, pax: ctx.pax || S.pax });
+    const cached = !force ? getLiveCached(key) : null;
+    if (!isLiveAutoEnabled() && !cached && !force) {
+      slotEl.innerHTML = `<button class="lp-setup-strip" type="button" data-lp-fetch><span>⚡ 지금 ${esc(ctx.d1.slice(5))}~${esc(ctx.d2.slice(5))} 실시간 숙소 요금 조회 <span style="font-weight:600;color:var(--muted);">(1회 차감)</span></span><span style="color:#10b981;">조회</span></button>`;
+      const fb = slotEl.querySelector('[data-lp-fetch]');
+      if (fb) fb.onclick = () => hydrateLiveHotelsSlot(slotEl, ctx, true);
+      return;
+    }
+    const reqId = (slotEl._lpReq = (slotEl._lpReq || 0) + 1);
+    if (!cached) {
+      slotEl.innerHTML = `<div class="lp-box loading">🏨 Google 호텔에서 ${esc(fmtDateShort(ctx.d1))}~${esc(fmtDateShort(ctx.d2))} (성인 ${ctx.pax || S.pax}명) 실시간 숙소 요금을 조회하고 있습니다…</div>`;
+    }
+    try {
+      const res = await fetchLiveHotels({ q: ctx.q, d1: ctx.d1, d2: ctx.d2, pax: ctx.pax || S.pax, force });
+      if (slotEl._lpReq !== reqId || !document.body.contains(slotEl)) return;
+      slotEl.innerHTML = renderLiveHotelsBoxHtml(res, ctx);
+      bindLiveSlotCommon(slotEl);
+      const refBtn = slotEl.querySelector('[data-lp-refresh]');
+      if (refBtn) refBtn.onclick = () => hydrateLiveHotelsSlot(slotEl, ctx, true);
+      const moreBtn = slotEl.querySelector('[data-lp-more]');
+      if (moreBtn) {
+        moreBtn.onclick = () => {
+          const open = moreBtn.getAttribute('data-lp-more') === '1';
+          slotEl.querySelectorAll('[data-lp-extra]').forEach((el) => { el.hidden = open; });
+          const tot = slotEl.querySelectorAll('.lp-htl-card').length;
+          const ext = slotEl.querySelectorAll('[data-lp-extra]').length;
+          moreBtn.setAttribute('data-lp-more', open ? '0' : '1');
+          moreBtn.textContent = open ? `실시간 숙소 ${ext}곳 더 보기 (총 ${tot}곳)` : '접기 ▲';
+        };
+      }
+      slotEl.querySelectorAll('[data-lp-plan]').forEach((b) => {
+        b.onclick = (e) => {
+          e.stopPropagation();
+          try {
+            const st = JSON.parse(b.dataset.lpPlan);
+            openAutoPlanModal(st.tp, st.id, '', 0, null, st);
+          } catch (_) {}
+        };
+      });
+      if (typeof ctx.onPlanWorldStay === 'function') {
+        const list = (res.hotels || []).filter((h) => h && h.name && (h.perNight > 0 || h.total > 0)).slice(0, 10);
+        slotEl.querySelectorAll('[data-lp-wplan]').forEach((b) => {
+          b.onclick = (e) => {
+            e.stopPropagation();
+            const h = list[Number(b.dataset.lpWplan)];
+            if (h) ctx.onPlanWorldStay(h);
+          };
+        });
+      }
+      applyLiveHotelsToCards(ctx.matchRoot || slotEl.parentElement, res, ctx);
+    } catch (err) {
+      if (slotEl._lpReq !== reqId || !document.body.contains(slotEl)) return;
+      slotEl.innerHTML = `<div class="lp-box err"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><span>⚠️ 실시간 숙소 조회 실패: ${esc(err?.message || '연결 오류')}</span><span style="display:flex;gap:4px;"><button class="mini-btn" type="button" data-lp-fetch>재시도</button><button class="mini-btn" type="button" data-open-live-cfg>설정</button></span></div></div>`;
+      bindLiveSlotCommon(slotEl);
+      const fb = slotEl.querySelector('[data-lp-fetch]');
+      if (fb) fb.onclick = () => hydrateLiveHotelsSlot(slotEl, ctx, true);
+    }
+  }
+  async function refreshLiveQuotaBox(quotaEl, urlOverride) {
+    if (!quotaEl) return;
+    const base = normProxyUrl(urlOverride) || getLiveProxyUrl();
+    if (!base) {
+      quotaEl.innerHTML = `<span style="color:var(--muted);">프록시 주소를 입력하고 <strong>저장 & 연결 테스트</strong>를 눌러주세요.</span>`;
+      return false;
+    }
+    quotaEl.innerHTML = `<span style="color:var(--muted);">⏳ 연결 및 이번 달 무료 잔여량 확인 중… (차감 0회)</span>`;
+    try {
+      const { health, account } = await fetchLiveAccount(base);
+      if (!document.body.contains(quotaEl)) return true;
+      if (!health.hasKey || !account) {
+        quotaEl.innerHTML = `<span style="color:#f59e0b;font-weight:800;">⚠️ Worker는 연결됐지만 Cloudflare Secret <code>SERPAPI_KEY</code>가 미등록 상태입니다.</span>`;
+        return false;
+      }
+      quotaEl.innerHTML = `<span style="color:#10b981;font-weight:800;">✓ 연결 정상</span> · 이번 달 무료 잔여: <strong>${account.left.toLocaleString()} / ${account.monthlyLimit.toLocaleString()}회</strong> <span style="color:var(--muted);">(사용 ${account.used.toLocaleString()}회 · ${esc(account.plan)} · 잔여 조회 0회 차감)</span>`;
+      return true;
+    } catch (err) {
+      if (!document.body.contains(quotaEl)) return false;
+      quotaEl.innerHTML = `<span style="color:#fb7185;font-weight:800;">✕ 연결 실패: ${esc(err?.message || '주소 또는 CORS 확인')}</span>`;
+      return false;
+    }
+  }
+  function bindLiveProxySettings() {
+    const card = $('#liveProxyCard');
+    if (!card) return;
+    const inp = $('#inpLiveProxy');
+    const saveBtn = $('#btnSaveLiveProxy');
+    const clearBtn = $('#btnClearLiveProxy');
+    const autoChk = $('#chkLiveAuto');
+    const cacheBtn = $('#btnClearLiveCache');
+    const quotaEl = $('#liveProxyQuota');
+    const badgeEl = $('#liveProxyStatus');
+    if (getLiveProxyUrl()) refreshLiveQuotaBox(quotaEl);
+    if (saveBtn && inp) {
+      saveBtn.onclick = async () => {
+        const cleaned = normProxyUrl(inp.value);
+        if (!cleaned) {
+          showToast('올바른 https:// (또는 http://127.0.0.1) 주소를 입력하세요');
+          return;
+        }
+        try { localStorage.setItem(LIVE_PROXY_LS, cleaned); } catch (_) {}
+        inp.value = cleaned;
+        if (clearBtn) clearBtn.hidden = false;
+        const ok = await refreshLiveQuotaBox(quotaEl, cleaned);
+        if (badgeEl) {
+          badgeEl.className = `badge ${ok ? 'good' : 'brand'}`;
+          badgeEl.textContent = ok ? '🟢 연결됨' : '🟡 확인필요';
+        }
+        showToast(ok ? '⚡ 실시간 가격 API 연결 완료!' : '주소 저장됨 — Worker 키/상태를 확인하세요');
+      };
+    }
+    if (clearBtn && inp) {
+      clearBtn.onclick = () => {
+        try { localStorage.removeItem(LIVE_PROXY_LS); } catch (_) {}
+        const fallback = getLiveProxyUrl();
+        inp.value = fallback;
+        clearBtn.hidden = true;
+        if (badgeEl) {
+          badgeEl.className = fallback ? 'badge good' : 'badge';
+          badgeEl.textContent = fallback ? '🟢 연결됨 (기본)' : '⚪ 미연결';
+        }
+        refreshLiveQuotaBox(quotaEl, fallback);
+        showToast('저장된 실시간 API 주소를 해제했습니다');
+      };
+    }
+    if (autoChk) {
+      autoChk.onchange = () => {
+        try { localStorage.setItem(LIVE_AUTO_LS, autoChk.checked ? '1' : '0'); } catch (_) {}
+        showToast(autoChk.checked ? '자동 실시간 조회 ON' : '자동 조회 OFF (수동 버튼으로만 차감)');
+      };
+    }
+    if (cacheBtn) {
+      cacheBtn.onclick = () => {
+        clearLiveCache();
+        showToast('실시간 가격 로컬 캐시(30분)를 비웠습니다');
+      };
+    }
+  }
+
   function ccToFlag(cc) {
     const s = String(cc || '').trim().toUpperCase();
     if (!/^[A-Z]{2}$/.test(s)) return '🌐';
@@ -782,13 +1372,13 @@
       const isPick = ai.pickStay && ai.pickStay.n === s.n;
       const km = distKm(g.lat, g.lng, s.la, s.ln);
       return `
-        <div class="wg-poi-card ${isPick ? 'is-pick' : ''}">
+        <div class="wg-poi-card ${isPick ? 'is-pick' : ''}" data-live-hname="${esc(s.n)}">
           <div class="wg-poi-head">
             <div style="min-width:0;">
               <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:3px;">
                 ${isPick ? `<span class="no1-crown" style="font-size:9px;padding:1px 6px 1px 2px;"><em class="no1-ai-tag" style="font-size:8px;">✦ AI PICK</em> 추천</span>` : ''}
                 <span class="badge ${s.t === 'L' ? 'gold' : (s.t === 'V' ? 'good' : 'brand')}" style="font-size:9.8px;">${tierLbl(s.t)}</span>
-                <span class="badge" style="font-size:9.5px;">실시간 확인</span>
+                <span class="badge" style="font-size:9.5px;" data-live-badge>실시간 확인</span>
                 ${km != null ? `<span style="font-size:10px;color:var(--muted);">중심 ${km.toFixed(1)}km</span>` : ''}
               </div>
               <div class="wg-poi-title">${esc(s.n)}</div>
@@ -901,6 +1491,7 @@
             </div>
             ${ap ? `<button class="mini-btn" type="button" data-copy-url="${esc(linkNaverFlights(ap, start, end, 1))}">🕵️ 1인 링크 복사</button>` : ''}
           </div>
+          ${ap && /^[A-Z]{3}$/i.test(ap) ? `<div id="liveWorldFlightSlot" data-arr="${esc(ap.toUpperCase())}" data-d1="${start}" data-d2="${end}" data-pax="${S.pax}"></div>` : ''}
           <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px;">
             ${ap ? `
               <a class="btn primary sm" href="${linkNaverFlights(ap, start, end)}" target="_blank" rel="noopener noreferrer" style="justify-content:center;">네이버 항공권 ↗</a>
@@ -937,6 +1528,7 @@
             <h2>🏨 추천 숙소 ${st.length ? `TOP ${stayTop.length}` : ''}</h2>
             ${st.length > 3 ? `<button class="sec-link" type="button" data-go-wtab="stay">전체 ${st.length}곳 →</button>` : `<a class="sec-link" href="${isDom ? linkYeogi('', start, end, S.pax) : linkBooking(qEn, start, end, S.pax)}" target="_blank" rel="noopener noreferrer">실시간 검색 ↗</a>`}
           </div>
+          <div id="liveWorldHotelSlot" data-d1="${start}" data-d2="${end}" data-pax="${S.pax}"></div>
           ${stayTop.length ? `<div class="wg-poi-list">${stayTop.map((s) => renderStayCard(s, st.indexOf(s))).join('')}</div>` : `<div class="notice">수집된 숙소가 적어 실시간 링크로 바로 확인하세요. <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">${stayBookLinks('')}</div></div>`}
         `;
         const foodsInline = `
@@ -1023,6 +1615,7 @@
           <div style="font-size:12px;font-weight:800;margin-bottom:6px;">🏨 ${esc(g.name)} 실시간 숙소 최저가 (${fmtDateDot(start)} ~ ${fmtDateDot(end)})</div>
           <div style="display:flex;flex-wrap:wrap;gap:6px;">${stayBookLinks('')}<a class="btn sm" href="${linkAirbnb(isDom ? g.name : qEn, start, end, S.pax)}" target="_blank" rel="noopener noreferrer">Airbnb ↗</a></div>
         </div>
+        <div id="liveWorldHotelSlot" data-d1="${start}" data-d2="${end}" data-pax="${S.pax}"></div>
         <div class="chip-strip" style="margin-bottom:10px;">
           ${[
             ['all', `전체 (${st.length})`],
@@ -1144,6 +1737,46 @@
       };
     });
     hydrateWeatherSlots(bodyEl);
+    bodyEl.querySelectorAll('[data-open-live-cfg]').forEach((b) => {
+      b.onclick = (e) => { e.preventDefault(); openLiveProxyConfig(); };
+    });
+    const wfSlot = $('#liveWorldFlightSlot');
+    if (wfSlot && !isDom && ap && /^[A-Z]{3}$/i.test(ap)) {
+      hydrateLiveFlightsSlot(wfSlot, {
+        arr: ap.toUpperCase(),
+        cityName: g.name,
+        d1: start,
+        d2: end,
+        pax: S.pax,
+        fallbackUrl: linkGoogleFlights(ap, start, end, S.pax),
+      });
+    }
+    const whSlot = $('#liveWorldHotelSlot');
+    if (whSlot) {
+      hydrateLiveHotelsSlot(whSlot, {
+        tp: 'world',
+        id: g.id,
+        isDom,
+        cityName: g.name,
+        q: isDom ? `${g.name} 호텔` : `${g.name} ${g.ctry || ''} 호텔`.trim(),
+        d1: start,
+        d2: end,
+        pax: S.pax,
+        compact: activeTab === 'overview',
+        matchRoot: bodyEl,
+        onPlanWorldStay: (h) => {
+          const rec = wgGuideCache.get(g.id) || guide || {};
+          saveWorldPlanToVault(g, rec, {
+            n: h.name,
+            t: h.stars >= 5 ? 'L' : 'M',
+            la: h.lat,
+            ln: h.lng,
+            d: h.rating ? `Google 호텔 ★${Number(h.rating).toFixed(1)}` : 'Google 호텔 LIVE',
+            p: h.perNight ? `1박 ${fmtKrw(h.perNight)}` : '',
+          });
+        },
+      });
+    }
 
     if (loading) {
       loadWorldGuide(g).then(() => {
@@ -4888,16 +5521,63 @@
         ` : `<div style="font-size:13px;color:var(--muted);">아직 찜한 여행지나 숙소·맛집이 없습니다.</div>`}
       </div>
 
+      ${(() => {
+        let lpSaved = '';
+        try { lpSaved = normProxyUrl(localStorage.getItem(LIVE_PROXY_LS) || ''); } catch (_) {}
+        const lpUrl = getLiveProxyUrl();
+        const lpIsDef = Boolean(lpUrl && !lpSaved);
+        const lpAuto = isLiveAutoEnabled();
+        return `
+          <div class="sec-head">
+            <h2 class="sec-title">⚡ 실시간 가격 API (SerpApi 연동)</h2>
+          </div>
+          <div class="card" id="liveProxyCard" style="margin-bottom:10px;border-color:color-mix(in srgb, #10b981 36%, var(--line));">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <strong style="font-size:13.5px;">항공·숙소 실시간 요금 자동 표시</strong>
+              <span class="badge ${lpUrl ? 'good' : ''}" id="liveProxyStatus">${lpUrl ? (lpIsDef ? '🟢 연결됨 (기본)' : '🟢 연결됨') : '⚪ 미연결'}</span>
+            </div>
+            <div style="font-size:11px;color:var(--muted);margin-top:5px;line-height:1.45;">
+              SerpApi(월 250회 무료 · 카드 불필요) + 본인 Cloudflare Worker 프록시를 연결하면 선택한 날짜의 <strong>Google Flights · Google 호텔 실시간 KRW 요금</strong>을 도시 화면에서 자동으로 불러옵니다. API 키는 Worker Secret에만 보관됩니다.
+            </div>
+            <div style="margin-top:8px;">
+              <input class="input" id="inpLiveProxy" type="url" placeholder="https://travel-guide-live.xxxx.workers.dev" value="${esc(lpUrl)}" autocomplete="off" spellcheck="false">
+            </div>
+            <div class="lp-cfg-row">
+              <button class="btn sm primary" id="btnSaveLiveProxy" type="button">저장 & 연결 테스트</button>
+              <button class="btn sm" id="btnClearLiveProxy" type="button" ${lpSaved ? '' : 'hidden'}>해제</button>
+              <button class="btn sm" id="btnClearLiveCache" type="button">캐시 비우기</button>
+            </div>
+            <label style="display:flex;align-items:center;gap:7px;margin-top:9px;font-size:11.8px;cursor:pointer;">
+              <input type="checkbox" id="chkLiveAuto" ${lpAuto ? 'checked' : ''}>
+              <span>도시를 열 때 자동으로 실시간 가격 조회 <span style="font-size:10.2px;color:var(--muted);">(30분 캐시)</span></span>
+            </label>
+            <div id="liveProxyQuota" style="margin-top:8px;padding:7px 9px;border-radius:9px;background:var(--surface-pill);border:1px solid var(--line);font-size:11px;line-height:1.4;">
+              ${lpUrl ? '⏳ 잔여량 확인 중…' : '미연결 상태에서는 기존 <strong>실시간 확인 ↗</strong> 버튼으로 안전하게 표시됩니다.'}
+            </div>
+            <details style="margin-top:8px;font-size:11px;color:var(--ink-2);line-height:1.5;">
+              <summary style="cursor:pointer;font-weight:800;color:var(--brand);">📖 2분 무료 연결 가이드 (3단계)</summary>
+              <div style="margin-top:6px;padding-left:2px;">
+                1) <strong>serpapi.com</strong> 무료 가입(카드 불필요, 월 250회) → 대시보드에서 <code>Your Private API Key</code> 복사<br>
+                2) <strong>dash.cloudflare.com</strong> → Workers & Pages → Create Worker(<code>travel-guide-live</code>) → 저장소 <code>worker/index.js</code> 전체 붙여넣기 후 Deploy → Settings → Variables and Secrets → <strong>Secret</strong> 추가(이름: <code>SERPAPI_KEY</code>, 값: 복사한 키)<br>
+                3) 발급된 <code>https://...workers.dev</code> 주소를 위 입력창에 붙여넣고 <strong>저장 & 연결 테스트</strong> 클릭<br>
+                <span style="font-size:10px;color:var(--muted);">※ 홈 전체가 아닌 도시를 열 때만 조회하며, 기기 30분·Worker 30분·SerpApi 1시간 캐시로 무료 횟수를 절약합니다.</span>
+              </div>
+            </details>
+          </div>
+        `;
+      })()}
+
       <div class="sec-head">
         <h2 class="sec-title">📊 데이터 출처 및 수집 시각</h2>
       </div>
       <div class="notice">
-        <div><strong>앱 버전:</strong> v5.0 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
+        <div><strong>앱 버전:</strong> v5.1 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
         <div style="margin-top:4px;"><strong>원칙:</strong> 검증·수집된 가격과 공시 통계만 표시하며, 미수집 항목은 추정·보간하지 않고 '미수집'으로 표기합니다.</div>
         <div style="margin-top:6px;">
           • <strong>데이터 수집 시각:</strong> ${esc(D.meta?.at || '확인 불가')} ${liveApplied ? '(live.js 최신 자동갱신 적용됨)' : '(내장 검증 데이터 기준)'}<br>
+          • <strong>실시간 항공·숙소 가격 (선택 연동):</strong> SerpApi (Google Flights · Google Hotels) — 개인 Cloudflare Worker 프록시 경유, API 키는 Worker Secret에만 보관(앱·저장소 미포함), 30분 캐시<br>
           • <strong>전 세계 250개 확장 여행지 · 실시간 검색:</strong> Wikivoyage (CC BY-SA 4.0) · 한국어 위키백과 · Open-Meteo Geocoding (69개국 228개 해외 + 22개 국내 추가, 숙소·맛집·명소·좌표 기반 최적 동선)<br>
-          • <strong>땡처리 · 공동구매 항공권:</strong> 땡처리닷컴 공개 블록·공동구매 좌석 (${esc(TTANG_DATA.meta?.at || '수집 대기')}, 잔여석 1석↑ 확정·왕복 총액만 수집, 1일 4회 자동 갱신) + 주요 여행사 10곳 바로가기<br>
+          • <strong>땡처리 · 공동구매 항공권:</strong> 땡처리닷컴 공개 블록·공동구매 좌석 (${esc(TTANG_DATA.meta?.at || '수집 대기')}, 잔여석 1석↑ 블록·왕복 총액만 수집, 1일 4회 자동 갱신) + 주요 여행사 10곳 바로가기<br>
           • <strong>해외 운임:</strong> 아비아세일즈 캐시 (ICN 출발 직항 1인 왕복 최저가, 실제 예약가와 차이 가능)<br>
           • <strong>해외 숙소(13개 도시):</strong> ${esc(OVS_HOTELS_META.source || 'Xotelo API')} (${esc(OVS_HOTELS_META.collected_at || '')}, ${esc(OVS_HOTELS_META.chk_in || '')}~${esc(OVS_HOTELS_META.chk_out || '')} 표본)<br>
           • <strong>해외 즐길거리(78곳):</strong> 13개 도시×6곳 (${esc(D.ovs_spots_meta?.verified_at || '2026-12-16')}, 입장료·운영시간은 구글맵·클룩 실시간 확인)<br>
@@ -5048,6 +5728,37 @@
 
       bindDetailEvents('ovs', id, c.name);
       hydrateWeatherSlots(bodyEl);
+      if (subtab === 'flight') {
+        const lf = $('#liveFlightSlot');
+        if (lf) {
+          const arr = (AIRPORT_MAP[id] || c.airport || id).toUpperCase();
+          hydrateLiveFlightsSlot(lf, {
+            arr,
+            cityName: c.name,
+            d1: lf.dataset.d1,
+            d2: lf.dataset.d2,
+            pax: Number(lf.dataset.pax) || S.pax,
+            heroEl: $('#liveFlightHeroPrice'),
+            addBtnEl: $('#btnAddOvsFlightPlan'),
+            fallbackUrl: linkGoogleFlights(id, lf.dataset.d1, lf.dataset.d2),
+          });
+        }
+      } else if (subtab === 'stay') {
+        const lh = $('#liveHotelSlot');
+        if (lh) {
+          hydrateLiveHotelsSlot(lh, {
+            tp: 'ovs',
+            id,
+            isDom: false,
+            cityName: c.name,
+            q: `${c.name} ${c.country || ''} 호텔`.trim(),
+            d1: lh.dataset.d1,
+            d2: lh.dataset.d2,
+            pax: Number(lh.dataset.pax) || S.pax,
+            matchRoot: bodyEl,
+          });
+        }
+      }
     } else {
       const meta = DOM_META[id] || { tag: '국내 여행지', theme: ['#f43f5e', '#fb7185'], badge: '국내' };
       const thInfo = getDomesticThemeInfo(id);
@@ -5115,6 +5826,22 @@
 
       bindDetailEvents('dom', id, id);
       hydrateWeatherSlots(bodyEl);
+      if (activeDomTab === 'stay') {
+        const lh = $('#liveHotelSlot');
+        if (lh) {
+          hydrateLiveHotelsSlot(lh, {
+            tp: 'dom',
+            id,
+            isDom: true,
+            cityName: id,
+            q: `${id} 호텔`,
+            d1: lh.dataset.d1,
+            d2: lh.dataset.d2,
+            pax: Number(lh.dataset.pax) || S.pax,
+            matchRoot: bodyEl,
+          });
+        }
+      }
     }
   }
 
@@ -5197,11 +5924,12 @@
             </div>
             <div style="font-size:16.5px;font-weight:900;margin-top:4px;line-height:1.25;">${fmtDateShort(chosenDate)}${wxSlotHtml('ovs', code, chosenDate, 'mini')} → ${fmtDateShort(chosenEnd)}${wxSlotHtml('ovs', code, chosenEnd, 'mini')}</div>
           </div>
-          <a href="${linkNaverFlights(code, chosenDate, chosenEnd)}" target="_blank" rel="noopener noreferrer" style="text-align:right;flex:none;text-decoration:none;">
+          <a id="liveFlightHeroPrice" href="${linkNaverFlights(code, chosenDate, chosenEnd)}" target="_blank" rel="noopener noreferrer" style="text-align:right;flex:none;text-decoration:none;">
             <div style="font-size:15px;font-weight:900;color:var(--brand);line-height:1.15;">실시간 확인 ↗</div>
             <div style="font-size:10.5px;color:var(--muted);margin-top:2px;">성인 ${S.pax}명 · 왕복</div>
           </a>
         </div>
+        <div id="liveFlightSlot" data-d1="${chosenDate}" data-d2="${chosenEnd}" data-pax="${S.pax}"></div>
         <div style="margin-top:7px;padding:6px 9px;border-radius:9px;background:var(--surface-pill);border:1px solid var(--line);font-size:10.5px;color:var(--muted);line-height:1.4;">
           ${exactFare
             ? `※ 과거 캐시 참고 (${esc((D.meta?.at || '').slice(0, 10))} 수집 · <strong>귀국일 미반영 · 실시간 아님</strong>): 1인 약 ${fmtMan(exactFare)}`
@@ -5222,7 +5950,7 @@
           <a class="btn sm" href="${linkSkyscanner(code, chosenDate, chosenEnd)}" target="_blank" rel="noopener noreferrer" style="justify-content:center;">스카이스캐너 ↗</a>
         </div>
         <div style="display:flex;gap:7px;margin-top:7px;">
-          <button class="btn sm" style="flex:1;justify-content:center;" data-add-plan="${esc(JSON.stringify({ cat: 'flight', name: `인천(ICN) → ${c.name}(${c.airport}) 항공편`, note: `${chosenDate}~${chosenEnd} (${S.nights}박) · 실시간 확인 필요`, cost: 0, mapUrl: linkNaverFlights(code, chosenDate, chosenEnd) }))}" type="button">+ 일정에 담기</button>
+          <button class="btn sm" id="btnAddOvsFlightPlan" style="flex:1;justify-content:center;" data-add-plan="${esc(JSON.stringify({ cat: 'flight', name: `인천(ICN) → ${c.name}(${c.airport}) 항공편`, note: `${chosenDate}~${chosenEnd} (${S.nights}박) · 실시간 확인 필요`, cost: 0, mapUrl: linkNaverFlights(code, chosenDate, chosenEnd) }))}" type="button">+ 일정에 담기</button>
           ${oi.cc && TICKET_GUIDE[oi.cc] ? `<button class="btn sm soft" data-ticket-guide="${esc(oi.cc)}" type="button">🎫 ${esc(c.country)} 교통 발권 요령</button>` : ''}
         </div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:8px;padding-top:7px;border-top:1px dashed var(--line);font-size:10px;color:var(--muted);line-height:1.35;">
@@ -5453,7 +6181,7 @@
         ? `※ Xotelo 수집 참고가 (${esc(sampleIn.slice(5))}~${esc(sampleOut.slice(5))} · 세전·실시간 변동 가능): ${(h.otas || []).slice(0, 3).map((o) => `${esc(o.ota)} 약 ${fmtMan(Math.round((o.usd * usdKrw) / 100) * 100)}`).join(' · ')}`
         : `※ 과거 표본 참고 (${esc(sampleIn.slice(5))}~${esc(sampleOut.slice(5))} · 선택일 아님 · 세전): 1박 약 ${fmtMan(perNight)} (${esc(h.best_ota || 'OTA')})`;
       return `
-        <div class="place-card" style="border-left:3.5px solid ${borderCol};">
+        <div class="place-card" data-live-hname="${esc(h.name)}" style="border-left:3.5px solid ${borderCol};">
           <div style="display:flex;gap:12px;align-items:flex-start;">
             ${h.image ? `<img class="hotel-row-img" src="${esc(h.image)}" alt="" loading="lazy" onerror="this.style.display='none'">` : ''}
             <div style="flex:1;min-width:0;">
@@ -5559,6 +6287,8 @@
         </div>
       ` : ''}
 
+      <div id="liveHotelSlot" data-d1="${d1}" data-d2="${d2}" data-pax="${S.pax}"></div>
+
       ${hotelsHtml}
 
       ${jpList.length ? `
@@ -5566,7 +6296,7 @@
           <summary style="cursor:pointer;font-size:13.5px;font-weight:800;color:var(--muted);padding:8px 0;">추가: 라쿠텐 트래블 수집 숙소 보기 (${jpList.length}곳)</summary>
           <div class="item-list" style="margin-top:8px;">
             ${jpList.map((st) => `
-              <div class="place-card">
+              <div class="place-card" data-live-hname="${esc(st.name)}">
                 <div class="place-top">
                   <div>
                     <div class="place-name">${esc(st.name)}</div>
@@ -5746,7 +6476,7 @@
         ? `<div style="font-size:10.5px;color:var(--muted);margin-top:4px;line-height:1.35;">※ ${isExactXot ? `Xotelo 수집 참고가 (${esc(xIn.slice(5))}~${esc(xOut.slice(5))} · 세전·실시간 변동 가능)` : `과거 표본 참고 (${esc(xIn.slice(5))}~${esc(xOut.slice(5))} · 선택일 아님 · 세전)`}: 1박 약 ${fmtMan(rate.krw)} (${esc(rate.ota)})</div>`
         : `<div style="font-size:10.5px;color:var(--muted);margin-top:4px;">※ 요금 미수집 · 아래 버튼에서 ${esc(shortRange)} 실시간 확인</div>`;
       return `
-        <div class="place-card" style="border-left:3.5px solid ${isLux ? '#b45309' : '#7c3aed'};">
+        <div class="place-card" data-live-hname="${esc(st.name)}" style="border-left:3.5px solid ${isLux ? '#b45309' : '#7c3aed'};">
           <div class="place-top">
             <div style="min-width:0;">
               <div class="place-name">
@@ -5785,7 +6515,7 @@
       </div>
     `;
 
-    let html = tierBar;
+    let html = tierBar + `<div id="liveHotelSlot" data-d1="${d1}" data-d2="${d2}" data-pax="${S.pax}"></div>`;
 
     if (S.domStayTier === 'all' || S.domStayTier === 'luxury') {
       html += `
@@ -5830,7 +6560,7 @@
               ? `※ 과거 표본 참고 (${esc(xIn.slice(5))}~${esc(xOut.slice(5))} · 세전 · 선택일 아님): 1박 약 ${fmtMan(st.price)} (${esc(st.ota || 'OTA')})`
               : `※ 과거 표본 참고 (${esc(seedCi ? seedCi.slice(5) : '12-18')} 1박 · ${esc(seedAt ? seedAt.slice(5, 10) : '12-04')} 수집 · 선택일 아님): ${fmtWon(st.price)}`;
             return `
-              <div class="place-card">
+              <div class="place-card" data-live-hname="${esc(st.name)}">
                 <div class="place-top">
                   <div style="min-width:0;">
                     <div class="place-name">${idx < 3 && S.staySort === 'value' ? `<span class="badge good" style="margin-right:5px;">💰 가성비 ${idx + 1}</span>` : ''}${esc(st.name)}</div>
@@ -6507,6 +7237,9 @@
     });
     body.querySelectorAll('[data-ticket-guide]').forEach((btn) => {
       btn.onclick = () => openTicketingGuideModal(btn.dataset.ticketGuide);
+    });
+    body.querySelectorAll('[data-open-live-cfg]').forEach((btn) => {
+      btn.onclick = (e) => { e.preventDefault(); openLiveProxyConfig(); };
     });
   }
 
@@ -7187,6 +7920,7 @@
         location.replace(location.pathname + '?v=' + Date.now());
       };
     }
+    bindLiveProxySettings();
   }
 
   /* =========================================================================
@@ -9335,7 +10069,7 @@
     if (WIZ.step === 'gate') {
       shell.innerHTML = `
         <div class="ob-gate-center">
-          <span class="ob-logo-pill">✈️ 여행 길잡이 <span class="badge brand" style="font-size:9.5px;">v5.0</span></span>
+          <span class="ob-logo-pill">✈️ 여행 길잡이 <span class="badge brand" style="font-size:9.5px;">v5.1</span></span>
           <h1 class="ob-h1">이번 여행,<br>어떻게 시작할까요?</h1>
           <p class="ob-sub">질문 5개만 톡톡 고르면 예산·일정·테마에 딱 맞는 <strong>AI PICK TOP 3</strong>와 <strong>TOP 5</strong>를 바로 조합해 드립니다.</p>
           <div class="ob-stack" style="margin-top:8px;">
