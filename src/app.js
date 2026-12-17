@@ -18,7 +18,20 @@
 
   const D = RAW;
   const CLIMATE = D.climate || {};
-  const MONTHS = (D.meta && D.meta.months && D.meta.months.length) ? D.meta.months : Object.keys(D.fares || {});
+  const MONTHS = (() => {
+    const kst = new Date(Date.now() + 9 * 3600000);
+    const curYm = `${kst.getUTCFullYear()}-${String(kst.getUTCMonth() + 1).padStart(2, '0')}`;
+    const set = new Set();
+    for (let i = 0; i < 6; i++) {
+      const idx = kst.getUTCFullYear() * 12 + kst.getUTCMonth() + i;
+      set.add(`${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, '0')}`);
+    }
+    const snapMonths = D.serpapi_snapshot?.meta?.months;
+    if (Array.isArray(snapMonths)) snapMonths.forEach((m) => { if (m >= curYm) set.add(m); });
+    const seedMonths = (D.meta && Array.isArray(D.meta.months)) ? D.meta.months : Object.keys(D.fares || {});
+    seedMonths.forEach((m) => { if (m >= curYm) set.add(m); });
+    return Array.from(set).sort().slice(0, 6);
+  })();
 
   const AIRPORT_MAP = { SHA: 'PVG', TYO: 'NRT', OSA: 'KIX', SPK: 'CTS' };
   const POPULAR_COUNTRIES = [
@@ -61,7 +74,83 @@
   const EXTRAS = D.travel_extras || { meta: {}, fx_30d: {}, holidays: {} };
   const SERP_SNAP = (D.serpapi_snapshot && typeof D.serpapi_snapshot === 'object')
     ? D.serpapi_snapshot
-    : { meta: {}, explore: null, flights: {}, hotels: {}, places: {}, events: {} };
+    : { meta: {}, explore: null, explore_by_date: {}, flights: {}, hotels: {}, places: {}, events: {} };
+  const AP_TO_CORE = {
+    NRT: 'TYO', HND: 'TYO', TYO: 'TYO',
+    KIX: 'OSA', ITM: 'OSA', OSA: 'OSA',
+    FUK: 'FUK', CTS: 'SPK', SPK: 'SPK', OKA: 'OKA',
+    TPE: 'TPE', TSA: 'TPE', DAD: 'DAD',
+    BKK: 'BKK', DMK: 'BKK', CEB: 'CEB',
+    HKG: 'HKG', SIN: 'SIN',
+    PVG: 'SHA', SHA: 'SHA', TAO: 'TAO',
+  };
+  let _liveFareIdx = null;
+  function getLiveFareIndex() {
+    if (_liveFareIdx) return _liveFareIdx;
+    const byCore = new Map();
+    const byAp = new Map();
+    const push = (ap, rec) => {
+      if (!ap || !rec.d1 || !(rec.price > 0)) return;
+      if (!byAp.has(ap)) byAp.set(ap, new Map());
+      const apm = byAp.get(ap);
+      const prevA = apm.get(rec.d1);
+      if (!prevA || rec.ts > prevA.ts || (rec.ts === prevA.ts && rec.price < prevA.price)) apm.set(rec.d1, rec);
+      const core = AP_TO_CORE[ap];
+      if (core) {
+        if (!byCore.has(core)) byCore.set(core, new Map());
+        const cm = byCore.get(core);
+        const prevC = cm.get(rec.d1);
+        if (!prevC || rec.ts > prevC.ts || (rec.ts === prevC.ts && rec.price < prevC.price)) cm.set(rec.d1, rec);
+      }
+    };
+    const ebd = SERP_SNAP.explore_by_date && typeof SERP_SNAP.explore_by_date === 'object' ? SERP_SNAP.explore_by_date : {};
+    for (const [d1, win] of Object.entries(ebd)) {
+      if (!win || !Array.isArray(win.destinations)) continue;
+      const at = String(win.at || '');
+      const ts = at ? (Date.parse(at) || 0) : 0;
+      const atMd = fmtShortMd(at.slice(0, 10)) || '자동';
+      const d2 = String(win.d2 || '');
+      for (const x of win.destinations) {
+        const fp = Number(x?.flightPrice) || 0;
+        const ap = String(x?.ap || '').trim().toUpperCase();
+        if (!ap || fp <= 0) continue;
+        push(ap, {
+          ap,
+          d1: String(x.startDate || d1),
+          d2: String(x.endDate || d2),
+          price: fp,
+          airline: String(x.airline || '').trim(),
+          stops: Number.isFinite(Number(x.stops)) ? Math.max(0, Number(x.stops)) : 0,
+          durMin: Number(x.durMin) || 0,
+          at, atMd, ts,
+          src: 'live',
+        });
+      }
+    }
+    const fl = SERP_SNAP.flights && typeof SERP_SNAP.flights === 'object' ? SERP_SNAP.flights : {};
+    for (const [ap, sf] of Object.entries(fl)) {
+      if (!sf || sf.source === 'explore') continue;
+      const fp = Number(sf.lowestPerPax) || 0;
+      if (!sf.d1 || fp <= 0) continue;
+      const at = String(sf.at || '');
+      push(String(ap).toUpperCase(), {
+        ap: String(ap).toUpperCase(),
+        d1: String(sf.d1),
+        d2: String(sf.d2 || ''),
+        price: fp,
+        airline: sf.best?.[0]?.airline || sf.other?.[0]?.airline || sf.airline || '',
+        stops: Number.isFinite(Number(sf.best?.[0]?.stops)) ? Number(sf.best[0].stops) : 0,
+        durMin: 0,
+        at, atMd: fmtShortMd(at.slice(0, 10)) || '자동',
+        ts: at ? (Date.parse(at) || 0) : 0,
+        src: 'live',
+      });
+    }
+    const latestIso = String(SERP_SNAP.meta?.flights_updated_at || '');
+    const latestMd = latestIso ? fmtShortMd(latestIso.slice(0, 10)) : '';
+    _liveFareIdx = { byCore, byAp, latestIso, latestMd };
+    return _liveFareIdx;
+  }
   const YEOGI_LIVE = (D.yeogi_live && typeof D.yeogi_live === 'object')
     ? D.yeogi_live
     : { meta: {}, by_id: {} };
@@ -599,42 +688,29 @@
     };
     writeLastStore(LIVE_LAST_F_LS, store, 140);
   }
-  function getLastKnownFlightPrice(arr) {
+  function getLastKnownFlightPrice(arr, prefYm = '') {
     const ap = String(arr || '').trim().toUpperCase();
     if (!ap) return null;
+    const today = getTodayKstStr();
     const e = readLastStore(LIVE_LAST_F_LS)[ap];
-    let best = (e && e.perPax && Date.now() - (e.ts || 0) <= LIVE_LAST_TTL_MS) ? e : null;
-    const sf = SERP_SNAP.flights && SERP_SNAP.flights[ap];
-    if (sf && Number(sf.lowestPerPax) > 0) {
-      const ts = sf.at ? (Date.parse(sf.at) || 0) : 0;
-      if (!best || ts > (best.ts || 0)) {
+    let best = (e && e.perPax && Date.now() - (e.ts || 0) <= LIVE_LAST_TTL_MS && (!prefYm || !e.d1 || e.d1.startsWith(prefYm))) ? e : null;
+    const idx = getLiveFareIndex();
+    const apMap = idx.byAp.get(ap);
+    if (apMap && apMap.size) {
+      const all = Array.from(apMap.values()).filter((r) => r.d1 >= today).sort((a, b) => a.d1.localeCompare(b.d1));
+      const inMo = prefYm ? all.filter((r) => r.d1.startsWith(prefYm)) : all;
+      const pick = inMo[0] || (!prefYm ? all[0] : null);
+      if (pick && (!best || pick.ts > (best.ts || 0))) {
         best = {
-          ts,
-          at: fmtShortMd(String(sf.at || '').slice(0, 10)) || '자동',
-          d1: sf.d1 || '',
-          d2: sf.d2 || '',
-          pax: Number(sf.pax) || 1,
-          total: Number(sf.lowestTotal) || Number(sf.lowestPerPax),
-          perPax: Number(sf.lowestPerPax),
-          airline: sf.best?.[0]?.airline || sf.other?.[0]?.airline || '',
-          snap: true,
-        };
-      }
-    }
-    const expDests = SERP_SNAP.explore && Array.isArray(SERP_SNAP.explore.destinations) ? SERP_SNAP.explore.destinations : [];
-    const ex = expDests.find((x) => x && x.ap === ap && Number(x.flightPrice) > 0);
-    if (ex) {
-      const ts = SERP_SNAP.explore.at ? (Date.parse(SERP_SNAP.explore.at) || 0) : 0;
-      if (!best || ts > (best.ts || 0)) {
-        best = {
-          ts,
-          at: fmtShortMd(String(SERP_SNAP.explore.at || '').slice(0, 10)) || '자동',
-          d1: ex.startDate || '',
-          d2: ex.endDate || '',
+          ts: pick.ts,
+          at: pick.atMd,
+          d1: pick.d1,
+          d2: pick.d2,
           pax: 1,
-          total: Number(ex.flightPrice),
-          perPax: Number(ex.flightPrice),
-          airline: ex.airline || '',
+          total: pick.price,
+          perPax: pick.price,
+          airline: pick.airline,
+          stops: pick.stops,
           snap: true,
         };
       }
@@ -716,11 +792,22 @@
     if (Number.isNaN(targetMs)) return [];
     const byKey = new Map();
     for (const ym of MONTHS) {
-      for (const [ds, p] of getMonthFares(code, ym)) {
+      for (const row of getMonthFares(code, ym)) {
+        const [ds, p] = row;
         if (!ds || ds < today || !p) continue;
-        const k = `${ds}:${nights}`;
-        if (!byKey.has(k) || p < byKey.get(k).price) {
-          byKey.set(k, { d1: ds, d2: addDays(ds, nights), nights, price: p, src: '캐시' });
+        const isLive = row.meta?.src === 'live';
+        const rowN = (isLive && row.meta?.d2 > ds) ? Math.min(7, Math.max(1, Math.round((Date.parse(`${row.meta.d2}T00:00:00Z`) - Date.parse(`${ds}T00:00:00Z`)) / 86400000))) : nights;
+        const k = `${ds}:${rowN}`;
+        const cur = byKey.get(k);
+        if (!cur || (isLive && !cur.isLive) || (isLive === !!cur.isLive && p < cur.price)) {
+          byKey.set(k, {
+            d1: ds,
+            d2: addDays(ds, rowN),
+            nights: rowN,
+            price: p,
+            isLive,
+            src: isLive ? `${row.meta.atMd} 수집` : `${row.meta?.atMd || '12/4'} 과거 참고`,
+          });
         }
       }
     }
@@ -2304,7 +2391,7 @@
           ].filter(Boolean);
           return `
             <div class="lp-alt-box" style="margin-top:0;">
-              <div style="font-size:11px;font-weight:800;color:#f59e0b;">📅 ${fmtDateShort(ctx.d1)}~${fmtDateShort(ctx.d2)} 해당 노선 없음 → 시작일 기준 추천 일정</div>
+              <div style="font-size:11px;font-weight:800;color:#f59e0b;">📅 ${fmtDateShort(ctx.d1)}~${fmtDateShort(ctx.d2)} 운임 미수집 · <a href="${linkNaverFlights(ctx.code || ctx.arr, ctx.d1, ctx.d2, pax)}" target="_blank" rel="noopener noreferrer" style="color:var(--brand);text-decoration:underline;">실시간 검색 ↗</a></div>
               ${alts.map((a) => `
                 <div class="lp-alt-row">
                   <span style="min-width:0;"><strong>${fmtDateShort(a.d1)} → ${fmtDateShort(a.d2)}</strong> (${a.nights}박 · ${esc(a.src)}) · <strong style="color:#10b981;">약 ${fmtKrw(a.price)}</strong></span>
@@ -2696,10 +2783,9 @@
     const freeEpsList = [['yeogi', '여기어때 직행'], ['xotelo', 'Xotelo 멀티OTA']];
     const activeFree = new Set(getWorkerFreeEndpoints());
     const needsUpgrade = activeEps.size < autoEps.length || activeFree.size < freeEpsList.length;
-    const nF = Object.keys(SERP_SNAP.flights || {}).length;
-    const nH = Object.keys(SERP_SNAP.hotels || {}).length;
+    const nW = Number(sm.window_count) || Object.keys(SERP_SNAP.explore_by_date || {}).length;
+    const nF = Number(sm.fare_count) || Object.keys(SERP_SNAP.flights || {}).length;
     const nP = Object.keys(SERP_SNAP.places || {}).length;
-    const nE = Array.isArray(SERP_SNAP.explore?.destinations) ? SERP_SNAP.explore.destinations.length : 0;
     const resetTxt = sa.next_reset ? `갱신 ${sa.next_reset.slice(5)}` : `매월 ${Number(sm.reset_day) || 17}일 갱신`;
     return `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
@@ -2712,7 +2798,7 @@
         <span style="color:var(--muted);">${esc(resetTxt)}</span>
       </div>
       <div style="font-size:10px;color:var(--muted);margin-top:3px;">
-        최근 배치: <strong>${esc(sm.updated_at || '다음 07:13 KST 실행 예정')}</strong> · 스냅샷 항공 ${nF} · 숙소 ${nH} · 맛집 ${nP}${nE ? ` · 탐색 ${nE}도시` : ''}
+        최근 배치: <strong>${esc(sm.updated_at || '다음 07:13 KST 실행 예정')}</strong> · 항공 구간 ${nW}개 (운임 ${nF}건) · 맛집 ${nP}
       </div>
       <div class="lp-ep-row">
         ${autoEps.map(([k, lbl]) => `<span class="lp-ep-pill ${activeEps.has(k) ? '' : 'off'}">${activeEps.has(k) ? '✓' : '○'} ${lbl}</span>`).join('')}
@@ -4850,41 +4936,77 @@
   const OVS_CODES = Object.keys(CLIMATE); // 13 cities including SHA, TAO
 
   function getMonthFares(code, ym) {
-    const rows = (D.fares && D.fares[ym] && D.fares[ym][code]) || [];
     const today = getTodayKstStr();
-    return rows.filter((r) => Array.isArray(r) && r.length >= 2 && typeof r[1] === 'number' && r[1] > 0 && String(r[0]) >= today);
+    const seedAt = String(D.meta?.at || '').slice(0, 10);
+    const seedMd = fmtShortMd(seedAt) || '12/4';
+    const byDate = new Map();
+    const seedRows = (D.fares && D.fares[ym] && D.fares[ym][code]) || [];
+    for (const r of seedRows) {
+      if (!Array.isArray(r) || r.length < 2 || typeof r[1] !== 'number' || r[1] <= 0) continue;
+      const ds = String(r[0]);
+      if (ds < today || !ds.startsWith(ym)) continue;
+      const entry = [ds, Math.round(r[1])];
+      entry.meta = { src: 'seed', at: seedAt, atMd: seedMd, airline: '', stops: null, d2: '' };
+      byDate.set(ds, entry);
+    }
+    const coreMap = getLiveFareIndex().byCore.get(code);
+    if (coreMap) {
+      for (const [ds, rec] of coreMap.entries()) {
+        if (ds < today || !ds.startsWith(ym)) continue;
+        const entry = [ds, rec.price];
+        entry.meta = { src: 'live', at: rec.at, atMd: rec.atMd, airline: rec.airline, stops: rec.stops, d2: rec.d2 };
+        byDate.set(ds, entry);
+      }
+    }
+    return Array.from(byDate.values()).sort((a, b) => a[0].localeCompare(b[0]));
   }
 
   function getCityFareSummary(code, ym, targetDate = S.date) {
     const rows = getMonthFares(code, ym);
-    if (!rows.length) return { min: null, minDate: null, picked: null, pickedDate: null, exact: false, count: 0 };
-    let minRow = rows[0];
-    for (const r of rows) if (r[1] < minRow[1]) minRow = r;
+    if (!rows.length) {
+      return { min: null, minDate: null, picked: null, pickedDate: null, exact: false, count: 0, liveCount: 0, isFresh: false, at: '', airline: '', stops: null, d2: '' };
+    }
+    const liveRows = rows.filter((r) => r.meta?.src === 'live');
+    const prefPool = liveRows.length ? liveRows : rows;
+    let minRow = prefPool[0];
+    for (const r of prefPool) if (r[1] < minRow[1]) minRow = r;
+    let absMinRow = rows[0];
+    for (const r of rows) if (r[1] < absMinRow[1]) absMinRow = r;
 
-    let picked = minRow[1];
-    let pickedDate = minRow[0];
+    let pickedRow = minRow;
     let exact = false;
-
-    if (targetDate) {
+    if (targetDate && targetDate.startsWith(ym)) {
       const exactRow = rows.find((r) => r[0] === targetDate);
-      if (exactRow) {
-        picked = exactRow[1];
-        pickedDate = exactRow[0];
+      if (exactRow && (exactRow.meta?.src === 'live' || !liveRows.length)) {
+        pickedRow = exactRow;
         exact = true;
       } else {
-        // Nearest date within collected rows
         const target = new Date(targetDate).getTime();
-        let best = rows[0];
-        let bestDiff = Math.abs(new Date(rows[0][0]).getTime() - target);
-        for (const r of rows) {
+        let best = prefPool[0];
+        let bestDiff = Math.abs(new Date(prefPool[0][0]).getTime() - target);
+        for (const r of prefPool) {
           const diff = Math.abs(new Date(r[0]).getTime() - target);
           if (diff < bestDiff) { best = r; bestDiff = diff; }
         }
-        picked = best[1];
-        pickedDate = best[0];
+        pickedRow = best;
+        if (best[0] === targetDate) exact = true;
       }
     }
-    return { min: minRow[1], minDate: minRow[0], picked, pickedDate, exact, count: rows.length };
+    const pm = pickedRow.meta || {};
+    return {
+      min: absMinRow[1],
+      minDate: absMinRow[0],
+      picked: pickedRow[1],
+      pickedDate: pickedRow[0],
+      exact,
+      count: rows.length,
+      liveCount: liveRows.length,
+      isFresh: pm.src === 'live',
+      at: pm.atMd || '',
+      airline: pm.airline || '',
+      stops: pm.stops,
+      d2: pm.d2 || '',
+    };
   }
 
   function getCityClimate(code, ym) {
@@ -5570,7 +5692,7 @@
         S.budget.foodPerDay = bun.hasStay ? bun.foodPerPaxDay : getFoodPerPaxDay('dom', key, 'normal');
       } else {
         S.budget.flightPerPax = bun.flightPerPax || 0;
-        S.budget.flightSource = bun.hasFlight ? (bun.fareExact ? `${fmtShortMd(win.d1)} 운임 캐시` : `${fmtMonthKo(win.ym)} 캐시 참고`) : '실시간 조회';
+        S.budget.flightSource = bun.hasFlight ? (bun.fare?.isFresh ? `${bun.fare.at} 수집 (${fmtShortMd(bun.fare.pickedDate)})` : `${bun.fare?.at || fmtMonthKo(win.ym)} 과거 참고`) : '운임 미수집';
         S.budget.stayTotal = bun.stayTotalAll || 0;
         S.budget.staySource = checking ? `${win.winMd} 보통가 확인 중…` : (bun.stayTotalAll ? bun.stayLabel : '미수집');
         S.budget.transportTotal = (bun.transitPerPax || 0) * win.pax;
@@ -7073,7 +7195,7 @@
                     </div>
                     <div class="rec-price">
                       <strong>${fmtWon(r.fare.picked)}</strong>
-                      <span>${esc((D.meta?.at || '').slice(5, 10))} 캐시 참고</span>
+                      <span>${r.fare.isFresh ? `${esc(r.fare.at)} 수집` : `${esc(r.fare.at || (D.meta?.at || '').slice(5, 10))} 과거 참고`}</span>
                     </div>
                   </div>
                 </div>
@@ -7115,7 +7237,7 @@
         </button>
         ${S.ovsShowAll ? `
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 8px;flex-wrap:wrap;">
-            <span class="sec-sub" style="margin:0;">운임 ${esc(D.meta?.at || '')} · 날씨 WMO 평년값</span>
+            <span class="sec-sub" style="margin:0;">${getLiveFareIndex().latestMd ? `구글항공 ${esc(getLiveFareIndex().latestMd)} 수집` : `운임 ${esc(D.meta?.at || '')}`} · 날씨 평년값</span>
             <div class="chip-strip">
               <button class="chip ${S.ovsSort === 'fare' ? 'active' : ''}" data-ovssort="fare" type="button">최저가순</button>
               <button class="chip ${S.ovsSort === 'weather' ? 'active' : ''}" data-ovssort="weather" type="button">날씨좋은순</button>
@@ -7147,8 +7269,13 @@
                     </div>
                   </div>
                   <div class="city-right">
-                    <div class="price-main ${fare.picked ? 'brand' : 'muted'}">${fare.picked ? fmtWon(fare.picked) : '운임 미수집'}</div>
-                    <div style="font-size:10px;color:var(--muted);">${fare.picked ? `${esc((D.meta?.at || '').slice(5, 10))} 캐시 참고` : '실시간 조회'}</div>
+                    ${fare.picked ? `
+                      <div class="price-main brand">${fmtWon(fare.picked)}</div>
+                      <div style="font-size:10px;color:${fare.isFresh ? '#10b981' : 'var(--muted)'};">${fare.isFresh ? `${esc(fare.at)} 수집${fare.stops === 0 ? ' · 직항' : ''}` : `${esc(fare.at || (D.meta?.at || '').slice(5, 10))} 과거 참고`}</div>
+                    ` : (() => {
+                      const dw = defaultDatesForMonth(S.month);
+                      return `<a class="price-main muted" href="${linkNaverFlights(code, dw.d1, dw.d2)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" style="font-size:11px;text-decoration:none;line-height:1.25;display:block;text-align:right;">운임 미수집<br><span style="color:var(--brand);font-weight:800;">실시간 검색 ↗</span></a>`;
+                    })()}
                   </div>
                 </div>
               `;
@@ -9206,7 +9333,7 @@
       </div>
       <div class="card" style="display:flex;flex-direction:column;gap:8px;font-size:12px;line-height:1.5;color:var(--ink-2);">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v7.0</span></div>
+          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v7.1</span></div>
           <button class="mini-btn" id="btnForceReload" type="button">🔄 최신 버전 새로고침</button>
         </div>
         <div style="font-size:11.3px;color:var(--muted);">
@@ -9230,7 +9357,8 @@
             </div>
             <div style="margin-top:8px;color:var(--muted);">
               • 배치: ${esc(sm.schedule || '매일 07:13 KST 자동 (일 최대 7회)')}<br>
-              • 시드 운임: ${esc(D.meta?.at || '-')} / 땡처리: ${esc(TTANG_DATA.meta?.at || '-')}<br>
+              • 6개월 항공: ${esc((sm.months || []).join(', ') || '-')} (${Number(sm.window_count) || 0}구간 · ${Number(sm.fare_count) || 0}건)<br>
+              • 과거 시드: ${esc(D.meta?.at || '-')} / 땡처리: ${esc(TTANG_DATA.meta?.at || '-')}<br>
               • 여기어때: ${Number(YEOGI_LIVE.meta?.verified_count || 0)}곳 (${esc(YEOGI_LIVE.meta?.collected_at || '-')})<br>
               • 해외 숙소: ${esc(OVS_HOTELS_META.collected_at || '-')} / 국내 숙소: ${esc(DOM_LIVE.meta?.collected_at || '-')}
             </div>
@@ -9353,7 +9481,7 @@
             const bun = getCityValueBundle(id, S.month, S.nights, S.pax);
             const noFlt = bun.stayPerPax + bun.transitPerPax + bun.foodPerPax;
             const pp = bun.hasFlight ? bun.totalWithFoodPerPax : (noFlt > 0 ? noFlt : 0);
-            const dtLbl = bun.isExactDate ? bun.winMd : `${bun.sampleWinMd || '표본'} 참고`;
+            const dtLbl = bun.isExactDate ? bun.winMd : `${fmtMonthKo(S.month)} · 숙소참고`;
             const sub = `${pp > 0 ? `1인 약 ${fmtWon(pp)}` : '실시간 계산'}${!bun.hasFlight ? ' (항공별도)' : ''} · ${dtLbl}`;
             return `<button class="ai-plan-cta" id="btnDetailAutoPlan" type="button">
               <span class="ai-plan-cta-main">
@@ -9469,7 +9597,7 @@
           ${(() => {
             const bun = getDomValueBundle(id, S.nights, S.pax);
             const pp = bun.hasStay ? bun.totalAllInPerPax : 0;
-            const dtLbl = bun.isExactDate ? bun.winMd : `${bun.sampleWinMd || '표본'} 참고`;
+            const dtLbl = bun.isExactDate ? bun.winMd : `${fmtMonthKo(S.month)} · 숙소참고`;
             const sub = `${pp > 0 ? `1인 약 ${fmtWon(pp)}` : '실시간 계산'} (${id === '제주' ? '항공별도' : '교통별도'}) · ${dtLbl}`;
             return `<button class="ai-plan-cta" id="btnDetailAutoPlan" type="button">
               <span class="ai-plan-cta-main">
@@ -9557,9 +9685,11 @@
     const chosenDate = S.date || fs.pickedDate || d1;
     const chosenEnd = addDays(chosenDate, S.nights);
     const ap = AIRPORT_MAP[code] || c.airport || code;
-    const lf = getLastKnownFlightPrice(ap);
-    const farePp = lf?.perPax || fs.picked || fs.min || 0;
-    const fareAt = lf?.at || fmtShortMd((D.meta?.at || '').slice(0, 10)) || '12/04';
+    const sumYm = chosenDate.slice(0, 7);
+    const sumFs = sumYm === S.month ? fs : getCityFareSummary(code, sumYm, chosenDate);
+    const lf = getLastKnownFlightPrice(ap, sumYm);
+    const farePp = sumFs.isFresh ? sumFs.picked : (lf?.perPax || sumFs.picked || 0);
+    const fareAt = sumFs.isFresh ? `${sumFs.at} 수집` : (lf?.at ? `${lf.at} 확인` : `${sumFs.at || '12/4'} 과거 참고`);
     const fRe = focusReStr ? new RegExp(focusReStr, 'i') : (focusArea ? new RegExp(focusArea.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') : null);
     const areaLbl = focusArea ? `${focusArea} (${c.name})` : c.name;
 
@@ -9598,7 +9728,7 @@
       <button class="sum-flt-strip" type="button" data-go-tab="flight">
         <div style="min-width:0;">
           <div style="font-size:10.5px;color:var(--muted);font-weight:700;">✈ ${fmtDateShort(chosenDate)} ~ ${fmtDateShort(chosenEnd)} (${S.nights}박 · ${S.pax}명)</div>
-          <div style="font-size:13px;font-weight:900;margin-top:1px;">${farePp > 0 ? `1인 약 ${fmtKrw(farePp)} <span style="font-size:10.5px;font-weight:600;color:var(--muted);">(확인 ${esc(fareAt)})</span>` : '항공권 최저가 · 달력 확인'}</div>
+          <div style="font-size:13px;font-weight:900;margin-top:1px;">${farePp > 0 ? `1인 약 ${fmtKrw(farePp)} <span style="font-size:10.5px;font-weight:600;color:var(--muted);">(${esc(fareAt)})</span>` : '운임 미수집 · 실시간 검색 ↗'}</div>
         </div>
         <span class="badge brand" style="flex:none;">항공권 →</span>
       </button>
@@ -9847,13 +9977,18 @@
   function renderOvsFlightTab(code, c, fs) {
     const rows = getMonthFares(code, S.month);
     const fareMap = new Map(rows.map(([d, p]) => [d, p]));
+    const fareMetaMap = new Map(rows.map((r) => [r[0], r.meta || {}]));
+    const liveMonthRows = rows.filter((r) => r.meta?.src === 'live');
+    const latestLiveMd = liveMonthRows.reduce((acc, r) => ((r.meta?.at || '') > acc.at ? { at: r.meta.at, md: r.meta.atMd } : acc), { at: '', md: '' }).md;
     const { d1, d2 } = defaultDatesForMonth(S.month);
     const hasUserDate = Boolean(S.date);
     const chosenDate = hasUserDate ? S.date : (fs.pickedDate || d1);
     const chosenEnd = addDays(chosenDate, S.nights);
     const chosenYm = chosenDate.slice(0, 7);
     const chosenMonthRows = chosenYm === S.month ? rows : getMonthFares(code, chosenYm);
-    const exactFare = (chosenMonthRows.find(([dt]) => dt === chosenDate) || [])[1] || 0;
+    const exactRow = chosenMonthRows.find(([dt]) => dt === chosenDate) || null;
+    const exactFare = exactRow ? exactRow[1] : 0;
+    const exactIsLive = exactRow?.meta?.src === 'live';
     const chosenFs = chosenYm === S.month ? fs : getCityFareSummary(code, chosenYm, chosenDate);
 
     // Build calendar matrix for S.month
@@ -9879,6 +10014,8 @@
       const ds = `${ymPrefix}-${String(day).padStart(2, '0')}`;
       const isPast = ds < todayKst;
       const p = isPast ? 0 : fareMap.get(ds);
+      const fm = isPast ? null : fareMetaMap.get(ds);
+      const isLiveCell = Boolean(p && fm && fm.src === 'live');
       let cls = 'no-data';
       if (p) {
         if (p === fs.min) cls = 'is-min';
@@ -9891,10 +10028,12 @@
       const locH = locHolMap.get(ds);
       const tipParts = [ds];
       if (isPast) tipParts.push('지난 날짜');
+      else if (p && isLiveCell) tipParts.push(`${fmtWon(p)} (${fm.atMd} 수집${fm.airline ? ' · ' + fm.airline : ''}${fm.stops === 0 ? ' · 직항' : fm.stops > 0 ? ' · 경유' + fm.stops : ''})`);
+      else if (p) tipParts.push(`${fmtWon(p)} (${fm?.atMd || '12/4'} 과거 참고)`);
       if (krH) tipParts.push(`한국: ${krH}`);
       if (locH) tipParts.push(`현지: ${locH}`);
       cells += `
-        <button class="cal-cell ${cls} ${isSel ? 'selected' : ''} ${krH ? 'is-kr-hol' : ''}" type="button" ${isPast ? 'disabled style="opacity:.3;cursor:default;"' : `data-pick-date="${ds}"`} title="${esc(tipParts.join(' · '))}">
+        <button class="cal-cell ${cls} ${isLiveCell ? 'is-live-fare' : ''} ${isSel ? 'selected' : ''} ${krH ? 'is-kr-hol' : ''}" type="button" ${isPast ? 'disabled style="opacity:.3;cursor:default;"' : `data-pick-date="${ds}"`} title="${esc(tipParts.join(' · '))}">
           ${krH ? '<span class="cal-hol-dot" aria-hidden="true"></span>' : ''}
           ${locH ? '<span class="cal-hol-dot local" aria-hidden="true"></span>' : ''}
           <span class="cal-day-row"><span class="cal-day">${day}</span>${isPast ? '' : wxSlotHtml('ovs', code, ds, 'icon')}</span>
@@ -9913,41 +10052,47 @@
     const bestShownFare = exactFare || chosenFs.picked || 0;
 
     const arrCode = (AIRPORT_MAP[code] || c.airport || code).toUpperCase();
-    const lastF = getLastKnownFlightPrice(arrCode);
     const altDates = findNearestFlightSchedules(code, chosenDate, S.nights, 3);
-    const seedMd = fmtShortMd((D.meta?.at || '').slice(0, 10)) || '12/04';
-    const isFreshExactSerp = Boolean(lastF && lastF.d1 === chosenDate && lastF.d2 === chosenEnd && (Date.now() - lastF.ts) < 15 * 60 * 1000);
+    const seedMd = fmtShortMd((D.meta?.at || '').slice(0, 10)) || '12/4';
     const depCode = S.depAirport || 'ICN';
+    const depFull = DEP_AIRPORTS.find((a) => a.k === depCode)?.full || '인천 (ICN)';
     const depNote = depCode !== 'ICN' ? ' · 수집가는 인천 출발 기준' : '';
-    let heroMainHtml = `<div style="font-size:14.5px;font-weight:900;color:var(--muted);line-height:1.15;">실시간 조회 ↗</div><div style="font-size:10px;color:var(--muted);margin-top:2px;">${esc(depCode)}→${esc(arrCode)} · 왕복</div>`;
+    const naverSearchUrl = linkNaverFlights(code, chosenDate, chosenEnd);
+    let heroMainHtml = `<div style="font-size:13.5px;font-weight:900;color:var(--brand);line-height:1.2;">운임 미수집<br>실시간 검색 ↗</div><div style="font-size:10px;color:var(--muted);margin-top:2px;">${esc(depCode)}→${esc(arrCode)} · 왕복</div>`;
     let addFlightCost = 0;
     let addFlightNote = `${chosenDate}~${chosenEnd} (${S.nights}박)`;
     let subNoteTxt = '';
-    if (lastF) {
-      const totEst = (lastF.pax === S.pax && lastF.total > 0) ? lastF.total : lastF.perPax * S.pax;
-      const col = isFreshExactSerp ? '#10b981' : '#38bdf8';
-      const tag = isFreshExactSerp ? '<span class="lp-live-tag">LIVE</span>' : '';
-      const rangeLbl = (lastF.d1 && lastF.d2) ? ` · ${fmtShortMd(lastF.d1)}~${fmtShortMd(lastF.d2)}` : '';
-      heroMainHtml = `<div style="font-size:15.5px;font-weight:900;color:${col};line-height:1.15;">${tag}1인 약 ${fmtKrw(lastF.perPax)}</div><div style="font-size:10px;color:var(--muted);margin-top:2px;">${S.pax > 1 ? `${S.pax}명 합계 ${fmtKrw(totEst)} · ` : ''}확인 ${esc(lastF.at)}</div>`;
-      addFlightCost = lastF.perPax;
-      addFlightNote = `${chosenDate}~${chosenEnd} (${S.nights}박 · 1인 약 ${fmtKrw(lastF.perPax)} · 확인 ${lastF.at})`;
-      subNoteTxt = `최근 확인가 (${esc(lastF.at)}${rangeLbl}${lastF.airline ? ` · ${esc(lastF.airline)}` : ''})${depNote} · 예약 시 변동 가능`;
+    if (exactIsLive) {
+      const em = exactRow.meta;
+      const totEst = exactFare * S.pax;
+      const stopLbl = em.stops === 0 ? '직항' : (em.stops > 0 ? `경유 ${em.stops}회` : '');
+      heroMainHtml = `<div style="font-size:15.5px;font-weight:900;color:#10b981;line-height:1.15;"><span class="lp-live-tag">${esc(em.atMd)}</span>1인 약 ${fmtKrw(exactFare)}</div><div style="font-size:10px;color:var(--muted);margin-top:2px;">${S.pax > 1 ? `${S.pax}명 합계 ${fmtKrw(totEst)} · ` : ''}${stopLbl || '왕복'}</div>`;
+      addFlightCost = exactFare;
+      addFlightNote = `${chosenDate}~${em.d2 || chosenEnd} (1인 약 ${fmtKrw(exactFare)} · ${em.atMd} 수집${em.airline ? ' · ' + em.airline : ''})`;
+      subNoteTxt = `구글 항공 자동 수집가 (${esc(em.atMd)} · ${fmtShortMd(chosenDate)}~${fmtShortMd(em.d2 || chosenEnd)}${em.airline ? ` · ${esc(em.airline)}` : ''}${stopLbl ? ` · ${stopLbl}` : ''}${depNote}) · 예약 시 변동 가능`;
+    } else if (chosenFs.isFresh && chosenFs.picked > 0) {
+      const totEst = chosenFs.picked * S.pax;
+      const stopLbl = chosenFs.stops === 0 ? '직항' : (chosenFs.stops > 0 ? `경유 ${chosenFs.stops}회` : '');
+      heroMainHtml = `<div style="font-size:15.5px;font-weight:900;color:#0ea5e9;line-height:1.15;"><span class="lp-live-tag">${esc(chosenFs.at)}</span>1인 약 ${fmtKrw(chosenFs.picked)}</div><div style="font-size:10px;color:var(--muted);margin-top:2px;">${fmtShortMd(chosenFs.pickedDate)} 기준${S.pax > 1 ? ` · ${S.pax}명 ${fmtKrw(totEst)}` : ''}</div>`;
+      addFlightCost = chosenFs.picked;
+      addFlightNote = `${chosenFs.pickedDate}~${chosenFs.d2 || chosenEnd} (1인 약 ${fmtKrw(chosenFs.picked)} · ${chosenFs.at} 수집)`;
+      subNoteTxt = `${fmtDateShort(chosenDate)} 당일 표본이 없어 같은 달 인접 수집일(${fmtDateShort(chosenFs.pickedDate)}~${fmtShortMd(chosenFs.d2 || addDays(chosenFs.pickedDate, 3))}) 운임을 표시합니다 (${esc(chosenFs.at)} 수집${chosenFs.airline ? ` · ${esc(chosenFs.airline)}` : ''}${stopLbl ? ` · ${stopLbl}` : ''}${depNote}).`;
     } else if (exactFare > 0) {
       const totEst = exactFare * S.pax;
-      heroMainHtml = `<div style="font-size:15.5px;font-weight:900;color:var(--brand);line-height:1.15;">1인 약 ${fmtKrw(exactFare)}</div><div style="font-size:10px;color:var(--muted);margin-top:2px;">${S.pax > 1 ? `${S.pax}명 합계 ${fmtKrw(totEst)} · ` : ''}${seedMd} 참고</div>`;
+      heroMainHtml = `<div style="font-size:15.5px;font-weight:900;color:var(--brand);line-height:1.15;">1인 약 ${fmtKrw(exactFare)}</div><div style="font-size:10px;color:var(--muted);margin-top:2px;">${S.pax > 1 ? `${S.pax}명 합계 ${fmtKrw(totEst)} · ` : ''}${seedMd} 과거 참고</div>`;
       addFlightCost = exactFare;
-      addFlightNote = `${chosenDate}~${chosenEnd} (${S.nights}박 · 1인 약 ${fmtKrw(exactFare)} · ${seedMd} 참고)`;
-      subNoteTxt = `최근 수집 참고가 (${seedMd} 기준 · 직항 왕복${depNote}) · 아래 버튼에서 최신 운임을 확인하세요`;
+      addFlightNote = `${chosenDate}~${chosenEnd} (${S.nights}박 · 1인 약 ${fmtKrw(exactFare)} · ${seedMd} 과거 참고)`;
+      subNoteTxt = `과거 수집 참고가 (${seedMd} 기준 · 왕복${depNote}) · 아래 버튼에서 최신 운임을 확인하세요`;
     } else if (altDates.length) {
       const a0 = altDates[0];
-      heroMainHtml = `<div style="font-size:14.8px;font-weight:900;color:var(--muted);line-height:1.15;">1인 참고 ${fmtKrw(a0.price)}</div><div style="font-size:10px;color:var(--muted);margin-top:2px;">인접 ${fmtShortMd(a0.d1)} 기준${S.pax > 1 ? ` · ${S.pax}명 ${fmtKrw(a0.price * S.pax)}` : ''}</div>`;
+      heroMainHtml = `<div style="font-size:14.2px;font-weight:900;color:var(--muted);line-height:1.15;">1인 참고 ${fmtKrw(a0.price)}</div><div style="font-size:10px;color:var(--muted);margin-top:2px;">인접 ${fmtShortMd(a0.d1)} 기준${S.pax > 1 ? ` · ${S.pax}명 ${fmtKrw(a0.price * S.pax)}` : ''}</div>`;
       addFlightCost = a0.price;
       addFlightNote = `${a0.d1}~${a0.d2} (${a0.nights}박 · 1인 참고 ${fmtKrw(a0.price)})`;
-      subNoteTxt = `${fmtDateShort(chosenDate)} 수집 운임이 없어 인접일(${fmtDateShort(a0.d1)}) 참고가를 표시합니다 (${seedMd} 기준${depNote}). 실제 운항편은 아래 실시간 검색에서 확인하세요`;
+      subNoteTxt = `${fmtDateShort(chosenDate)} 운임 미수집 — 인접일(${fmtDateShort(a0.d1)}, ${esc(a0.src)}${depNote}) 참고가입니다. 실제 운항편은 아래 실시간 검색에서 확인하세요`;
     }
-    const noRouteAltHtml = (!exactFare && altDates.length) ? `
+    const noRouteAltHtml = (!exactIsLive && !exactFare && altDates.length) ? `
       <div class="lp-alt-box">
-        <div style="font-size:11px;font-weight:800;color:#f59e0b;">📅 ${fmtDateShort(chosenDate)} 수집 운임 미등록 → 참고 가능한 인접 일정</div>
+        <div style="font-size:11px;font-weight:800;color:#f59e0b;">📅 ${fmtDateShort(chosenDate)} 운임 미수집 · <a href="${naverSearchUrl}" target="_blank" rel="noopener noreferrer" style="color:var(--brand);text-decoration:underline;">실시간 검색 ↗</a></div>
         ${altDates.map((a) => `
           <div class="lp-alt-row">
             <span style="min-width:0;"><strong>${fmtDateShort(a.d1)} → ${fmtDateShort(a.d2)}</strong> (${a.nights}박${a.src !== '캐시' ? ` · ${esc(a.src)}` : ''}) · <strong style="color:#10b981;">1인 약 ${fmtKrw(a.price)}</strong></span>
@@ -9989,7 +10134,7 @@
           <a class="btn sm" href="${linkSkyscanner(code, chosenDate, chosenEnd)}" target="_blank" rel="noopener noreferrer" style="justify-content:center;">스카이스캐너 ↗</a>
         </div>
         <div style="display:flex;gap:7px;margin-top:7px;">
-          <button class="btn sm" id="btnAddOvsFlightPlan" style="flex:1;justify-content:center;" data-add-plan="${esc(JSON.stringify({ cat: 'flight', name: `인천(ICN) → ${c.name}(${c.airport}) 항공편`, note: addFlightNote, cost: addFlightCost, mapUrl: linkNaverFlights(code, chosenDate, chosenEnd) }))}" type="button">+ 일정에 담기</button>
+          <button class="btn sm" id="btnAddOvsFlightPlan" style="flex:1;justify-content:center;" data-add-plan="${esc(JSON.stringify({ cat: 'flight', name: `${depFull} → ${c.name}(${c.airport}) 항공편`, note: addFlightNote, cost: addFlightCost, mapUrl: naverSearchUrl }))}" type="button">+ 일정에 담기</button>
           ${oi.cc && TICKET_GUIDE[oi.cc] ? `<button class="btn sm soft" data-ticket-guide="${esc(oi.cc)}" type="button">🎫 ${esc(c.country)} 교통 발권 요령</button>` : ''}
         </div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:8px;padding-top:7px;border-top:1px dashed var(--line);font-size:10px;color:var(--muted);line-height:1.35;">
@@ -10030,8 +10175,8 @@
           ${MONTHS.map((m) => `<button class="chip brand ${S.month === m ? 'active' : ''}" data-detail-month="${m}" type="button">${fmtMonthKo(m)}</button>`).join('')}
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;flex-wrap:wrap;">
-          <strong style="font-size:14.5px;">📅 ${fmtMonthKo(S.month)} 과거 캐시 추이 달력 (${esc((D.meta?.at || '').slice(5, 10))} 기준)</strong>
-          ${fs.min ? `<span class="badge good">캐시 최저 참고 ${fmtWon(fs.min)} (${fmtDateShort(fs.minDate)})</span>` : `<span class="badge">캐시 없음</span>`}
+          <strong style="font-size:14.5px;">📅 ${fmtMonthKo(S.month)} 항공 운임 추이 달력</strong>
+          ${fs.min ? `<span class="badge good">${latestLiveMd ? `${esc(latestLiveMd)} 수집 반영` : `${seedMd} 과거 참고`} · 최저 ${fmtWon(fs.min)}</span>` : `<a class="badge" href="${linkNaverFlights(code, d1, d2)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;color:var(--brand);">운임 미수집 · 실시간 검색 ↗</a>`}
         </div>
         <div class="cal-legend">
           <span class="legend-dot"><i style="background:var(--good);"></i>최저가일</span>
@@ -10053,7 +10198,7 @@
           </div>
         ` : ''}
         <div class="notice" style="margin-top:12px;">
-          출처: 아비아세일즈 과거 캐시(${esc(D.meta?.at || '')}, ICN→${c.airport} 1인 왕복 · 귀국일 미반영 · 지난 날짜 제외). 달력 날짜를 누르면 위 실시간 예약 버튼 날짜가 즉시 바뀝니다.
+          출처: ${latestLiveMd ? `구글 항공 자동 수집(${esc(latestLiveMd)}, 3박 왕복 · 초록 테두리 ${liveMonthRows.length}일) · ` : ''}과거 캐시(${esc(D.meta?.at || '')}, ICN→${c.airport} 1인 왕복 · 지난 날짜 제외). 달력 날짜를 누르면 위 실시간 예약 버튼 날짜가 즉시 바뀝니다.
         </div>
       </div>
     `;
@@ -11312,6 +11457,7 @@
     body.querySelectorAll('[data-detail-month]').forEach((btn) => {
       btn.onclick = () => {
         S.month = btn.dataset.detailMonth;
+        if (S.date && !S.date.startsWith(S.month)) S.date = '';
         persist();
         updateSearchPill();
         renderDetail();
@@ -13438,8 +13584,8 @@
       const flightNote = useTt
         ? `${date}~${endDate} · ${useTt.air} · ${useTt.dir ? '직항' : '경유'} 왕복 특가(수집시점) 1인 ${fmtWon(useTt.p)} (유류·제세 포함 · 수집시 ${useTt.s}석 · 소진/변동 가능)`
         : (fare.picked
-          ? `${date}~${endDate} · ICN→${c.airport} 과거 캐시 참고 ${fmtWon(fare.picked)}/인 (${esc((D.meta?.at || '').slice(0, 10))} 수집 · 실시간 아님 · 네이버/구글항공에서 재확인)`
-          : `${date}~${endDate} · ICN→${c.airport} (최근 확인가 참고)`);
+          ? `${date}~${endDate} · ICN→${c.airport} ${fare.isFresh ? '구글 항공 자동 수집' : '과거 캐시 참고'} ${fmtWon(fare.picked)}/인 (${esc(fare.at || (D.meta?.at || '').slice(0, 10))} · 네이버/구글항공에서 재확인)`
+          : `${date}~${endDate} · ICN→${c.airport} (운임 미수집 · 실시간 검색 확인)`);
       const oneWayAirport = Math.round((cost.airport_rt_krw || 0) / 2);
       const outAirportCost = oneWayAirport * pax;
       const retAirportCost = Math.max(0, dr.airportRtTotal - outAirportCost);

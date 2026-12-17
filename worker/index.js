@@ -222,7 +222,7 @@ export default {
       return jsonResp({
         ok: true,
         service: 'travel-guide-live-proxy',
-        version: '3.0',
+        version: '3.1',
         hasKey: Boolean(env && env.SERPAPI_KEY),
         cacheTtlSec: CACHE_TTL_SEC,
         endpoints: ENDPOINTS,
@@ -404,6 +404,7 @@ export default {
       const d2 = String(url.searchParams.get('d2') || '').trim();
       const pax = Math.min(6, Math.max(1, parseInt(url.searchParams.get('pax') || '2', 10) || 2));
       const nonstop = url.searchParams.get('nonstop') === '1';
+      const deep = url.searchParams.get('deep') === '1';
       if (!isIata(dep) || !isIata(arr) || !isIsoDate(d1) || !isIsoDate(d2) || d2 <= d1) {
         return jsonResp({ ok: false, error: 'Invalid dep/arr/d1/d2 parameters' }, 400, origin);
       }
@@ -419,7 +420,7 @@ export default {
         gl: 'kr',
         type: '1',
         stops: nonstop ? '1' : '',
-        deep_search: 'true',
+        deep_search: deep ? 'true' : '',
         api_key: env.SERPAPI_KEY,
       });
       if (status !== 200 || !data || data.error) {
@@ -545,12 +546,14 @@ export default {
       const d2 = String(url.searchParams.get('d2') || '').trim();
       const month = String(url.searchParams.get('month') || '').trim();
       const dur = String(url.searchParams.get('dur') || '1').trim();
+      const area = String(url.searchParams.get('area') || '').trim();
       if (!isIata(dep)) return jsonResp({ ok: false, error: 'Invalid dep airport' }, 400, origin);
       const hasDates = isIsoDate(d1) && isIsoDate(d2) && d2 > d1;
       const mNum = parseInt(month || '0', 10);
       const params = {
         engine: 'google_travel_explore',
         departure_id: dep,
+        arrival_area_id: /^\/[mg]\/[a-zA-Z0-9_]+$/.test(area) ? area : '',
         adults: 1,
         currency: 'KRW',
         hl: 'ko',

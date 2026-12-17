@@ -413,6 +413,14 @@ a { color: inherit; text-decoration: none; }
   gap: 8px;
   margin-bottom: 10px;
 }
+.controls-bar .chip-strip {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+}
+.cal-cell.is-live-fare {
+  box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.55);
+}
 
 .seg-switch {
   flex: none;
