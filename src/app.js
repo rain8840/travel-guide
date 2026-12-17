@@ -59,6 +59,9 @@
   const DOM_LIVE = D.dom_hotels_live || { meta: {}, by_key: {}, extra_value: {} };
   const JEJU_RENTAL = D.jeju_rental || {};
   const EXTRAS = D.travel_extras || { meta: {}, fx_30d: {}, holidays: {} };
+  const SERP_SNAP = (D.serpapi_snapshot && typeof D.serpapi_snapshot === 'object')
+    ? D.serpapi_snapshot
+    : { meta: {}, explore: null, flights: {}, hotels: {}, places: {}, events: {} };
 
   const DOM_COORDS = {
     강릉: { lat: 37.7519, lng: 128.8761, marine: [37.79, 128.93] },
@@ -146,18 +149,21 @@
   const wgGuideInflight = new Map();
   const geoSearchCache = new Map();
 
-  // ===== Live Flight & Hotel Price Proxy Client (SerpApi 7-API via Cloudflare Worker, v5.3) =====
+  // ===== Live Flight & Hotel Price Snapshot Client (System-Scheduled ONLY, v5.4) =====
   // NOTE: Never put SERPAPI_KEY here. API key stays strictly inside Cloudflare Worker Secrets.
+  // Credit-deducting SerpApi requests are strictly disabled in the browser; only the daily
+  // scheduled GitHub Actions batch (scripts/fetch_serpapi_auto.py) updates data/serpapi_snapshot.json.
+  const LIVE_CLIENT_FETCH_ENABLED = false;
   const DEFAULT_LIVE_PROXY = 'https://travel-guide-live.rain8840.workers.dev';
   const LIVE_PROXY_LS = 'tg_live_proxy_url';
-  const LIVE_AUTO_LS = 'tg_live_auto_v2'; // v2 default OFF (smart 1-tap saving)
-  const LIVE_TTL_LS = 'tg_live_ttl_h_v1'; // 1 | 6 | 12 | 24 (default 6h)
-  const LIVE_RESET_DAY_LS = 'tg_live_reset_day_v1'; // optional 1..28 signup renewal day
-  const LIVE_DAILY_LS = 'tg_live_daily_v1'; // { day, used } per-device soft counter
+  const LIVE_AUTO_LS = 'tg_live_auto_v2';
+  const LIVE_TTL_LS = 'tg_live_ttl_h_v1';
+  const LIVE_RESET_DAY_LS = 'tg_live_reset_day_v1';
+  const LIVE_DAILY_LS = 'tg_live_daily_v1';
   const LIVE_ACCT_LS = 'tg_live_acct_v1'; // cached /account (0 credits)
   const LIVE_API_LS = 'tg_live_api_v1';
   const LIVE_API_MAX = 90;
-  const LIVE_RESERVE = 10; // emergency reserve for actual booking day
+  const LIVE_RESERVE = 10;
   const LIVE_ACCT_TTL_MS = 15 * 60 * 1000;
   const LIVE_REFRESH_GUARD_MS = 10 * 60 * 1000;
   const liveApiMem = new Map();
@@ -175,7 +181,7 @@
     return normProxyUrl(saved) || normProxyUrl(window.__LIVE_PROXY) || normProxyUrl(DEFAULT_LIVE_PROXY);
   }
   function isLiveAutoEnabled() {
-    try { return localStorage.getItem(LIVE_AUTO_LS) === '1'; } catch (_) { return false; }
+    return false; // Client-side credit-deducting auto-fetch is disabled (system batch only)
   }
   function getLiveTtlHours() {
     try {
@@ -291,8 +297,8 @@
     const overDaily = !exhausted && !inReserve && dailyBudget > 0 && todayUsed >= dailyBudget;
     return { todayUsed, daysLeft, hasCycle, cycleLabel, limit, left, used, reserve, spendable, dailyBudget, exhausted, inReserve, overDaily, hasAcct, plan: acct?.plan || 'Free Plan' };
   }
-  function shouldAutoFetchNow(pace) {
-    return isLiveAutoEnabled() && !pace.exhausted && !pace.inReserve && !pace.overDaily;
+  function shouldAutoFetchNow() {
+    return false;
   }
   function fmtPaceSubline(pace) {
     const ttlH = getLiveTtlHours();
@@ -462,12 +468,38 @@
     }
     if (changed) writeLastStore(LIVE_LAST_H_LS, store, 400);
   }
+  let _snapHotelMap = null;
+  function getSnapHotelMap() {
+    if (_snapHotelMap) return _snapHotelMap;
+    _snapHotelMap = new Map();
+    const bucket = SERP_SNAP.hotels || {};
+    for (const entry of Object.values(bucket)) {
+      if (!entry || !Array.isArray(entry.hotels)) continue;
+      const ts = entry.at ? (Date.parse(entry.at) || 0) : 0;
+      const at = fmtShortMd(String(entry.at || '').slice(0, 10)) || '자동';
+      for (const h of entry.hotels) {
+        if (!h || !h.name) continue;
+        const pn = Number(h.perNight) || 0;
+        if (pn <= 0) continue;
+        const nk = normHotelName(h.name).strict;
+        if (!nk) continue;
+        const prev = _snapHotelMap.get(nk);
+        if (!prev || ts >= prev.ts) {
+          const ota = (Array.isArray(h.prices) && h.prices[0]?.ota) || 'Google 호텔';
+          _snapHotelMap.set(nk, { ts, at, pn, tot: Number(h.total) || pn, d1: entry.d1 || '', d2: entry.d2 || '', taxIncl: !!h.perNightTaxIncl, ota, snap: true });
+        }
+      }
+    }
+    return _snapHotelMap;
+  }
   function getLastKnownHotelPrice(name) {
     const nk = normHotelName(name).strict;
     if (!nk) return null;
     const e = readLastStore(LIVE_LAST_H_LS)[nk];
-    if (!e || !e.pn || Date.now() - (e.ts || 0) > LIVE_LAST_TTL_MS) return null;
-    return e;
+    const loc = (e && e.pn && Date.now() - (e.ts || 0) <= LIVE_LAST_TTL_MS) ? e : null;
+    const sn = getSnapHotelMap().get(nk) || null;
+    if (loc && sn) return (sn.ts > (loc.ts || 0)) ? sn : loc;
+    return loc || sn;
   }
   function recordLastFlightPrice(arr, { d1 = '', d2 = '', pax = 1, total = 0, perPax = 0, airline = '' } = {}) {
     const ap = String(arr || '').trim().toUpperCase();
@@ -489,8 +521,43 @@
     const ap = String(arr || '').trim().toUpperCase();
     if (!ap) return null;
     const e = readLastStore(LIVE_LAST_F_LS)[ap];
-    if (!e || !e.perPax || Date.now() - (e.ts || 0) > LIVE_LAST_TTL_MS) return null;
-    return e;
+    let best = (e && e.perPax && Date.now() - (e.ts || 0) <= LIVE_LAST_TTL_MS) ? e : null;
+    const sf = SERP_SNAP.flights && SERP_SNAP.flights[ap];
+    if (sf && Number(sf.lowestPerPax) > 0) {
+      const ts = sf.at ? (Date.parse(sf.at) || 0) : 0;
+      if (!best || ts > (best.ts || 0)) {
+        best = {
+          ts,
+          at: fmtShortMd(String(sf.at || '').slice(0, 10)) || '자동',
+          d1: sf.d1 || '',
+          d2: sf.d2 || '',
+          pax: Number(sf.pax) || 1,
+          total: Number(sf.lowestTotal) || Number(sf.lowestPerPax),
+          perPax: Number(sf.lowestPerPax),
+          airline: sf.best?.[0]?.airline || sf.other?.[0]?.airline || '',
+          snap: true,
+        };
+      }
+    }
+    const expDests = SERP_SNAP.explore && Array.isArray(SERP_SNAP.explore.destinations) ? SERP_SNAP.explore.destinations : [];
+    const ex = expDests.find((x) => x && x.ap === ap && Number(x.flightPrice) > 0);
+    if (ex) {
+      const ts = SERP_SNAP.explore.at ? (Date.parse(SERP_SNAP.explore.at) || 0) : 0;
+      if (!best || ts > (best.ts || 0)) {
+        best = {
+          ts,
+          at: fmtShortMd(String(SERP_SNAP.explore.at || '').slice(0, 10)) || '자동',
+          d1: ex.startDate || '',
+          d2: ex.endDate || '',
+          pax: 1,
+          total: Number(ex.flightPrice),
+          perPax: Number(ex.flightPrice),
+          airline: ex.airline || '',
+          snap: true,
+        };
+      }
+    }
+    return best;
   }
   function fmtShortMd(iso) {
     return /^\d{4}-\d{2}-\d{2}$/.test(String(iso || '')) ? `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}` : '';
@@ -606,88 +673,248 @@
     return out.slice(0, 2);
   }
 
-  // ===== Generic SerpApi Endpoint Caller (7 endpoints, v5.3) =====
-  async function fetchLiveEndpoint(epPath, params, ttlMs, { force = false } = {}) {
-    const base = getLiveProxyUrl();
-    if (!base) throw new Error('프록시 미연결');
-    const qs = new URLSearchParams();
-    for (const [k, v] of Object.entries(params || {})) {
-      if (v !== '' && v !== undefined && v !== null) qs.set(k, String(v));
+  // ===== Detailed Food Search, Cuisine & Sub-Region Helpers (v5.4, 0 SerpApi credits) =====
+  const FOOD_CUISINES = [
+    { id: 'all', lbl: '전체 음식' },
+    { id: 'kr', lbl: '🍚 한식·국밥' },
+    { id: 'jp', lbl: '🍣 일식·스시' },
+    { id: 'noodle', lbl: '🍜 면·라멘' },
+    { id: 'seafood', lbl: '🦀 해산물·회' },
+    { id: 'meat', lbl: '🥩 고기·구이' },
+    { id: 'cn', lbl: '🥟 중식·딤섬' },
+    { id: 'west', lbl: '🍝 양식·피자' },
+    { id: 'sea', lbl: '🥢 동남아' },
+    { id: 'cafe', lbl: '☕ 카페·디저트' },
+    { id: 'pub', lbl: '🍺 이자카야·술' },
+    { id: 'local', lbl: '🏮 시장·분식' },
+  ];
+  const FOOD_CUISINE_MAP = new Map(FOOD_CUISINES.map((c) => [c.id, c.lbl]));
+  function inferFoodCuisine(item) {
+    const blob = `${item?.cat || ''} ${item?.category || ''} ${item?.menu || ''} ${item?.keyword || ''} ${item?.name || ''} ${item?.n || ''} ${item?.d || ''} ${item?.a || ''} ${item?.badge || ''}`.toLowerCase();
+    if (/라멘|ramen|우동|udon|소바|soba|국수|칼국수|냉면|막국수|밀면|쌀국수|pho|우육면|짜장|짬뽕|미꽝|분짜|팟타이|pad thai|noodle|탄탄면|츠케멘|마제소바|츠케/.test(blob)) return 'noodle';
+    if (/스시|sushi|초밥|오마카세|omakase|카이센동|규카츠|돈카츠|tonkatsu|텐동|가츠동|히츠마부시|오코노미야키|타코야키|몬자|일식|japanese|가이세키|장어|야키토리|yakitori|카레|curry/.test(blob)) return 'jp';
+    if (/카페|cafe|coffee|커피|베이커리|bakery|빵|디저트|dessert|케이크|젤라또|아이스크림|브런치|brunch|도넛|말차|에그타르트|빙수|tea|차집|roast|patisserie|토스트/.test(blob)) return 'cafe';
+    if (/이자카야|izakaya|술집|바$|bar\b|pub\b|맥주|beer|와인|wine|칵테일|야키토리|포차|막걸리|호프|brewery|사케|sake/.test(blob)) return 'pub';
+    if (/해산물|seafood|횟집|\b회\b|물회|대게|킹크랩|게장|조개|전복|랍스터|생선|갈치|고등어|오징어|낙지|문어|참치|굴|어시장|수산|씨푸드|칠리크랩|푸팟퐁|fish|oyster|crab|shrimp|옥돔|장어|복어/.test(blob)) return 'seafood';
+    if (/고기|구이|삼겹|흑돼지|한우|갈비|닭갈비|스테이크|steak|와규|wagyu|야키니쿠|yakiniku|바베큐|bbq|barbecue|막창|곱창|떡갈비|징기스칸|샤브샤브|스키야키|양고기|오리|치킨|chicken|족발|보쌈|불고기|수육|grill|레촌|사테|꼬치|뼈등심|육회/.test(blob)) return 'meat';
+    if (/중식|chinese|딤섬|dim sum|만두|교자|gyoza|샤오롱바오|마라|훠궈|hotpot|베이징덕|완탕|우육|탕수육|볶음밥|cantonese|sichuan|양꼬치/.test(blob)) return 'cn';
+    if (/쌀국수|반미|banh mi|반쎄오|베트남|vietnamese|태국|thai|똠얌|쏨땀|카레|싱가포르|치킨라이스|락사|호커|바쿠테|필리핀|인도네시아|나시고렝|미고렝|인도|indian|asian|동남아/.test(blob)) return 'sea';
+    if (/피자|pizza|파스타|pasta|이탈리안|italian|프렌치|french|버거|burger|타코|taco|멕시칸|mexican|스페인|타파스|tapas|빠에야|그리스|지중해|독일|german|스위스|퐁듀|bistro|trattoria|osteria|샌드위치|양식|파인다이닝|european/.test(blob)) return 'west';
+    if (/시장|market|야시장|분식|떡볶이|김밥|순대|튀김|호떡|길거리|street|노포|포장마차|전병|도너츠|충무김밥|닭강정|어묵/.test(blob)) return 'local';
+    if (/국밥|한식|korean|비빔밥|순두부|두부|백반|한정식|해장국|설렁탕|곰탕|감자탕|삼계탕|찌개|전골|곤드레|다슬기|추어탕|쌈밥|보리밥|탕\b|국\b|전\b|부대찌개|찜닭|족발|아구찜/.test(blob)) return 'kr';
+    return 'local';
+  }
+  const FOOD_ALIASES = {
+    라멘: ['ramen', 'noodle', 'tsukemen'], 스시: ['sushi', 'omakase', '초밥'], 초밥: ['sushi', '스시'],
+    우동: ['udon'], 소바: ['soba'], 돈카츠: ['tonkatsu', 'katsu', '돈까스'], 카레: ['curry', '스프카레'],
+    야키니쿠: ['yakiniku', 'bbq', '와규'], 이자카야: ['izakaya', '술집', 'bar'], 야키토리: ['yakitori', '꼬치'],
+    카페: ['cafe', 'coffee', '커피', 'bakery'], 커피: ['coffee', 'cafe', '카페'], 빵: ['bakery', '베이커리', 'bread'],
+    피자: ['pizza'], 파스타: ['pasta', 'italian'], 스테이크: ['steak', 'steakhouse'], 버거: ['burger'],
+    쌀국수: ['pho', 'vietnamese'], 반미: ['banh mi'], 팟타이: ['pad thai', 'thai'],
+    딤섬: ['dim sum', '샤오롱바오', '만두'], 마라: ['mala', 'sichuan', '훠궈'],
+    해산물: ['seafood', '회', 'fish', 'crab', '게', '대게'], 회: ['seafood', 'sashimi', '횟집', '물회'],
+    고기: ['bbq', 'steak', 'meat', '구이', '삼겹', '한우', '흑돼지', '갈비'],
+    바베큐: ['bbq', 'barbecue', 'grill'], 브런치: ['brunch'], 디저트: ['dessert', 'cake', 'gelato'],
+    와인: ['wine'], 맥주: ['beer', 'pub', 'brewery'], 타코: ['taco', 'mexican'],
+    타파스: ['tapas', 'spanish'], 젤라또: ['gelato'], 미슐랭: ['michelin', '빕구르망', '스타'],
+    국밥: ['돼지국밥', '순대국', '콩나물국밥', '해장국', 'soup'], 국수: ['noodle', '칼국수', '막국수', '밀면', '냉면'],
+  };
+  const FOOD_INTENT_RE = /(맛집|식당|음식점|먹거리|밥집|레스토랑|restaurant|food|eat|라멘|스시|초밥|국밥|카페|커피|피자|파스타|회|횟집|흑돼지|닭갈비|순두부|비빔밥|딤섬|쌀국수|미슐랭|고기|구이|이자카야|우동|소바|돈카츠|야키니쿠|해산물|디저트|브런치|빵|베이커리|칼국수|냉면|막국수|밀면|떡갈비|게장|대게|물회|곱창|막창|버거|스테이크|카레|야시장|시장)/i;
+  const STAY_INTENT_RE = /(숙소|호텔|리조트|펜션|료칸|한옥|풀빌라|글램핑|호캉스|게스트하우스|hotel|resort|stay|ryokan)/i;
+  const STRIP_SUFFIX_RE = /^(맛집|식당|음식점|먹거리|숙소|호텔|추천|여행|인기|유명한|근처|주변|best|good|top)$/;
+  function tokenizeSearchQuery(rawQ) {
+    const clean = String(rawQ || '').trim().toLowerCase();
+    const parts = clean.split(/[\s,·/|]+/).filter(Boolean);
+    const wantFood = parts.some((p) => /^(맛집|식당|음식점|먹거리|밥집|레스토랑|food|restaurant)$/.test(p));
+    const wantStay = parts.some((p) => /^(숙소|호텔|리조트|펜션|료칸|hotel|stay)$/.test(p));
+    const stripped = parts.map((p) => p.replace(/(맛집|식당|숙소|호텔|여행)$/, (m) => (p.length > m.length + 1 ? '' : m))).filter(Boolean);
+    const core = stripped.filter((p) => !STRIP_SUFFIX_RE.test(p));
+    const tokens = core.length ? core : parts;
+    return { raw: clean, tokens, wantFood, wantStay, coreText: core.join(' ') };
+  }
+  function matchesSearchTokens(blobLower, tokens) {
+    if (!tokens.length) return true;
+    for (const tk of tokens) {
+      if (blobLower.includes(tk)) continue;
+      const al = FOOD_ALIASES[tk];
+      if (al && al.some((a) => blobLower.includes(a))) continue;
+      return false;
     }
-    const key = `ep|${base}|${epPath}|${qs.toString()}`;
-    if (!force) {
-      const hit = getLiveCachedEntry(key, ttlMs);
-      if (hit) return { ...hit.data, _cached: true, _cachedTs: hit.ts, _edgeHit: false };
-      if (liveApiInflight.has(key)) return liveApiInflight.get(key);
+    return true;
+  }
+  // Curated domestic & overseas neighborhoods/sub-regions -> parent detail with area priority
+  const SUB_REGIONS = [
+    // Domestic
+    ['dom', '부산', '해운대', 'haeundae 마린시티 달맞이'], ['dom', '부산', '광안리', 'gwangalli 민락'],
+    ['dom', '부산', '서면', 'seomyeon 전포'], ['dom', '부산', '남포동', 'nampo 자갈치 깡통시장 영도'],
+    ['dom', '부산', '기장', 'gijang 아난티 송정'], ['dom', '부산', '영도', 'yeongdo 흰여울'],
+    ['dom', '제주', '서귀포', 'seogwipo 올레시장'], ['dom', '제주', '중문', 'jungmun'],
+    ['dom', '제주', '애월', 'aewol 한담'], ['dom', '제주', '협재', 'hyeopjae 한림'],
+    ['dom', '제주', '성산', 'seongsan 우도'], ['dom', '제주', '함덕', 'hamdeok 조천'],
+    ['dom', '제주', '제주시', '연동 노형 동문시장 탑동'], ['dom', '제주', '월정리', '구좌 세화'],
+    ['dom', '서울', '명동', 'myeongdong 을지로 충무로'], ['dom', '서울', '홍대', 'hongdae 연남 합정 망원'],
+    ['dom', '서울', '성수', '성수동 seongsu 서울숲'], ['dom', '서울', '강남', 'gangnam 신사 압구정 청담 역삼 삼성 코엑스'],
+    ['dom', '서울', '잠실', 'jamsil 송파 석촌'], ['dom', '서울', '종로', 'jongno 익선동 인사동 북촌 삼청동 광장시장 서촌'],
+    ['dom', '서울', '이태원', 'itaewon 한남 용산'], ['dom', '서울', '여의도', 'yeouido'],
+    ['dom', '강릉', '초당', '초당동 순두부'], ['dom', '강릉', '경포', '경포대 경포호'],
+    ['dom', '강릉', '안목', '안목해변 커피거리'], ['dom', '강릉', '주문진', 'jumunjin'],
+    ['dom', '경주', '황리단길', '황남동 대릉원'], ['dom', '경주', '보문단지', '보문호 불국사'],
+    ['dom', '전주', '한옥마을', '객사 객리단길'], ['dom', '속초', '중앙시장', '속초해변 영랑호 대포항 아바이마을'],
+    ['dom', '인천', '송도', 'songdo 센트럴파크'], ['dom', '인천', '차이나타운', '월미도 개항장 을왕리 영종도'],
+    ['dom', '여수', '돌산', '이순신광장 낭만포차 웅천'], ['dom', '대구', '동성로', '수성못 교동 김광석길'],
+    ['dom', '통영', '동피랑', '중앙시장 서피랑'], ['dom', '춘천', '명동', '남이섬 소양강'],
+    // Overseas
+    ['ovs', 'TYO', '신주쿠', 'shinjuku 가부키초'], ['ovs', 'TYO', '시부야', 'shibuya 하라주쿠 오모테산도'],
+    ['ovs', 'TYO', '긴자', 'ginza 도쿄역 니혼바시 마루노우치'], ['ovs', 'TYO', '아사쿠사', 'asakusa 우에노'],
+    ['ovs', 'TYO', '롯폰기', 'roppongi 아카사카 아자부'], ['ovs', 'TYO', '이케부쿠로', 'ikebukuro'],
+    ['ovs', 'TYO', '아키하바라', 'akihabara'], ['ovs', 'TYO', '오다이바', 'odaiba 토요스 츠키지'],
+    ['ovs', 'OSA', '난바', 'namba 도톤보리 dotonbori 신사이바시 shinsaibashi'],
+    ['ovs', 'OSA', '도톤보리', 'dotonbori 난바 namba'], ['ovs', 'OSA', '신사이바시', 'shinsaibashi 난바'],
+    ['ovs', 'OSA', '우메다', 'umeda 오사카역 기타'], ['ovs', 'OSA', '텐노지', 'tennoji 신세카이'],
+    ['ovs', 'OSA', '유니버설', 'usj 사쿠라지마'], ['ovs', 'FUK', '하카타', 'hakata'],
+    ['ovs', 'FUK', '텐진', 'tenjin 다이묘'], ['ovs', 'FUK', '나카스', 'nakasu 캐널시티'],
+    ['ovs', 'SPK', '스스키노', 'susukino'], ['ovs', 'SPK', '오도리', 'odori 삿포로역'],
+    ['ovs', 'OKA', '국제거리', 'kokusai 나하 naha'], ['ovs', 'OKA', '아메리칸빌리지', '차탄 chatan'],
+    ['ovs', 'OKA', '온나손', 'onna 만좌모'], ['ovs', 'TPE', '시먼딩', 'ximen 시먼'],
+    ['ovs', 'TPE', '융캉제', 'yongkang 동먼'], ['ovs', 'TPE', '타이베이역', '중산 zhongshan 닝샤'],
+    ['ovs', 'TPE', '신이구', 'xinyi 101'], ['ovs', 'DAD', '미케비치', 'my khe 안트엉 an thuong'],
+    ['ovs', 'DAD', '한강', 'han river 용다리 다낭시내'], ['ovs', 'BKK', '스쿰빗', 'sukhumvit 아속 asok 프롬퐁 통로 thonglor'],
+    ['ovs', 'BKK', '아속', 'asok 터미널21 스쿰빗'], ['ovs', 'BKK', '시암', 'siam 센트럴월드 칫롬'],
+    ['ovs', 'BKK', '카오산', 'khao san 왕궁 차이나타운 야오와랏'], ['ovs', 'BKK', '리버사이드', '아이콘시암 iconsiam 사판탁신'],
+    ['ovs', 'CEB', '막탄', 'mactan 리조트'], ['ovs', 'CEB', '세부시티', 'it파크 it park 아얄라 ayala'],
+    ['ovs', 'HKG', '침사추이', 'tsim sha tsui tst 구룡'], ['ovs', 'HKG', '센트럴', 'central 소호 soho 미드레벨 란콰이퐁'],
+    ['ovs', 'HKG', '몽콕', 'mong kok 야우마테이'], ['ovs', 'HKG', '코즈웨이베이', 'causeway bay 완차이'],
+    ['ovs', 'SIN', '마리나베이', 'marina bay 시청'], ['ovs', 'SIN', '오차드', 'orchard'],
+    ['ovs', 'SIN', '차이나타운', 'chinatown 맥스웰 클락키 clarke quay'], ['ovs', 'SIN', '센토사', 'sentosa'],
+    ['ovs', 'SIN', '부기스', 'bugis 아랍스트리트 하지레인'], ['ovs', 'SHA', '와이탄', 'bund 난징동루 nanjing'],
+    ['ovs', 'SHA', '신천지', 'xintiandi 티엔즈팡'], ['ovs', 'SHA', '징안', 'jingan 예원 위위안'],
+    ['ovs', 'TAO', '54광장', '우쓰광장 may fourth 올림픽요트'], ['ovs', 'TAO', '타이둥', 'taidong 잔교 zhanqiao'],
+  ];
+  let _worldFoodIdx = null;
+  let _worldFoodIdxProm = null;
+  function loadWorldFoodIndex() {
+    if (_worldFoodIdx) return Promise.resolve(_worldFoodIdx);
+    if (location.protocol === 'file:') { _worldFoodIdx = []; return Promise.resolve([]); }
+    if (_worldFoodIdxProm) return _worldFoodIdxProm;
+    _worldFoodIdxProm = fetchJsonSafe('./world_guides/food_idx.json', 8000).then((arr) => {
+      _worldFoodIdx = Array.isArray(arr) ? arr : [];
+      return _worldFoodIdx;
+    }).catch(() => { _worldFoodIdx = []; return []; });
+    return _worldFoodIdxProm;
+  }
+  const CITY_FOOD_QUICK_KW = {
+    TYO: ['라멘', '스시', '야키니쿠', '돈카츠', '이자카야', '카페', '혼밥'],
+    OSA: ['오코노미야키', '타코야키', '라멘', '야키니쿠', '스시', '쿠시카츠', '이자카야'],
+    FUK: ['돈코츠라멘', '모츠나베', '명란', '스시', '야키토리', '우동', '카페'],
+    SPK: ['스프카레', '징기스칸', '미소라멘', '카이센동', '스시', '디저트'],
+    OKA: ['오키나와소바', '아구돼지', '타코라이스', '스테이크', '해산물', '오션뷰카페'],
+    TPE: ['우육면', '샤오롱바오', '루로우판', '야시장', '훠궈', '밀크티·카페'],
+    DAD: ['쌀국수', '반미', '반쎄오', '미꽝', '해산물', '분짜', '카페'],
+    BKK: ['팟타이', '똠얌꿍', '푸팟퐁커리', '쏨땀', '미슐랭', '야시장', '루프탑'],
+    CEB: ['레촌', '해산물', 'BBQ', '망고디저트', '카페'],
+    HKG: ['딤섬', '완탕면', '에그타르트', '차찬탱', '거위구이', '카페'],
+    SIN: ['칠리크랩', '치킨라이스', '락사', '바쿠테', '카야토스트', '호커센터'],
+    SHA: ['샤오롱바오', '성젠바오', '훠궈', '마라롱샤', '북경오리', '카페'],
+    TAO: ['양꼬치', '바지락볶음', '해산물', '만두', '맥주거리'],
+    부산: ['돼지국밥', '밀면', '회·물회', '낙곱새', '어묵', '오션뷰카페', '노포'],
+    제주: ['흑돼지', '갈치조림', '고기국수', '전복', '고등어회', '카페', '도민맛집'],
+    강릉: ['초당순두부', '장칼국수', '물회', '회', '옹심이', '커피·카페', '중앙시장'],
+    서울: ['국밥', '삼겹살·한우', '냉면', '칼국수', '이자카야', '카페·브런치', '노포'],
+    속초: ['물회', '닭강정', '오징어순대', '대게', '막국수', '아바이순대', '카페'],
+    경주: ['황리단길', '한정식', '육회물회', '순두부', '김밥', '한옥카페'],
+    전주: ['비빔밥', '콩나물국밥', '칼국수', '막걸리', '피순대', '한옥카페'],
+    여수: ['게장백반', '갓김치', '서대회', '돌문어', '장어구이', '오션뷰카페'],
+    통영: ['충무김밥', '굴국밥', '멍게비빔밥', '회', '꿀빵', '카페'],
+    춘천: ['닭갈비', '막국수', '감자빵·카페', '노포'],
+    대구: ['막창', '납작만두', '뭉티기', '따로국밥', '야키우동', '카페'],
+  };
+  function renderFoodFilterBarHtml({ scope, cityName, isDom, items, q = '', cuisine = 'all', price = 'all', area = 'all', sort = 'rec', areas = [], quickKws = [] }) {
+    const cCounts = new Map();
+    for (const it of items) {
+      const c = it._cuisine || inferFoodCuisine(it);
+      cCounts.set(c, (cCounts.get(c) || 0) + 1);
     }
-    if (force) qs.set('nocache', '1');
-    const prom = liveFetchJsonWithMeta(`${base}${epPath}?${qs.toString()}`)
-      .then(({ data, edgeHit }) => {
-        setLiveCached(key, data);
-        if (!edgeHit) bumpLiveDaily();
-        return { ...data, _cached: false, _cachedTs: Date.now(), _edgeHit: edgeHit };
-      })
-      .catch((err) => {
-        if (err && err.status === 404) throw new Error('Cloudflare Worker 최신 코드(v2.0) 업데이트가 필요합니다');
-        throw err;
-      })
-      .finally(() => { liveApiInflight.delete(key); });
-    if (!force) liveApiInflight.set(key, prom);
-    return prom;
+    const visibleCuisines = FOOD_CUISINES.filter((c) => c.id === 'all' || (cCounts.get(c.id) || 0) > 0);
+    const kws = quickKws.length ? quickKws : (isDom ? ['한식', '해산물·회', '고기', '국수·면', '카페', '현지인', '노포'] : ['local food', 'ramen/noodle', 'seafood', 'cafe', 'steak/bbq', 'bar', 'michelin']);
+    return `
+      <div class="food-filter-box" data-ff-scope="${esc(scope)}">
+        <div class="food-filter-search">
+          <input class="input" type="search" data-ff-input="${esc(scope)}" value="${esc(q)}" placeholder="🔍 메뉴·식당명·동네 상세 검색 (예: ${isDom ? '국밥, 회, 해운대' : '라멘, 스시, 미슐랭'})" autocomplete="off" style="font-size:12px;padding:7px 10px;">
+          ${(q || cuisine !== 'all' || price !== 'all' || area !== 'all' || sort !== 'rec') ? `<button class="mini-btn" type="button" data-ff-reset="${esc(scope)}" style="flex:none;white-space:nowrap;">초기화</button>` : ''}
+        </div>
+        ${visibleCuisines.length > 2 ? `
+          <div class="stay-theme-strip" style="margin-bottom:5px;">
+            ${visibleCuisines.map((c) => `<button class="chip ${cuisine === c.id ? (isDom ? 'coral' : 'brand') + ' active' : ''}" type="button" data-ff-cuisine="${c.id}" data-ff-s="${esc(scope)}">${c.lbl}${c.id === 'all' ? '' : ` (${cCounts.get(c.id)})`}</button>`).join('')}
+          </div>
+        ` : ''}
+        <div class="stay-theme-strip" style="margin-bottom:${areas.length > 1 ? '5px' : '2px'};">
+          ${[['all', '전체 가격'], ['1', '💰 가성비'], ['2', '🍽 보통'], ['3', '💎 여유']].map(([k, l]) => `<button class="chip ${price === k ? (isDom ? 'coral' : 'brand') + ' active' : ''}" type="button" data-ff-price="${k}" data-ff-s="${esc(scope)}">${l}</button>`).join('')}
+          <span style="width:1px;background:var(--line);margin:3px 2px;flex:none;"></span>
+          ${[['rec', '추천순'], ['rating', '평점순'], ['price', '가격 낮은순']].map(([k, l]) => `<button class="chip ${sort === k ? 'active' : ''}" type="button" data-ff-sort="${k}" data-ff-s="${esc(scope)}">${l}</button>`).join('')}
+        </div>
+        ${areas.length > 1 ? `
+          <div class="stay-theme-strip" style="margin-bottom:2px;">
+            <button class="chip ${area === 'all' ? (isDom ? 'coral' : 'brand') + ' active' : ''}" type="button" data-ff-area="all" data-ff-s="${esc(scope)}">📍 전체 구역</button>
+            ${areas.slice(0, 7).map((a) => `<button class="chip ${area === a ? (isDom ? 'coral' : 'brand') + ' active' : ''}" type="button" data-ff-area="${esc(a)}" data-ff-s="${esc(scope)}">${esc(a)}</button>`).join('')}
+          </div>
+        ` : ''}
+        <div class="food-quick-map">
+          <span style="font-size:10px;color:var(--muted);font-weight:700;flex:none;">지도 바로검색:</span>
+          ${kws.slice(0, 6).map((kw) => `<a href="${isDom ? linkNaverMap(`${cityName} ${kw} 맛집`) : linkGoogleMap(`${cityName} best ${kw}`)}" target="_blank" rel="noopener noreferrer">${esc(kw)} ↗</a>`).join('')}
+        </div>
+      </div>
+    `;
+  }
+  function bindFoodFilterEvents(root, scope) {
+    if (!root) return;
+    const inp = root.querySelector(`[data-ff-input="${scope}"]`);
+    if (inp) {
+      inp.oninput = () => {
+        S.detailFoodQ = inp.value;
+        const fn = scope === 'world' ? window.__WORLD_FOOD_RENDER : (scope === 'ovs' ? window.__OVS_FOOD_RENDER : window.__DOM_FOOD_RENDER);
+        if (typeof fn === 'function') fn(inp.value);
+      };
+    }
+    const rerender = () => {
+      if (scope === 'world' && S.detail) renderWorldDetail(S.detail.id, S.detail.subtab);
+      else renderDetail();
+    };
+    root.querySelectorAll(`[data-ff-cuisine][data-ff-s="${scope}"]`).forEach((b) => {
+      b.onclick = () => { S.detailFoodCuisine = b.dataset.ffCuisine; rerender(); };
+    });
+    root.querySelectorAll(`[data-ff-price][data-ff-s="${scope}"]`).forEach((b) => {
+      b.onclick = () => { S.detailFoodPrice = b.dataset.ffPrice; rerender(); };
+    });
+    root.querySelectorAll(`[data-ff-area][data-ff-s="${scope}"]`).forEach((b) => {
+      b.onclick = () => { S.detailFoodArea = b.dataset.ffArea; rerender(); };
+    });
+    root.querySelectorAll(`[data-ff-sort][data-ff-s="${scope}"]`).forEach((b) => {
+      b.onclick = () => { S.detailFoodSort = b.dataset.ffSort; rerender(); };
+    });
+    const rst = root.querySelector(`[data-ff-reset="${scope}"]`);
+    if (rst) {
+      rst.onclick = () => {
+        S.detailFoodQ = ''; S.detailFoodCuisine = 'all'; S.detailFoodPrice = 'all';
+        S.detailFoodArea = 'all'; S.detailFoodSort = 'rec';
+        if (scope === 'ovs') S.ovsFoodCat = '전체';
+        if (scope === 'dom') S.domFoodTier = 'all';
+        rerender();
+      };
+    }
+    if (S.detail?.hiFood) {
+      const targetName = S.detail.hiFood;
+      const hiEl = Array.from(root.querySelectorAll('[data-food-name]')).find((el) => el.dataset.foodName === targetName);
+      if (hiEl) {
+        hiEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        S.detail.hiFood = '';
+      }
+    }
   }
 
-  async function fetchLiveFlights({ dep = 'ICN', arr, d1, d2, pax = S.pax, force = false }) {
-    const base = getLiveProxyUrl();
-    if (!base) throw new Error('프록시 미연결');
-    const a = String(arr || '').trim().toUpperCase();
-    const dp = String(dep || 'ICN').trim().toUpperCase();
-    const p = Math.min(6, Math.max(1, Number(pax) || 2));
-    const key = liveFlightKey({ dep: dp, arr: a, d1, d2, pax: p });
-    if (!force) {
-      const hit = getLiveCachedEntry(key);
-      if (hit) return { ...hit.data, _cached: true, _cachedTs: hit.ts, _edgeHit: false };
-      if (liveApiInflight.has(key)) return liveApiInflight.get(key);
-    }
-    const qs = new URLSearchParams({ dep: dp, arr: a, d1, d2, pax: String(p) });
-    if (force) qs.set('nocache', '1');
-    const prom = liveFetchJsonWithMeta(`${base}/flights?${qs.toString()}`)
-      .then(({ data, edgeHit }) => {
-        setLiveCached(key, data);
-        if (!edgeHit) bumpLiveDaily();
-        if (data.lowestTotal > 0) {
-          const topAir = data.best?.[0]?.airline || data.other?.[0]?.airline || '';
-          recordLastFlightPrice(a, { d1, d2, pax: p, total: data.lowestTotal, perPax: data.lowestPerPax, airline: topAir });
-        }
-        return { ...data, _cached: false, _cachedTs: Date.now(), _edgeHit: edgeHit };
-      })
-      .finally(() => { liveApiInflight.delete(key); });
-    if (!force) liveApiInflight.set(key, prom);
-    return prom;
-  }
-  async function fetchLiveHotels({ q, d1, d2, pax = S.pax, force = false }) {
-    const base = getLiveProxyUrl();
-    if (!base) throw new Error('프록시 미연결');
-    const qsText = String(q || '').trim().slice(0, 100);
-    const p = Math.min(6, Math.max(1, Number(pax) || 2));
-    const key = liveHotelKey({ q: qsText, d1, d2, pax: p });
-    if (!force) {
-      const hit = getLiveCachedEntry(key);
-      if (hit) return { ...hit.data, _cached: true, _cachedTs: hit.ts, _edgeHit: false };
-      if (liveApiInflight.has(key)) return liveApiInflight.get(key);
-    }
-    const qs = new URLSearchParams({ q: qsText, d1, d2, pax: String(p) });
-    if (force) qs.set('nocache', '1');
-    const prom = liveFetchJsonWithMeta(`${base}/hotels?${qs.toString()}`)
-      .then(({ data, edgeHit }) => {
-        setLiveCached(key, data);
-        if (!edgeHit) bumpLiveDaily();
-        if (Array.isArray(data.hotels) && data.hotels.length) recordLastHotelPrices(data.hotels, { d1, d2 });
-        return { ...data, _cached: false, _cachedTs: Date.now(), _edgeHit: edgeHit };
-      })
-      .finally(() => { liveApiInflight.delete(key); });
-    if (!force) liveApiInflight.set(key, prom);
-    return prom;
-  }
+  // ===== Read-Only SerpApi Endpoint Guards (v5.4: no browser-initiated credit calls) =====
+  async function fetchLiveEndpoint() { throw new Error('시스템 자동 수집 전용 모드'); }
+  async function fetchLiveFlights() { throw new Error('시스템 자동 수집 전용 모드'); }
+  async function fetchLiveHotels() { throw new Error('시스템 자동 수집 전용 모드'); }
   async function fetchLiveAccount(urlOverride) {
     const base = normProxyUrl(urlOverride) || getLiveProxyUrl();
     if (!base) throw new Error('프록시 미연결');
@@ -846,7 +1073,6 @@
             ${lvlTxt ? `<span class="badge" style="font-size:9.5px;">${lvlTxt}</span>` : ''}
             <span style="font-size:9.8px;color:var(--muted);">${ageTxt}</span>
           </div>
-          <button class="mini-btn" type="button" data-lp-refresh data-lp-ts="${ts}" title="최신 가격 다시 조회 (1회 차감)">🔄</button>
         </div>
         ${lowTot ? `
           <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;">
@@ -861,7 +1087,7 @@
           </div>
         ` : ''}
         ${rowsHtml}
-        <div style="font-size:9.8px;color:var(--muted);line-height:1.35;">※ ${esc(ctx.d1)}~${esc(ctx.d2)} · 성인 ${pax}명 · ICN↔${esc(ctx.arr)} 조회가 (${getLiveTtlHours()}시간 캐시 보관 · 동일 조건 재열람 0회 차감). 최종 운임·수하물·좌석은 결제 화면에서 확정됩니다.</div>
+        <div style="font-size:9.8px;color:var(--muted);line-height:1.35;">※ ${esc(ctx.d1)}~${esc(ctx.d2)} · 성인 ${pax}명 · ICN↔${esc(ctx.arr)} 자동 수집 조회가 (참고용). 최종 운임·수하물·좌석은 결제 화면에서 확정됩니다.</div>
       </div>
     `;
   }
@@ -954,7 +1180,6 @@
             <div class="lp-htl-acts">
               ${planBtn}
               <a class="btn sm soft" href="${esc(bookUrl)}" target="_blank" rel="noopener noreferrer">${esc(bookLbl)}</a>
-              ${h.token ? `<button class="btn sm" type="button" data-lp-hdetail="${esc(JSON.stringify({ token: h.token, name: h.name, d1: ctx.d1, d2: ctx.d2, pax }))}" title="전 OTA 가격 비교 (1회 차감)">OTA 비교</button>` : ''}
               <button class="btn sm" type="button" data-add-plan="${addPayload}">+ 담기</button>
             </div>
           </div>
@@ -965,28 +1190,32 @@
     const ts = Number(res._cachedTs) || (res.at ? Date.parse(res.at) : Date.now());
     const ageMin = Math.max(0, Math.floor((Date.now() - ts) / 60000));
     const isCachedPill = Boolean(res._cached && ageMin >= 15);
-    const ageTxt = res._edgeHit
-      ? `${fmtLiveTime(res.at)} · 공유캐시(0회)`
-      : (res._cached
-        ? `${fmtLiveTime(res.at)} · ${ageMin < 1 ? '방금' : (ageMin < 60 ? `${ageMin}분 전` : `${Math.floor(ageMin / 60)}시간 전`)} 캐시`
-        : `${fmtLiveTime(res.at)} · 방금`);
+    const isSnap = Boolean(res._snap);
+    const dispD1 = res.d1 || ctx.d1;
+    const dispD2 = res.d2 || ctx.d2;
+    const ageTxt = isSnap
+      ? `자동 수집 ${fmtShortMd(String(res.at || '').slice(0, 10)) || fmtLiveTime(res.at)}`
+      : (res._edgeHit
+        ? `${fmtLiveTime(res.at)} · 공유캐시`
+        : (res._cached
+          ? `${fmtLiveTime(res.at)} · ${ageMin < 1 ? '방금' : (ageMin < 60 ? `${ageMin}분 전` : `${Math.floor(ageMin / 60)}시간 전`)} 저장`
+          : `${fmtLiveTime(res.at)} · 저장됨`));
     return `
       <div class="lp-box">
         <div class="lp-head">
           <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-            <span class="lp-dot ${isCachedPill ? 'cached' : ''}">${isCachedPill ? '⚡ 캐시' : '⚡ LIVE'} · Google 호텔${filterTag ? ` (${esc(filterTag)})` : ''}</span>
-            <span style="font-size:10px;color:var(--muted);">${fmtDateShort(ctx.d1)}~${fmtDateShort(ctx.d2)} · ${nights}박 · ${pax}명</span>
+            <span class="lp-dot ${(isCachedPill || isSnap) ? 'cached' : ''}">${isSnap ? '⚡ 자동수집' : (isCachedPill ? '⚡ 저장됨' : '⚡ LIVE')} · Google 호텔${filterTag ? ` (${esc(filterTag)})` : ''}</span>
+            <span style="font-size:10px;color:var(--muted);">${fmtDateShort(dispD1)}~${fmtDateShort(dispD2)} · ${nights}박 · ${pax}명</span>
             <span style="font-size:9.8px;color:var(--muted);">${ageTxt}</span>
           </div>
           <div style="display:flex;gap:4px;align-items:center;">
             <a class="mini-btn" href="${esc(gUrl)}" target="_blank" rel="noopener noreferrer">전체 ↗</a>
-            <button class="mini-btn" type="button" data-lp-refresh data-lp-ts="${ts}" title="최신 가격 다시 조회 (1회 차감)">🔄</button>
             <button class="mini-btn" type="button" data-lp-collapse title="Google 호텔 목록 접기">접기 ▲</button>
           </div>
         </div>
-        ${list.length ? list.map(cardHtml).join('') : `<div style="font-size:11px;color:var(--muted);">${filtered ? `Google 호텔 결과 중 '${esc(filterTag)}' 조건에 일치하는 숙소가 없습니다. 위 추천 숙소 목록이나 전체 보기를 확인하세요.` : '선택 날짜의 실시간 요금 숙소가 반환되지 않았습니다. 위 예약 버튼에서 직접 확인하세요.'}</div>`}
-        ${extraCnt > 0 ? `<button class="btn sm full" type="button" data-lp-more="0">실시간 숙소 ${extraCnt}곳 더 보기 (총 ${list.length}곳)</button>` : ''}
-        <div style="font-size:9.8px;color:var(--muted);line-height:1.35;">※ Google Hotels 조회가 (${getLiveTtlHours()}시간 캐시 보관 · 동일 조건 재열람 0회 차감). 카드사·회원 쿠폰 및 최종 세금은 예약처 결제 화면에서 확정됩니다.</div>
+        ${list.length ? list.map(cardHtml).join('') : `<div style="font-size:11px;color:var(--muted);">${filtered ? `Google 호텔 결과 중 '${esc(filterTag)}' 조건에 일치하는 숙소가 없습니다. 위 추천 숙소 목록이나 전체 보기를 확인하세요.` : '수집된 요금 숙소가 없습니다. 예약 버튼에서 직접 확인하세요.'}</div>`}
+        ${extraCnt > 0 ? `<button class="btn sm full" type="button" data-lp-more="0">Google 호텔 ${extraCnt}곳 더 보기 (총 ${list.length}곳)</button>` : ''}
+        <div style="font-size:9.8px;color:var(--muted);line-height:1.35;">※ 시스템 정기 수집 표본 요금입니다. 카드사·회원 쿠폰 및 최종 세금은 예약처 결제 화면에서 확정됩니다.</div>
       </div>
     `;
   }
@@ -1002,15 +1231,18 @@
       const pn = Number(hit.perNight) || Math.round(hit.total / nights);
       const tot = Number(hit.total) || pn * nights;
       const taxLbl = (hit.perNightTaxIncl || hit.totalTaxIncl) ? '세금포함' : '세전';
+      const isExactDates = !res._snap || (res.d1 === ctx.d1 && res.d2 === ctx.d2);
+      const snapMd = fmtShortMd(String(res.at || '').slice(0, 10)) || '최근';
+      const tagTxt = isExactDates ? 'LIVE' : '자동수집';
       const priceEl = card.querySelector('.place-price');
       if (priceEl) {
-        priceEl.innerHTML = `<strong style="font-size:13.2px;color:#10b981;"><span class="lp-live-tag">LIVE</span>${fmtKrw(pn)}</strong><span>1박 · ${taxLbl} · 총 ${fmtKrw(tot)}</span>`;
+        priceEl.innerHTML = `<strong style="font-size:13.2px;color:#10b981;"><span class="lp-live-tag">${tagTxt}</span>${fmtKrw(pn)}</strong><span>${isExactDates ? `1박 · ${taxLbl} · 총 ${fmtKrw(tot)}` : `1박 · 확인 ${snapMd}`}</span>`;
         card.setAttribute('data-live-matched', '1');
       }
       const badgeEl = card.querySelector('[data-live-badge]');
       if (badgeEl) {
         badgeEl.className = 'badge good';
-        badgeEl.textContent = `⚡ LIVE 1박 ${fmtKrw(pn)}`;
+        badgeEl.textContent = isExactDates ? `⚡ LIVE 1박 ${fmtKrw(pn)}` : `⚡ 확인 ${snapMd} · 1박 ${fmtKrw(pn)}`;
         card.setAttribute('data-live-matched', '1');
       }
       const planBtn = card.querySelector('[data-plan-stay]');
@@ -1033,616 +1265,327 @@
       }
     });
   }
-  function confirmLiveRefresh(ts) {
-    const ageMs = Date.now() - (Number(ts) || 0);
-    if (ageMs >= 0 && ageMs < LIVE_REFRESH_GUARD_MS) {
-      const m = Math.max(1, Math.round(ageMs / 60000));
-      return window.confirm(`방금 조회한 결과입니다 (약 ${m}분 전).\n무료 횟수 1회를 추가 차감해 지금 다시 조회할까요?`);
-    }
-    return true;
-  }
-  function renderLiveFetchButtonHtml(kind, ctx, pace, customOpts = {}) {
-    const label = customOpts.label || (kind === 'flight' ? '최신 항공권 요금 조회' : '최신 숙소 요금 조회');
-    const ico = customOpts.ico || '⚡';
-    if (pace.exhausted) {
-      return `
-        <div class="lp-box err">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-            <span style="min-width:0;">⛔ 이번 달 무료 ${pace.limit}회를 모두 사용했습니다. 갱신 전까지 아래 예약 버튼에서 확인하세요.</span>
-            <button class="mini-btn" type="button" data-lp-recheck style="flex:none;white-space:nowrap;">잔여 재확인</button>
-          </div>
-        </div>
-      `;
-    }
-    const isWarn = pace.overDaily || pace.inReserve;
-    const pill = customOpts.pill || (isWarn ? '그래도 조회' : '1회 차감 →');
-    const sub = customOpts.sub || fmtPaceSubline(pace);
-    return `
-      <button class="lp-setup-strip ${isWarn ? 'warn' : ''}" type="button" data-lp-fetch>
-        <span style="min-width:0;">
-          <span>${isWarn ? '⚠️' : ico} ${esc(label)}</span>
-          <span class="lp-strip-sub" ${customOpts.sub ? '' : 'data-lp-pace'}>${esc(sub)}</span>
-        </span>
-        <span class="lp-strip-pill">${esc(pill)}</span>
-      </button>
-    `;
-  }
-  function bindLiveFetchStrip(slotEl, onTrigger, onRecheck) {
-    const fb = slotEl.querySelector('[data-lp-fetch]');
-    if (fb) fb.onclick = onTrigger;
-    const rc = slotEl.querySelector('[data-lp-recheck]');
-    if (rc) rc.onclick = async () => {
-      rc.disabled = true;
-      rc.textContent = '확인중…';
-      try { await fetchLiveAccount(); } catch (_) {}
-      onRecheck();
-    };
-  }
-  async function hydrateLiveFlightsSlot(slotEl, ctx, opts = {}) {
+  function confirmLiveRefresh() { return false; }
+  function renderLiveFetchButtonHtml() { return ''; }
+  function bindLiveFetchStrip() {}
+  async function hydrateLiveFlightsSlot(slotEl, ctx) {
     if (!slotEl || !ctx || !ctx.arr || !ctx.d1 || !ctx.d2) return;
-    const trigger = typeof opts === 'boolean' ? opts : Boolean(opts.trigger);
-    const refresh = typeof opts === 'boolean' ? opts : Boolean(opts.refresh);
-    const proxy = getLiveProxyUrl();
-    if (!proxy) {
-      slotEl.innerHTML = `<button class="lp-setup-strip" type="button" data-open-live-cfg><span>⚡ 실시간 항공권 가격 조회 연결하기 <span style="font-weight:600;color:var(--muted);">(무료 250회/월)</span></span><span style="color:#10b981;">설정 →</span></button>`;
-      bindLiveSlotCommon(slotEl);
+    const ap = String(ctx.arr || '').trim().toUpperCase();
+    const key = liveFlightKey({ dep: ctx.dep || 'ICN', arr: ap, d1: ctx.d1, d2: ctx.d2, pax: ctx.pax || S.pax });
+    const cached = getLiveCachedEntry(key, LIVE_LAST_TTL_MS);
+    const snap = SERP_SNAP.flights && SERP_SNAP.flights[ap];
+    const snapMatches = Boolean(snap && snap.d1 === ctx.d1 && snap.d2 === ctx.d2 && (Number(snap.pax) || 1) === (Number(ctx.pax || S.pax) || 1));
+    const res = cached
+      ? { ...cached.data, _cached: true, _cachedTs: cached.ts }
+      : (snapMatches ? { ...snap, _cached: true, _snap: true, _cachedTs: Date.parse(snap.at || '') || Date.now() } : null);
+    if (!res) {
+      slotEl.innerHTML = '';
       return;
     }
-    if (ctx.d1 < getTodayKstStr() || ctx.d2 <= ctx.d1) {
-      slotEl.innerHTML = `<div class="lp-box err">지난 날짜이거나 귀국일이 출발일 이전이라 실시간 항공권을 조회할 수 없습니다.</div>`;
-      return;
+    slotEl.innerHTML = renderLiveFlightsBoxHtml(res, ctx);
+    bindLiveSlotCommon(slotEl);
+    if (ctx.heroEl && res.lowestTotal > 0 && document.body.contains(ctx.heroEl)) {
+      const pax = Number(res.pax || ctx.pax || 2);
+      const pp = Number(res.lowestPerPax) || Math.round(res.lowestTotal / pax);
+      const tag = res._snap ? '자동' : '저장';
+      ctx.heroEl.innerHTML = `<div style="font-size:15.5px;font-weight:900;color:#10b981;line-height:1.15;"><span class="lp-live-tag">${tag}</span>${fmtKrw(res.lowestTotal)}</div><div style="font-size:10.2px;color:var(--muted);margin-top:2px;">성인 ${pax}명 총액 · 1인 약 ${fmtKrw(pp)}</div>`;
+      if (safeHttpUrl(res.googleUrl)) ctx.heroEl.href = safeHttpUrl(res.googleUrl);
     }
-    const key = liveFlightKey({ dep: ctx.dep || 'ICN', arr: ctx.arr, d1: ctx.d1, d2: ctx.d2, pax: ctx.pax || S.pax });
-    const cached = !refresh ? getLiveCachedEntry(key) : null;
-    const pace = getLivePace();
-    if (!cached && !trigger && !refresh && !shouldAutoFetchNow(pace)) {
-      if (ctx.hideStrip !== false) {
-        slotEl.innerHTML = '';
-        primeLiveAccountBg();
-        return;
-      }
-      slotEl.innerHTML = renderLiveFetchButtonHtml('flight', ctx, pace);
-      bindLiveFetchStrip(
-        slotEl,
-        () => hydrateLiveFlightsSlot(slotEl, ctx, { trigger: true, refresh: false }),
-        () => hydrateLiveFlightsSlot(slotEl, ctx, { trigger: false, refresh: false })
-      );
-      primeLiveAccountBg(() => {
-        if (document.body.contains(slotEl) && slotEl.querySelector('[data-lp-fetch],[data-lp-recheck]')) {
-          const np = getLivePace();
-          if (np.exhausted !== pace.exhausted || np.overDaily !== pace.overDaily || np.inReserve !== pace.inReserve) {
-            hydrateLiveFlightsSlot(slotEl, ctx, { trigger: false, refresh: false });
-          } else {
-            refreshVisiblePaceLabels();
-          }
-        }
-      });
-      return;
-    }
-    const reqId = (slotEl._lpReq = (slotEl._lpReq || 0) + 1);
-    if (!cached) {
-      slotEl.innerHTML = `<div class="lp-box loading">✈️ Google Flights에서 ${esc(fmtDateShort(ctx.d1))}~${esc(fmtDateShort(ctx.d2))} (성인 ${ctx.pax || S.pax}명) 실시간 항공권을 조회하고 있습니다…</div>`;
-    }
-    try {
-      const res = await fetchLiveFlights({ dep: ctx.dep || 'ICN', arr: ctx.arr, d1: ctx.d1, d2: ctx.d2, pax: ctx.pax || S.pax, force: refresh });
-      if (slotEl._lpReq !== reqId || !document.body.contains(slotEl)) return;
-      slotEl.innerHTML = renderLiveFlightsBoxHtml(res, ctx);
-      bindLiveSlotCommon(slotEl);
-      const refBtn = slotEl.querySelector('[data-lp-refresh]');
-      if (refBtn) refBtn.onclick = () => {
-        if (confirmLiveRefresh(refBtn.dataset.lpTs)) hydrateLiveFlightsSlot(slotEl, ctx, { trigger: true, refresh: true });
-      };
-      if (ctx.heroEl && res.lowestTotal > 0 && document.body.contains(ctx.heroEl)) {
+    if (ctx.addBtnEl && res.lowestTotal > 0 && document.body.contains(ctx.addBtnEl)) {
+      try {
         const pax = Number(res.pax || ctx.pax || 2);
         const pp = Number(res.lowestPerPax) || Math.round(res.lowestTotal / pax);
-        const ageMin = Math.max(0, Math.floor((Date.now() - (Number(res._cachedTs) || Date.now())) / 60000));
-        const tag = (res._cached && ageMin >= 15) ? '캐시' : 'LIVE';
-        ctx.heroEl.innerHTML = `<div style="font-size:15.5px;font-weight:900;color:#10b981;line-height:1.15;"><span class="lp-live-tag">${tag}</span>${fmtKrw(res.lowestTotal)}</div><div style="font-size:10.2px;color:var(--muted);margin-top:2px;">성인 ${pax}명 총액 · 1인 약 ${fmtKrw(pp)}</div>`;
-        if (safeHttpUrl(res.googleUrl)) ctx.heroEl.href = safeHttpUrl(res.googleUrl);
-      }
-      if (ctx.addBtnEl && res.lowestTotal > 0 && document.body.contains(ctx.addBtnEl)) {
-        try {
-          const pax = Number(res.pax || ctx.pax || 2);
-          const pp = Number(res.lowestPerPax) || Math.round(res.lowestTotal / pax);
-          const p = JSON.parse(ctx.addBtnEl.dataset.addPlan);
-          p.cost = pp;
-          p.note = `${ctx.d1}~${ctx.d2} (${pax}명 총 ${fmtKrw(res.lowestTotal)} · 1인 약 ${fmtKrw(pp)} · Google Flights LIVE)`;
-          ctx.addBtnEl.dataset.addPlan = JSON.stringify(p);
-        } catch (_) {}
-      }
-    } catch (err) {
-      if (slotEl._lpReq !== reqId || !document.body.contains(slotEl)) return;
-      slotEl.innerHTML = `<div class="lp-box err"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><span style="min-width:0;">⚠️ 실시간 항공권 조회 실패: ${esc(err?.message || '연결 오류')}</span><span style="display:flex;gap:4px;flex:none;white-space:nowrap;"><button class="mini-btn" type="button" data-lp-fetch>재시도</button><button class="mini-btn" type="button" data-open-live-cfg>설정</button></span></div></div>`;
-      bindLiveSlotCommon(slotEl);
-      const fb = slotEl.querySelector('[data-lp-fetch]');
-      if (fb) fb.onclick = () => hydrateLiveFlightsSlot(slotEl, ctx, { trigger: true, refresh: false });
+        const p = JSON.parse(ctx.addBtnEl.dataset.addPlan);
+        p.cost = pp;
+        p.note = `${ctx.d1}~${ctx.d2} (${pax}명 총 ${fmtKrw(res.lowestTotal)} · 1인 약 ${fmtKrw(pp)} · 자동 수집)`;
+        ctx.addBtnEl.dataset.addPlan = JSON.stringify(p);
+      } catch (_) {}
     }
   }
   async function hydrateLiveHotelsSlot(slotEl, ctx, opts = {}) {
     if (!slotEl || !ctx || !ctx.q || !ctx.d1 || !ctx.d2) return;
-    const trigger = typeof opts === 'boolean' ? opts : Boolean(opts.trigger);
-    const refresh = typeof opts === 'boolean' ? opts : Boolean(opts.refresh);
-    const expand = typeof opts === 'boolean' ? opts : Boolean(opts.expand || trigger || refresh);
-    const proxy = getLiveProxyUrl();
-    if (!proxy) {
-      slotEl.innerHTML = `<button class="lp-setup-strip" type="button" data-open-live-cfg><span>⚡ 실시간 숙소 가격 조회 연결하기 <span style="font-weight:600;color:var(--muted);">(무료 250회/월)</span></span><span style="color:#10b981;">설정 →</span></button>`;
-      bindLiveSlotCommon(slotEl);
-      return;
-    }
-    if (ctx.d1 < getTodayKstStr() || ctx.d2 <= ctx.d1) {
-      slotEl.innerHTML = `<div class="lp-box err">지난 날짜이거나 체크아웃이 체크인 이전이라 실시간 숙소를 조회할 수 없습니다.</div>`;
-      return;
-    }
+    const expand = typeof opts === 'boolean' ? opts : Boolean(opts.expand);
     const key = liveHotelKey({ q: ctx.q, d1: ctx.d1, d2: ctx.d2, pax: ctx.pax || S.pax });
-    const cached = !refresh ? getLiveCachedEntry(key) : null;
+    const cached = getLiveCachedEntry(key, LIVE_LAST_TTL_MS);
+    const snapRaw = (SERP_SNAP.hotels && (SERP_SNAP.hotels[ctx.id] || SERP_SNAP.hotels[ctx.cityName])) || null;
+    const res = cached
+      ? { ...cached.data, _cached: true, _cachedTs: cached.ts }
+      : (snapRaw && Array.isArray(snapRaw.hotels) && snapRaw.hotels.length
+        ? { ...snapRaw, _cached: true, _snap: true, _cachedTs: Date.parse(snapRaw.at || '') || Date.now() }
+        : null);
+    if (!res) {
+      slotEl.innerHTML = '';
+      return;
+    }
     const isFilteredView = Boolean((ctx.filterTier && ctx.filterTier !== 'all') || (ctx.filterTheme && ctx.filterTheme !== 'all'));
-    // When cached and not explicitly expanded, silently update matching cards and show a slim 1-line toggle
-    if (cached && !expand) {
-      applyLiveHotelsToCards(ctx.matchRoot || slotEl.parentElement, cached.data, ctx);
-      const { list: fList, totalRaw } = filterLiveHotels(cached.data?.hotels, ctx);
+    applyLiveHotelsToCards(ctx.matchRoot || slotEl.parentElement, res, ctx);
+    if (!expand) {
+      const { list: fList, totalRaw } = filterLiveHotels(res.hotels, ctx);
       const fTag = fmtLiveHotelFilterTag(ctx);
       if (isFilteredView && fList.length === 0) {
         slotEl.innerHTML = '';
         return;
       }
       const lbl = fTag
-        ? `Google 호텔 '${fTag}' 결과 보기 (${fList.length}곳)`
-        : `Google 호텔 조회 결과 보기 (${Math.min(10, totalRaw)}곳)`;
-      const tStr = fmtLiveTime(cached.data?.at);
+        ? `Google 호텔 '${fTag}' 자동 수집 보기 (${fList.length}곳)`
+        : `Google 호텔 자동 수집 결과 보기 (${Math.min(10, totalRaw)}곳)`;
+      const tStr = res._snap
+        ? `확인 ${fmtShortMd(String(res.at || '').slice(0, 10)) || '최근'}${res.d1 ? ` · 표본 ${fmtShortMd(res.d1)}~${fmtShortMd(res.d2)}` : ''}`
+        : `${fmtLiveTime(res.at)} 저장됨`;
       slotEl.innerHTML = `
         <button class="lp-setup-strip" type="button" data-lp-expand style="border-style:solid;border-color:rgba(16,185,129,.35);">
           <span style="min-width:0;">
             <span>⚡ ${esc(lbl)}</span>
-            <span class="lp-strip-sub">${tStr} 저장됨 · 추가 차감 0회 (일치 숙소는 카드 가격에 자동 반영됨)</span>
+            <span class="lp-strip-sub">${tStr} · 일치 숙소는 카드 가격에 자동 반영됨</span>
           </span>
           <span class="lp-strip-pill">열기 ▼</span>
         </button>
       `;
       const exBtn = slotEl.querySelector('[data-lp-expand]');
-      if (exBtn) exBtn.onclick = () => hydrateLiveHotelsSlot(slotEl, ctx, { trigger: false, refresh: false, expand: true });
+      if (exBtn) exBtn.onclick = () => hydrateLiveHotelsSlot(slotEl, ctx, { expand: true });
       return;
     }
-    const pace = getLivePace();
-    if (!cached && !trigger && !refresh && (!shouldAutoFetchNow(pace) || isFilteredView)) {
-      const fTag = fmtLiveHotelFilterTag(ctx);
-      slotEl.innerHTML = renderLiveFetchButtonHtml('hotel', ctx, pace, fTag ? {
-        label: `Google 호텔 '${fTag}' 추가 조회`,
-      } : {});
-      bindLiveFetchStrip(
-        slotEl,
-        () => hydrateLiveHotelsSlot(slotEl, ctx, { trigger: true, refresh: false }),
-        () => hydrateLiveHotelsSlot(slotEl, ctx, { trigger: false, refresh: false })
-      );
-      primeLiveAccountBg(() => {
-        if (document.body.contains(slotEl) && slotEl.querySelector('[data-lp-fetch],[data-lp-recheck]')) {
-          const np = getLivePace();
-          if (np.exhausted !== pace.exhausted || np.overDaily !== pace.overDaily || np.inReserve !== pace.inReserve) {
-            hydrateLiveHotelsSlot(slotEl, ctx, { trigger: false, refresh: false });
-          } else {
-            refreshVisiblePaceLabels();
-          }
-        }
-      });
-      return;
-    }
-    const reqId = (slotEl._lpReq = (slotEl._lpReq || 0) + 1);
-    if (!cached) {
-      slotEl.innerHTML = `<div class="lp-box loading">🏨 Google 호텔에서 ${esc(fmtDateShort(ctx.d1))}~${esc(fmtDateShort(ctx.d2))} (성인 ${ctx.pax || S.pax}명) 실시간 숙소 요금을 조회하고 있습니다…</div>`;
-    }
-    try {
-      const res = await fetchLiveHotels({ q: ctx.q, d1: ctx.d1, d2: ctx.d2, pax: ctx.pax || S.pax, force: refresh });
-      if (slotEl._lpReq !== reqId || !document.body.contains(slotEl)) return;
-      slotEl.innerHTML = renderLiveHotelsBoxHtml(res, ctx);
-      bindLiveSlotCommon(slotEl);
-      const refBtn = slotEl.querySelector('[data-lp-refresh]');
-      if (refBtn) refBtn.onclick = () => {
-        if (confirmLiveRefresh(refBtn.dataset.lpTs)) hydrateLiveHotelsSlot(slotEl, ctx, { trigger: true, refresh: true, expand: true });
+    slotEl.innerHTML = renderLiveHotelsBoxHtml(res, ctx);
+    bindLiveSlotCommon(slotEl);
+    const colBtn = slotEl.querySelector('[data-lp-collapse]');
+    if (colBtn) colBtn.onclick = () => hydrateLiveHotelsSlot(slotEl, ctx, { expand: false });
+    const moreBtn = slotEl.querySelector('[data-lp-more]');
+    if (moreBtn) {
+      moreBtn.onclick = () => {
+        const open = moreBtn.getAttribute('data-lp-more') === '1';
+        slotEl.querySelectorAll('[data-lp-extra]').forEach((el) => { el.hidden = open; });
+        const tot = slotEl.querySelectorAll('.lp-htl-card').length;
+        const ext = slotEl.querySelectorAll('[data-lp-extra]').length;
+        moreBtn.setAttribute('data-lp-more', open ? '0' : '1');
+        moreBtn.textContent = open ? `Google 호텔 ${ext}곳 더 보기 (총 ${tot}곳)` : '접기 ▲';
       };
-      const colBtn = slotEl.querySelector('[data-lp-collapse]');
-      if (colBtn) colBtn.onclick = () => hydrateLiveHotelsSlot(slotEl, ctx, { trigger: false, refresh: false, expand: false });
-      const moreBtn = slotEl.querySelector('[data-lp-more]');
-      if (moreBtn) {
-        moreBtn.onclick = () => {
-          const open = moreBtn.getAttribute('data-lp-more') === '1';
-          slotEl.querySelectorAll('[data-lp-extra]').forEach((el) => { el.hidden = open; });
-          const tot = slotEl.querySelectorAll('.lp-htl-card').length;
-          const ext = slotEl.querySelectorAll('[data-lp-extra]').length;
-          moreBtn.setAttribute('data-lp-more', open ? '0' : '1');
-          moreBtn.textContent = open ? `실시간 숙소 ${ext}곳 더 보기 (총 ${tot}곳)` : '접기 ▲';
-        };
-      }
-      slotEl.querySelectorAll('[data-lp-plan]').forEach((b) => {
+    }
+    slotEl.querySelectorAll('[data-lp-plan]').forEach((b) => {
+      b.onclick = (e) => {
+        e.stopPropagation();
+        try {
+          const st = JSON.parse(b.dataset.lpPlan);
+          openAutoPlanModal(st.tp, st.id, '', 0, null, st);
+        } catch (_) {}
+      };
+    });
+    if (typeof ctx.onPlanWorldStay === 'function') {
+      const { list } = filterLiveHotels(res.hotels, ctx);
+      slotEl.querySelectorAll('[data-lp-wplan]').forEach((b) => {
         b.onclick = (e) => {
           e.stopPropagation();
-          try {
-            const st = JSON.parse(b.dataset.lpPlan);
-            openAutoPlanModal(st.tp, st.id, '', 0, null, st);
-          } catch (_) {}
+          const h = list[Number(b.dataset.lpWplan)];
+          if (h) ctx.onPlanWorldStay(h);
         };
       });
-      if (typeof ctx.onPlanWorldStay === 'function') {
-        const { list } = filterLiveHotels(res.hotels, ctx);
-        slotEl.querySelectorAll('[data-lp-wplan]').forEach((b) => {
-          b.onclick = (e) => {
-            e.stopPropagation();
-            const h = list[Number(b.dataset.lpWplan)];
-            if (h) ctx.onPlanWorldStay(h);
-          };
-        });
-      }
-      slotEl.querySelectorAll('[data-lp-hdetail]').forEach((b) => {
-        b.onclick = (e) => {
-          e.stopPropagation();
-          try { openHotelDetailModal(JSON.parse(b.dataset.lpHdetail)); } catch (_) {}
-        };
-      });
-      applyLiveHotelsToCards(ctx.matchRoot || slotEl.parentElement, res, ctx);
-    } catch (err) {
-      if (slotEl._lpReq !== reqId || !document.body.contains(slotEl)) return;
-      slotEl.innerHTML = `<div class="lp-box err"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><span style="min-width:0;">⚠️ 실시간 숙소 조회 실패: ${esc(err?.message || '연결 오류')}</span><span style="display:flex;gap:4px;flex:none;white-space:nowrap;"><button class="mini-btn" type="button" data-lp-fetch>재시도</button><button class="mini-btn" type="button" data-open-live-cfg>설정</button></span></div></div>`;
-      bindLiveSlotCommon(slotEl);
-      const fb = slotEl.querySelector('[data-lp-fetch]');
-      if (fb) fb.onclick = () => hydrateLiveHotelsSlot(slotEl, ctx, { trigger: true, refresh: false });
     }
   }
   function renderLiveQuotaHtml(pace) {
-    const remPct = pace.limit > 0 && pace.left != null ? Math.max(0, Math.min(100, Math.round((pace.left / pace.limit) * 100))) : 100;
-    const barCls = pace.exhausted || pace.inReserve ? 'low' : (remPct <= 30 || pace.overDaily ? 'warn' : '');
-    const statusTxt = pace.exhausted
-      ? `<span style="color:#fb7185;font-weight:900;">⛔ 소진</span>`
-      : (pace.inReserve
-        ? `<span style="color:#f59e0b;font-weight:900;">🛡️ 비상 예비</span>`
-        : `<span style="color:#10b981;font-weight:800;">✓ 연결 정상</span>`);
-    const remStr = pace.hasAcct ? `${pace.left.toLocaleString()} / ${pace.limit.toLocaleString()}회 (${remPct}%)` : `월 ${pace.limit}회`;
-    const usedStr = pace.hasAcct ? `사용 ${pace.used.toLocaleString()}회` : '';
-    const allEps = [
-      ['flights', '항공'], ['hotels', '숙소'], ['hotel-detail', 'OTA비교'],
-      ['explore', '전세계탐색'], ['places', '지도·맛집'], ['events', '축제·행사'], ['reviews', '후기'],
+    const sm = SERP_SNAP.meta || {};
+    const sa = sm.account || {};
+    const limit = pace.hasAcct ? pace.limit : (Number(sa.limit) || 250);
+    const left = pace.hasAcct ? pace.left : (sa.left != null ? Number(sa.left) : null);
+    const used = pace.hasAcct ? pace.used : (sa.used != null ? Number(sa.used) : null);
+    const remPct = (limit > 0 && left != null) ? Math.max(0, Math.min(100, Math.round((left / limit) * 100))) : 100;
+    const reserve = Number(sm.reserve) || LIVE_RESERVE;
+    const cap = Number(sm.daily_cap) || 7;
+    const barCls = (left != null && left <= 0) ? 'low' : (left != null && left <= reserve ? 'low' : (remPct <= 30 ? 'warn' : ''));
+    const statusTxt = (left != null && left <= 0)
+      ? `<span style="color:#fb7185;font-weight:900;">⛔ 월 한도 도달</span>`
+      : ((left != null && left <= reserve)
+        ? `<span style="color:#f59e0b;font-weight:900;">🛡️ 예비 보호 대기</span>`
+        : `<span style="color:#10b981;font-weight:800;">✓ 자동 수집 가동</span>`);
+    const remStr = left != null ? `${left.toLocaleString()} / ${limit.toLocaleString()}회 (${remPct}%)` : `월 ${limit}회`;
+    const usedStr = used != null ? `사용 ${used.toLocaleString()}회` : '';
+    const autoEps = [
+      ['flights', '항공'], ['hotels', '숙소'], ['explore', '전세계탐색'], ['places', '구글맵·맛집'],
     ];
-    const activeEps = new Set(getWorkerEndpoints());
-    const needsUpgrade = pace.hasAcct && activeEps.size < allEps.length;
+    const activeEps = new Set(pace.hasAcct ? getWorkerEndpoints() : (Array.isArray(sm.endpoints) ? sm.endpoints : ['flights', 'hotels']));
+    const needsUpgrade = activeEps.size < autoEps.length;
+    const nF = Object.keys(SERP_SNAP.flights || {}).length;
+    const nH = Object.keys(SERP_SNAP.hotels || {}).length;
+    const nP = Object.keys(SERP_SNAP.places || {}).length;
+    const nE = Array.isArray(SERP_SNAP.explore?.destinations) ? SERP_SNAP.explore.destinations.length : 0;
+    const resetTxt = sa.next_reset ? `갱신 ${sa.next_reset.slice(5)}` : `매월 ${Number(sm.reset_day) || 17}일 갱신`;
     return `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
         <span>${statusTxt} · 무료 잔여 <strong>${remStr}</strong></span>
-        <span style="font-size:10px;color:var(--muted);">${esc([usedStr, pace.plan].filter(Boolean).join(' · '))}</span>
+        <span style="font-size:10px;color:var(--muted);">${esc([usedStr, pace.plan || sa.plan || 'Free Plan'].filter(Boolean).join(' · '))}</span>
       </div>
       <div class="lp-quota-bar ${barCls}"><i style="width:${remPct}%;"></i></div>
       <div style="font-size:10.3px;color:var(--ink-2);display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;">
-        <span>오늘 이 기기: <strong>${pace.todayUsed} / 권장 ${pace.dailyBudget}회</strong></span>
-        <span style="color:var(--muted);">${esc(pace.cycleLabel)}</span>
+        <span>일 상한: <strong>시스템 자동 최대 ${cap}회/일</strong> (예비 ${reserve}회 보호)</span>
+        <span style="color:var(--muted);">${esc(resetTxt)}</span>
+      </div>
+      <div style="font-size:10px;color:var(--muted);margin-top:3px;">
+        최근 배치: <strong>${esc(sm.updated_at || '다음 07:13 KST 실행 예정')}</strong> · 스냅샷 항공 ${nF} · 숙소 ${nH} · 맛집 ${nP}${nE ? ` · 탐색 ${nE}도시` : ''}
       </div>
       <div class="lp-ep-row">
-        ${allEps.map(([k, lbl]) => `<span class="lp-ep-pill ${activeEps.has(k) ? '' : 'off'}">${activeEps.has(k) ? '✓' : '○'} ${lbl}</span>`).join('')}
+        ${autoEps.map(([k, lbl]) => `<span class="lp-ep-pill ${activeEps.has(k) ? '' : 'off'}">${activeEps.has(k) ? '✓' : '○'} ${lbl}</span>`).join('')}
       </div>
-      ${needsUpgrade ? `<div style="font-size:9.8px;color:#f59e0b;margin-top:4px;font-weight:700;">⚠️ 회색 API 5종을 켜려면 Cloudflare Worker에 최신 <code>worker/index.js</code>(v2.0)를 1회 덮어쓰세요.</div>` : ''}
-      <div style="font-size:9.8px;color:var(--muted);margin-top:2px;">※ 비상 예비 ${pace.reserve}회 보호 (잔여 ${pace.reserve}회 이하·권장량 도달 시 자동 조회 차단 · 잔여 조회 0회 차감)</div>
+      ${needsUpgrade ? `<div style="font-size:9.8px;color:#f59e0b;margin-top:4px;font-weight:700;">※ 전세계탐색·구글맵 맛집 자동 수집은 Cloudflare Worker v2.0(<code>worker/index.js</code>) 적용 시 자동 활성화됩니다.</div>` : ''}
+      <div style="font-size:9.8px;color:var(--muted);margin-top:2px;">※ 앱 내 수동 차감 버튼은 모두 제거되었습니다. 잔여량 확인은 0회 차감입니다.</div>
     `;
   }
 
-  // ===== Extra SerpApi UI Hydrators (Explore, Hotel-Detail OTA, Places, Events, Reviews, Single-Hotel, v5.3) =====
-  async function openHotelDetailModal({ token, name, d1, d2, pax = S.pax }) {
-    if (!token) return;
-    const pace = getLivePace();
-    const qs = new URLSearchParams({ token, d1, d2, pax: String(pax) });
-    const hasCached = Boolean(getLiveCachedEntry(`ep|${getLiveProxyUrl()}|/hotel-detail|${qs.toString()}`, getLiveTtlMs()));
-    if (!hasCached && pace.exhausted) { showToast(`이번 달 무료 ${pace.limit}회를 모두 사용했습니다`); return; }
-    openModal(`🏨 ${name} · OTA 가격 비교`, `<div class="lp-box loading" style="margin:0;">전 OTA 실시간 객실 요금을 조회하고 있습니다…</div>`);
-    try {
-      const res = await fetchLiveEndpoint('/hotel-detail', { token, d1, d2, pax }, getLiveTtlMs());
-      if (res.otas?.length) recordLastHotelPrices([{ name: res.name || name, perNight: res.otas[0].perNight, total: res.otas[0].total, perNightTaxIncl: res.otas[0].perNightTaxIncl, otas: res.otas }], { d1, d2 });
-      const rows = (res.otas || []).map((o, i) => `
-        <a class="lp-flt-row" href="${esc(safeHttpUrl(o.link, res.link || linkBooking(name, d1, d2, pax)))}" target="_blank" rel="noopener noreferrer">
-          <div style="min-width:0;">
-            <div style="font-size:12.2px;font-weight:800;">${i === 0 ? '<span class="lp-live-tag">최저</span>' : ''}${esc(o.ota)}${o.official ? ' <span class="badge" style="font-size:9px;">공식</span>' : ''}</div>
-            ${o.remarks?.length ? `<div style="font-size:10px;color:#10b981;margin-top:1px;">${esc(o.remarks.join(' · '))}</div>` : ''}
-          </div>
-          <div style="text-align:right;flex:none;">
-            <div style="font-size:13px;font-weight:900;color:#10b981;">${fmtKrw(o.perNight || o.total)}</div>
-            <div style="font-size:9.6px;color:var(--muted);">${o.perNight ? `1박${o.perNightTaxIncl ? '·세금포함' : ''}` : '총액'}${o.total && o.perNight ? ` · 총 ${fmtKrw(o.total)}` : ''} ↗</div>
-          </div>
-        </a>
-      `).join('');
-      $('#modalBody').innerHTML = `
-        <div style="display:flex;flex-direction:column;gap:7px;">
-          <div style="font-size:11px;color:var(--muted);">
-            ${esc(d1)}~${esc(d2)} · 성인 ${pax}명
-            ${res.stars ? ` · ${res.stars}성급` : ''}${res.rating ? ` · ★ ${res.rating.toFixed(1)} (${res.reviews.toLocaleString()})` : ''}
-            ${(res.checkIn || res.checkOut) ? `<br>체크인 ${esc(res.checkIn || '-')} · 체크아웃 ${esc(res.checkOut || '-')}` : ''}
-            ${res.address ? `<br>📍 ${esc(res.address)}` : ''}
-          </div>
-          ${rows || '<div class="notice">표시할 OTA 요금이 없습니다. Google 호텔에서 직접 확인하세요.</div>'}
-          ${res.amenities?.length ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;">${res.amenities.map((a) => `<span class="badge" style="font-size:9.6px;">${esc(a)}</span>`).join('')}</div>` : ''}
-          <div style="font-size:9.8px;color:var(--muted);">※ Google Hotels 조회 (${res._edgeHit ? '공유캐시 0회' : (res._cached ? '캐시 0회' : '방금 조회')}). 최종 쿠폰·세금은 예약처에서 확정됩니다.</div>
-        </div>
-      `;
-    } catch (err) {
-      $('#modalBody').innerHTML = `<div class="lp-box err" style="margin:0;">⚠️ 조회 실패: ${esc(err?.message || '연결 오류')}</div>`;
-    }
-  }
-  async function openPlaceReviewsModal(dataId, title) {
-    if (!dataId) return;
-    const ttl = 24 * 3600 * 1000;
-    const qs = new URLSearchParams({ dataId, sort: 'newestFirst' });
-    const hasCached = Boolean(getLiveCachedEntry(`ep|${getLiveProxyUrl()}|/reviews|${qs.toString()}`, ttl));
-    if (!hasCached && getLivePace().exhausted) { showToast('이번 달 무료 횟수를 모두 사용했습니다'); return; }
-    openModal(`💬 ${title} · 최신 후기`, `<div class="lp-box loading" style="margin:0;">구글맵 최신 방문 후기를 불러오고 있습니다…</div>`);
-    try {
-      const res = await fetchLiveEndpoint('/reviews', { dataId, sort: 'newestFirst' }, ttl);
-      const list = (res.reviews || []).map((rv) => `
-        <div class="card" style="padding:9px 10px;">
-          <div style="display:flex;justify-content:space-between;font-size:10.5px;margin-bottom:4px;">
-            <strong style="color:#f59e0b;">${'★'.repeat(Math.min(5, Math.max(1, Math.round(rv.rating || 5))))} ${rv.rating ? rv.rating.toFixed(1) : ''}</strong>
-            <span style="color:var(--muted);">방문자 · ${esc(rv.date || rv.isoDate || '')}</span>
-          </div>
-          <div style="font-size:12px;color:var(--ink-2);line-height:1.45;">${esc(rv.snippet)}</div>
-        </div>
-      `).join('');
-      $('#modalBody').innerHTML = `
-        <div style="display:flex;flex-direction:column;gap:7px;">
-          <div style="font-size:11px;color:var(--muted);">★ ${res.rating ? res.rating.toFixed(1) : '-'} (총 ${Number(res.reviewsCount || 0).toLocaleString()}건 · 개인정보 보호를 위해 작성자명 미표시)</div>
-          ${list || '<div class="notice">표시할 최신 후기가 없습니다.</div>'}
-        </div>
-      `;
-    } catch (err) {
-      $('#modalBody').innerHTML = `<div class="lp-box err" style="margin:0;">⚠️ 후기 조회 실패: ${esc(err?.message || '연결 오류')}</div>`;
-    }
-  }
-  async function hydrateLiveExploreSlot(slotEl, { dep = 'ICN', month = S.month, d1 = '', d2 = '' } = {}, opts = {}) {
-    if (!slotEl || !getLiveProxyUrl()) return;
-    const ttl = 12 * 3600 * 1000;
+  // ===== Read-Only Extra SerpApi Hydrators (v5.4: snapshot/cache only, 0 user-triggered credits) =====
+  async function openHotelDetailModal() {}
+  async function openPlaceReviewsModal() {}
+  async function hydrateLiveExploreSlot(slotEl, { dep = 'ICN', month = S.month, d1 = '', d2 = '' } = {}) {
+    if (!slotEl) return;
     const mNum = Number(String(month || '').split('-')[1]) || 0;
     const params = (d1 && d2 && d2 > d1) ? { dep, d1, d2 } : { dep, month: String(mNum), dur: S.nights >= 6 ? '2' : '1' };
     const qs = new URLSearchParams(params);
-    const cached = !opts.refresh ? getLiveCachedEntry(`ep|${getLiveProxyUrl()}|/explore|${qs.toString()}`, ttl) : null;
-    const pace = getLivePace();
-    if (!cached && !opts.trigger && !opts.refresh) {
-      slotEl.innerHTML = renderLiveFetchButtonHtml('explore', { d1, d2 }, pace, {
-        ico: '🌍',
-        label: '전 세계 최저가 한 번에 보기 (1회로 20~40개 도시!)',
-        sub: `Google Travel Explore · 1인 왕복 기준 · 12시간 캐시 · ${pace.hasAcct ? `잔여 ${pace.left}/${pace.limit}회` : '월 250회 무료'}`,
-      });
-      bindLiveFetchStrip(
-        slotEl,
-        () => hydrateLiveExploreSlot(slotEl, { dep, month, d1, d2 }, { trigger: true }),
-        () => hydrateLiveExploreSlot(slotEl, { dep, month, d1, d2 })
-      );
-      primeLiveAccountBg();
+    const cached = getLiveCachedEntry(`ep|${getLiveProxyUrl()}|/explore|${qs.toString()}`, LIVE_LAST_TTL_MS);
+    const snap = SERP_SNAP.explore;
+    const res = cached
+      ? { ...cached.data, _cached: true }
+      : (snap && Array.isArray(snap.destinations) && snap.destinations.length ? { ...snap, _cached: true, _snap: true } : null);
+    if (!res) {
+      slotEl.innerHTML = '';
       return;
     }
-    if (!cached) slotEl.innerHTML = `<div class="lp-box loading">🌍 인천(ICN) 출발 전 세계 20~40개 도시 최저가를 1회로 조회하고 있습니다…</div>`;
-    try {
-      const res = await fetchLiveEndpoint('/explore', params, ttl, { force: !!opts.refresh });
-      if (!document.body.contains(slotEl)) return;
-      const dests = (res.destinations || []).slice(0, 24);
-      for (const x of dests) {
-        if (x.ap && x.flightPrice > 0) recordLastFlightPrice(x.ap, { d1: x.startDate || d1, d2: x.endDate || d2, pax: 1, total: x.flightPrice, perPax: x.flightPrice, airline: x.airline });
-      }
-      const ts = Number(res._cachedTs) || Date.now();
-      slotEl.innerHTML = `
-        <div class="lp-box">
-          <div class="lp-head">
-            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-              <span class="lp-dot ${res._cached ? 'cached' : ''}">🌍 Google Travel Explore (${dests.length}곳)</span>
-              <span style="font-size:9.8px;color:var(--muted);">1인 왕복 · ${res._edgeHit ? '공유캐시(0회)' : (res._cached ? '캐시' : '방금')}</span>
-            </div>
-            <button class="mini-btn" type="button" data-lp-refresh data-lp-ts="${ts}">🔄</button>
+    const dests = (res.destinations || []).slice(0, 24);
+    const md = fmtShortMd(String(res.at || '').slice(0, 10)) || '최근';
+    slotEl.innerHTML = `
+      <div class="lp-box">
+        <div class="lp-head">
+          <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+            <span class="lp-dot cached">🌍 Google Travel Explore (${dests.length}곳)</span>
+            <span style="font-size:9.8px;color:var(--muted);">1인 왕복 · 자동 수집 ${esc(md)}</span>
           </div>
-          <div class="lp-exp-grid">
-            ${dests.map((x, i) => `
-              <button class="lp-exp-card" type="button" data-exp-idx="${i}">
-                ${safeHttpUrl(x.thumb) ? `<img class="lp-exp-img" src="${esc(x.thumb)}" alt="" loading="lazy" onerror="this.style.display='none'">` : ''}
-                <div style="font-size:12px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(x.name)}${x.ap ? ` <span style="font-size:10px;color:var(--muted);">${esc(x.ap)}</span>` : ''}</div>
-                <div style="font-size:9.8px;color:var(--muted);">${esc(x.country)}${x.stops === 0 ? ' · 직항' : ` · 경유${x.stops}`}</div>
-                <div style="font-size:12.5px;font-weight:900;color:#10b981;">✈ ${x.flightPrice ? fmtKrw(x.flightPrice) : '-'}</div>
-                ${x.hotelPrice ? `<div style="font-size:9.8px;color:var(--ink-2);">🏨 1박 약 ${fmtKrw(x.hotelPrice)}</div>` : ''}
-                ${x.startDate ? `<div style="font-size:9.4px;color:var(--muted);">${fmtShortMd(x.startDate)}~${fmtShortMd(x.endDate)}</div>` : ''}
-              </button>
-            `).join('')}
-          </div>
-          <div style="font-size:9.6px;color:var(--muted);">※ 1회 조회로 12시간 캐시 보관됩니다. 도시를 누르면 상세 화면으로 이동하며 항공·숙소 최근 확인가가 자동 업데이트됩니다.</div>
         </div>
-      `;
-      const ref = slotEl.querySelector('[data-lp-refresh]');
-      if (ref) ref.onclick = () => { if (confirmLiveRefresh(ref.dataset.lpTs)) hydrateLiveExploreSlot(slotEl, { dep, month, d1, d2 }, { trigger: true, refresh: true }); };
-      slotEl.querySelectorAll('[data-exp-idx]').forEach((b) => {
-        b.onclick = () => {
-          const x = dests[Number(b.dataset.expIdx)];
-          if (!x) return;
-          if (x.startDate && x.endDate && x.endDate > x.startDate) {
-            S.date = x.startDate;
-            S.nights = Math.min(10, Math.max(1, Math.round((Date.parse(`${x.endDate}T00:00:00Z`) - Date.parse(`${x.startDate}T00:00:00Z`)) / 86400000)));
-            persist();
-          }
-          const core = OVS_CODES.find((cd) => cd === x.ap || (AIRPORT_MAP[cd] || CLIMATE[cd]?.airport) === x.ap || CLIMATE[cd]?.name === x.name);
-          if (core) { openDetail('ovs', core, 'flight'); return; }
-          const w = WORLD_INDEX.find((it) => !it.dom && ((x.ap && it.ap === x.ap) || it.name === x.name || (it.en && it.en.toLowerCase() === x.name.toLowerCase())));
-          if (w) { openGlobalCityModal(w); return; }
-          if (safeHttpUrl(x.link)) window.open(x.link, '_blank', 'noopener,noreferrer');
-        };
-      });
-    } catch (err) {
-      if (!document.body.contains(slotEl)) return;
-      slotEl.innerHTML = `<div class="lp-box err"><span>⚠️ ${esc(err?.message || '전 세계 탐색 조회 실패')}</span></div>`;
-    }
-  }
-  async function hydrateLivePlacesSlot(slotEl, { q, ll = '', kind = 'food', cityName = '' }, opts = {}) {
-    if (!slotEl || !getLiveProxyUrl() || !q) return;
-    const ttl = 24 * 3600 * 1000;
-    const params = ll ? { q, ll } : { q };
-    const qs = new URLSearchParams(params);
-    const cached = !opts.refresh ? getLiveCachedEntry(`ep|${getLiveProxyUrl()}|/places|${qs.toString()}`, ttl) : null;
-    const pace = getLivePace();
-    if (!cached && !opts.trigger && !opts.refresh) {
-      slotEl.innerHTML = renderLiveFetchButtonHtml('places', {}, pace, {
-        ico: kind === 'food' ? '🍜' : '🗺',
-        label: kind === 'food' ? '구글맵 실시간 평점·영업중 맛집 보기' : '구글맵 실시간 인기 명소 보기',
-        sub: `Google Maps · 24시간 캐시 · ${pace.hasAcct ? `잔여 ${pace.left}/${pace.limit}회` : '월 250회 무료'}`,
-      });
-      bindLiveFetchStrip(
-        slotEl,
-        () => hydrateLivePlacesSlot(slotEl, { q, ll, kind, cityName }, { trigger: true }),
-        () => hydrateLivePlacesSlot(slotEl, { q, ll, kind, cityName })
-      );
-      primeLiveAccountBg();
-      return;
-    }
-    if (!cached) slotEl.innerHTML = `<div class="lp-box loading">🗺 Google Maps에서 ${esc(cityName)} ${kind === 'food' ? '맛집' : '명소'}을(를) 조회하고 있습니다…</div>`;
-    try {
-      const res = await fetchLiveEndpoint('/places', params, ttl, { force: !!opts.refresh });
-      if (!document.body.contains(slotEl)) return;
-      const list = (res.places || []).slice(0, 10);
-      const ts = Number(res._cachedTs) || Date.now();
-      slotEl.innerHTML = `
-        <div class="lp-box">
-          <div class="lp-head">
-            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-              <span class="lp-dot ${res._cached ? 'cached' : ''}">🗺 Google Maps (${list.length}곳)</span>
-              <span style="font-size:9.8px;color:var(--muted);">24시간 캐시 · ${res._edgeHit ? '공유(0회)' : (res._cached ? '캐시' : '방금')}</span>
-            </div>
-            <button class="mini-btn" type="button" data-lp-refresh data-lp-ts="${ts}">🔄</button>
-          </div>
-          ${list.map((p) => {
-            const mUrl = safeHttpUrl(p.link, linkGoogleMap(`${p.title} ${cityName}`));
-            const addP = esc(JSON.stringify({ cat: kind === 'food' ? 'food' : 'act', name: p.title, note: `${cityName} · ${[p.type, p.price, p.openState].filter(Boolean).join(' · ')}`, cost: 0, mapUrl: mUrl }));
-            return `
-              <div class="lp-plc-card">
-                ${safeHttpUrl(p.thumb) ? `<img class="lp-plc-img" src="${esc(p.thumb)}" alt="" loading="lazy" onerror="this.style.display='none'">` : ''}
-                <div style="flex:1;min-width:0;">
-                  <div style="font-size:12.2px;font-weight:800;line-height:1.25;">${esc(p.title)}</div>
-                  <div style="font-size:10px;color:var(--muted);margin-top:2px;display:flex;gap:5px;flex-wrap:wrap;">
-                    ${p.rating ? `<span style="color:#f59e0b;font-weight:800;">★ ${p.rating.toFixed(1)} (${p.reviews.toLocaleString()})</span>` : ''}
-                    ${p.type ? `<span>${esc(p.type)}</span>` : ''}
-                    ${p.price ? `<span>${esc(p.price)}</span>` : ''}
-                    ${p.openState ? `<span style="color:${p.openState.includes('영업 중') ? '#10b981' : 'var(--muted)'};">${esc(p.openState)}</span>` : ''}
-                  </div>
-                  ${p.address ? `<div style="font-size:9.8px;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📍 ${esc(p.address)}</div>` : ''}
-                  <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;">
-                    <a class="mini-btn" href="${esc(mUrl)}" target="_blank" rel="noopener noreferrer">지도 ↗</a>
-                    ${p.dataId ? `<button class="mini-btn" type="button" data-lp-rev="${esc(p.dataId)}" data-lp-rtitle="${esc(p.title)}" title="최신 후기 (1회 차감)">💬 후기</button>` : ''}
-                    <button class="mini-btn" type="button" data-add-plan="${addP}">+ 일정</button>
-                  </div>
-                </div>
-              </div>
-            `;
-          }).join('') || '<div style="font-size:11px;color:var(--muted);">검색 결과가 없습니다.</div>'}
+        <div class="lp-exp-grid">
+          ${dests.map((x, i) => `
+            <button class="lp-exp-card" type="button" data-exp-idx="${i}">
+              ${safeHttpUrl(x.thumb) ? `<img class="lp-exp-img" src="${esc(x.thumb)}" alt="" loading="lazy" onerror="this.style.display='none'">` : ''}
+              <div style="font-size:12px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(x.name)}${x.ap ? ` <span style="font-size:10px;color:var(--muted);">${esc(x.ap)}</span>` : ''}</div>
+              <div style="font-size:9.8px;color:var(--muted);">${esc(x.country)}${x.stops === 0 ? ' · 직항' : ` · 경유${x.stops}`}</div>
+              <div style="font-size:12.5px;font-weight:900;color:#10b981;">✈ ${x.flightPrice ? fmtKrw(x.flightPrice) : '-'}</div>
+              ${x.hotelPrice ? `<div style="font-size:9.8px;color:var(--ink-2);">🏨 1박 약 ${fmtKrw(x.hotelPrice)}</div>` : ''}
+              ${x.startDate ? `<div style="font-size:9.4px;color:var(--muted);">${fmtShortMd(x.startDate)}~${fmtShortMd(x.endDate)}</div>` : ''}
+            </button>
+          `).join('')}
         </div>
-      `;
-      bindLiveSlotCommon(slotEl);
-      const ref = slotEl.querySelector('[data-lp-refresh]');
-      if (ref) ref.onclick = () => { if (confirmLiveRefresh(ref.dataset.lpTs)) hydrateLivePlacesSlot(slotEl, { q, ll, kind, cityName }, { trigger: true, refresh: true }); };
-      slotEl.querySelectorAll('[data-lp-rev]').forEach((b) => {
-        b.onclick = () => openPlaceReviewsModal(b.dataset.lpRev, b.dataset.lpRtitle || '');
-      });
-    } catch (err) {
-      if (!document.body.contains(slotEl)) return;
-      slotEl.innerHTML = `<div class="lp-box err"><span>⚠️ ${esc(err?.message || '구글맵 조회 실패')}</span></div>`;
-    }
-  }
-  async function hydrateLiveEventsSlot(slotEl, { q, cityName = '', when = 'date:month' }, opts = {}) {
-    if (!slotEl || !getLiveProxyUrl() || !q) return;
-    const ttl = 12 * 3600 * 1000;
-    const params = { q, when };
-    const qs = new URLSearchParams(params);
-    const cached = !opts.refresh ? getLiveCachedEntry(`ep|${getLiveProxyUrl()}|/events|${qs.toString()}`, ttl) : null;
-    const pace = getLivePace();
-    if (!cached && !opts.trigger && !opts.refresh) {
-      slotEl.innerHTML = renderLiveFetchButtonHtml('events', {}, pace, {
-        ico: '🎉',
-        label: '현지 축제·공연·전시 보기',
-        sub: `Google Events · 12시간 캐시 · ${pace.hasAcct ? `잔여 ${pace.left}/${pace.limit}회` : '월 250회 무료'}`,
-      });
-      bindLiveFetchStrip(
-        slotEl,
-        () => hydrateLiveEventsSlot(slotEl, { q, cityName, when }, { trigger: true }),
-        () => hydrateLiveEventsSlot(slotEl, { q, cityName, when })
-      );
-      primeLiveAccountBg();
-      return;
-    }
-    if (!cached) slotEl.innerHTML = `<div class="lp-box loading">🎉 ${esc(cityName)} 현지 축제·공연·전시를 조회하고 있습니다…</div>`;
-    try {
-      const res = await fetchLiveEndpoint('/events', params, ttl, { force: !!opts.refresh });
-      if (!document.body.contains(slotEl)) return;
-      const list = (res.events || []).slice(0, 10);
-      const ts = Number(res._cachedTs) || Date.now();
-      slotEl.innerHTML = `
-        <div class="lp-box">
-          <div class="lp-head">
-            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-              <span class="lp-dot ${res._cached ? 'cached' : ''}">🎉 Google Events (${list.length}건)</span>
-              <span style="font-size:9.8px;color:var(--muted);">12시간 캐시 · ${res._edgeHit ? '공유(0회)' : (res._cached ? '캐시' : '방금')}</span>
-            </div>
-            <button class="mini-btn" type="button" data-lp-refresh data-lp-ts="${ts}">🔄</button>
-          </div>
-          ${list.map((ev) => {
-            const addP = esc(JSON.stringify({ cat: 'act', name: ev.title, note: `${cityName} · ${ev.when || ev.startDate} · ${ev.venue || ev.address}`, cost: 0, mapUrl: safeHttpUrl(ev.link, linkGoogleMap(`${ev.venue || ev.title} ${cityName}`)) }));
-            return `
-              <div class="lp-plc-card">
-                ${safeHttpUrl(ev.thumb) ? `<img class="lp-plc-img" src="${esc(ev.thumb)}" alt="" loading="lazy" onerror="this.style.display='none'">` : ''}
-                <div style="flex:1;min-width:0;">
-                  <div style="font-size:12px;font-weight:800;line-height:1.25;">${esc(ev.title)}</div>
-                  <div style="font-size:10px;color:#10b981;font-weight:700;margin-top:2px;">📅 ${esc(ev.when || ev.startDate || '일정 확인')}</div>
-                  ${(ev.venue || ev.address) ? `<div style="font-size:9.8px;color:var(--muted);margin-top:1px;">📍 ${esc(ev.venue || ev.address)}</div>` : ''}
-                  <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;">
-                    ${safeHttpUrl(ev.link) ? `<a class="mini-btn" href="${esc(ev.link)}" target="_blank" rel="noopener noreferrer">상세 ↗</a>` : ''}
-                    ${(ev.tickets || []).slice(0, 1).map((t) => `<a class="mini-btn" href="${esc(t.link)}" target="_blank" rel="noopener noreferrer">🎟 ${esc(t.src)}</a>`).join('')}
-                    <button class="mini-btn" type="button" data-add-plan="${addP}">+ 일정</button>
-                  </div>
-                </div>
-              </div>
-            `;
-          }).join('') || '<div style="font-size:11px;color:var(--muted);">이번 달 등록된 주요 행사가 없습니다.</div>'}
-        </div>
-      `;
-      bindLiveSlotCommon(slotEl);
-      const ref = slotEl.querySelector('[data-lp-refresh]');
-      if (ref) ref.onclick = () => { if (confirmLiveRefresh(ref.dataset.lpTs)) hydrateLiveEventsSlot(slotEl, { q, cityName, when }, { trigger: true, refresh: true }); };
-    } catch (err) {
-      if (!document.body.contains(slotEl)) return;
-      slotEl.innerHTML = `<div class="lp-box err"><span>⚠️ ${esc(err?.message || '행사 조회 실패')}</span></div>`;
-    }
-  }
-  function bindSingleHotelCheckButtons(root) {
-    if (!root) return;
-    root.querySelectorAll('[data-lp-one-hotel]').forEach((btn) => {
-      btn.onclick = async (e) => {
-        e.stopPropagation();
-        if (!getLiveProxyUrl()) { openLiveProxyConfig(); return; }
-        let info;
-        try { info = JSON.parse(btn.dataset.lpOneHotel); } catch (_) { return; }
-        const pace = getLivePace();
-        const key = liveHotelKey({ q: info.q, d1: info.d1, d2: info.d2, pax: info.pax || S.pax });
-        if (!getLiveCachedEntry(key) && pace.exhausted) { showToast(`이번 달 무료 ${pace.limit}회를 모두 사용했습니다`); return; }
-        const origTxt = btn.textContent;
-        btn.disabled = true;
-        btn.textContent = '⏳…';
-        try {
-          const res = await fetchLiveHotels({ q: info.q, d1: info.d1, d2: info.d2, pax: info.pax || S.pax });
-          const listH = res.hotels || [];
-          const hit = listH.find((h) => isSameHotelName(info.name, h.name)) || (listH.length === 1 ? listH[0] : null);
-          if (hit && (hit.perNight > 0 || hit.total > 0)) {
-            recordLastHotelPrices([{ ...hit, name: info.name }], { d1: info.d1, d2: info.d2 });
-            applyLiveHotelsToCards(root, { ...res, hotels: [{ ...hit, name: info.name }, ...(res.hotels || [])] }, { d1: info.d1, d2: info.d2, pax: info.pax || S.pax, cityName: info.cityName || '' });
-            btn.textContent = '✓ LIVE';
-            showToast(`⚡ ${info.name}: 1박 ${fmtKrw(hit.perNight)} 확인`);
-          } else {
-            btn.textContent = '미확인';
-            showToast('해당 날짜의 객실 요금이 반환되지 않았습니다');
-          }
-        } catch (err) {
-          btn.textContent = origTxt;
-          showToast(`조회 실패: ${err?.message || '연결 오류'}`);
-        } finally {
-          btn.disabled = false;
+        <div style="font-size:9.6px;color:var(--muted);">※ 시스템 정기 자동 수집 표본입니다. 도시를 누르면 추천 숙소·맛집 화면으로 이동합니다.</div>
+      </div>
+    `;
+    slotEl.querySelectorAll('[data-exp-idx]').forEach((b) => {
+      b.onclick = () => {
+        const x = dests[Number(b.dataset.expIdx)];
+        if (!x) return;
+        if (x.startDate && x.endDate && x.endDate > x.startDate) {
+          S.date = x.startDate;
+          S.nights = Math.min(10, Math.max(1, Math.round((Date.parse(`${x.endDate}T00:00:00Z`) - Date.parse(`${x.startDate}T00:00:00Z`)) / 86400000)));
+          persist();
         }
+        const core = OVS_CODES.find((cd) => cd === x.ap || (AIRPORT_MAP[cd] || CLIMATE[cd]?.airport) === x.ap || CLIMATE[cd]?.name === x.name);
+        if (core) { openDetail('ovs', core, 'summary'); return; }
+        const w = WORLD_INDEX.find((it) => !it.dom && ((x.ap && it.ap === x.ap) || it.name === x.name || (it.en && it.en.toLowerCase() === x.name.toLowerCase())));
+        if (w) { openGlobalCityModal(w); return; }
+        if (safeHttpUrl(x.link)) window.open(x.link, '_blank', 'noopener,noreferrer');
       };
     });
   }
+  async function hydrateLivePlacesSlot(slotEl, { q, ll = '', kind = 'food', cityName = '', snapKey = '' }) {
+    if (!slotEl) return;
+    const params = ll ? { q, ll } : { q };
+    const qs = new URLSearchParams(params);
+    const cached = q ? getLiveCachedEntry(`ep|${getLiveProxyUrl()}|/places|${qs.toString()}`, LIVE_LAST_TTL_MS) : null;
+    const snap = snapKey && SERP_SNAP.places ? SERP_SNAP.places[snapKey] : null;
+    const res = cached
+      ? { ...cached.data, _cached: true }
+      : (snap && Array.isArray(snap.places) && snap.places.length ? { ...snap, _cached: true, _snap: true } : null);
+    if (!res) {
+      slotEl.innerHTML = '';
+      return;
+    }
+    const list = (res.places || []).slice(0, 10);
+    const md = fmtShortMd(String(res.at || '').slice(0, 10)) || '최근';
+    slotEl.innerHTML = `
+      <div class="lp-box">
+        <div class="lp-head">
+          <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+            <span class="lp-dot cached">🗺 Google Maps 자동 수집 (${list.length}곳)</span>
+            <span style="font-size:9.8px;color:var(--muted);">확인 ${esc(md)}</span>
+          </div>
+        </div>
+        ${list.map((p) => {
+          const mUrl = safeHttpUrl(p.link, linkGoogleMap(`${p.title} ${cityName}`));
+          const addP = esc(JSON.stringify({ cat: kind === 'food' ? 'food' : 'act', name: p.title, note: `${cityName} · ${[p.type, p.price, p.openState].filter(Boolean).join(' · ')}`, cost: 0, mapUrl: mUrl }));
+          return `
+            <div class="lp-plc-card">
+              ${safeHttpUrl(p.thumb) ? `<img class="lp-plc-img" src="${esc(p.thumb)}" alt="" loading="lazy" onerror="this.style.display='none'">` : ''}
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:12.2px;font-weight:800;line-height:1.25;">${esc(p.title)}</div>
+                <div style="font-size:10px;color:var(--muted);margin-top:2px;display:flex;gap:5px;flex-wrap:wrap;">
+                  ${p.rating ? `<span style="color:#f59e0b;font-weight:800;">★ ${p.rating.toFixed(1)} (${Number(p.reviews || 0).toLocaleString()})</span>` : ''}
+                  ${p.type ? `<span>${esc(p.type)}</span>` : ''}
+                  ${p.price ? `<span>${esc(p.price)}</span>` : ''}
+                </div>
+                ${p.address ? `<div style="font-size:9.8px;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📍 ${esc(p.address)}</div>` : ''}
+                <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;">
+                  <a class="mini-btn" href="${esc(mUrl)}" target="_blank" rel="noopener noreferrer">지도·리뷰 ↗</a>
+                  <button class="mini-btn" type="button" data-add-plan="${addP}">+ 일정</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+    bindLiveSlotCommon(slotEl);
+  }
+  async function hydrateLiveEventsSlot(slotEl, { q, cityName = '', when = 'date:month', snapKey = '' }) {
+    if (!slotEl) return;
+    const qs = new URLSearchParams({ q, when });
+    const cached = q ? getLiveCachedEntry(`ep|${getLiveProxyUrl()}|/events|${qs.toString()}`, LIVE_LAST_TTL_MS) : null;
+    const snap = snapKey && SERP_SNAP.events ? SERP_SNAP.events[snapKey] : null;
+    const res = cached
+      ? { ...cached.data, _cached: true }
+      : (snap && Array.isArray(snap.events) && snap.events.length ? { ...snap, _cached: true, _snap: true } : null);
+    if (!res) {
+      slotEl.innerHTML = '';
+      return;
+    }
+    const list = (res.events || []).slice(0, 10);
+    const md = fmtShortMd(String(res.at || '').slice(0, 10)) || '최근';
+    slotEl.innerHTML = `
+      <div class="lp-box">
+        <div class="lp-head">
+          <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+            <span class="lp-dot cached">🎉 Google Events 자동 수집 (${list.length}건)</span>
+            <span style="font-size:9.8px;color:var(--muted);">확인 ${esc(md)}</span>
+          </div>
+        </div>
+        ${list.map((ev) => {
+          const addP = esc(JSON.stringify({ cat: 'act', name: ev.title, note: `${cityName} · ${ev.when || ev.startDate} · ${ev.venue || ev.address}`, cost: 0, mapUrl: safeHttpUrl(ev.link, linkGoogleMap(`${ev.venue || ev.title} ${cityName}`)) }));
+          return `
+            <div class="lp-plc-card">
+              ${safeHttpUrl(ev.thumb) ? `<img class="lp-plc-img" src="${esc(ev.thumb)}" alt="" loading="lazy" onerror="this.style.display='none'">` : ''}
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:12px;font-weight:800;line-height:1.25;">${esc(ev.title)}</div>
+                <div style="font-size:10px;color:#10b981;font-weight:700;margin-top:2px;">📅 ${esc(ev.when || ev.startDate || '일정 확인')}</div>
+                ${(ev.venue || ev.address) ? `<div style="font-size:9.8px;color:var(--muted);margin-top:1px;">📍 ${esc(ev.venue || ev.address)}</div>` : ''}
+                <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;">
+                  ${safeHttpUrl(ev.link) ? `<a class="mini-btn" href="${esc(ev.link)}" target="_blank" rel="noopener noreferrer">상세 ↗</a>` : ''}
+                  ${(ev.tickets || []).slice(0, 1).map((t) => `<a class="mini-btn" href="${esc(t.link)}" target="_blank" rel="noopener noreferrer">🎟 ${esc(t.src)}</a>`).join('')}
+                  <button class="mini-btn" type="button" data-add-plan="${addP}">+ 일정</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+    bindLiveSlotCommon(slotEl);
+  }
+  function bindSingleHotelCheckButtons() {}
   async function refreshLiveQuotaBox(quotaEl, urlOverride) {
     if (!quotaEl) return;
     const base = normProxyUrl(urlOverride) || getLiveProxyUrl();
     if (!base) {
-      quotaEl.innerHTML = `<span style="color:var(--muted);">프록시 주소를 입력하고 <strong>저장 & 연결 테스트</strong>를 눌러주세요.</span>`;
+      quotaEl.innerHTML = renderLiveQuotaHtml(getLivePace());
       return false;
     }
     const existing = getLiveAcctCached();
@@ -1669,86 +1612,8 @@
   function bindLiveProxySettings() {
     const card = $('#liveProxyCard');
     if (!card) return;
-    const inp = $('#inpLiveProxy');
-    const saveBtn = $('#btnSaveLiveProxy');
-    const clearBtn = $('#btnClearLiveProxy');
-    const autoChk = $('#chkLiveAuto');
-    const ttlSel = $('#selLiveTtl');
-    const resetSel = $('#selLiveResetDay');
-    const cacheBtn = $('#btnClearLiveCache');
     const quotaEl = $('#liveProxyQuota');
-    const badgeEl = $('#liveProxyStatus');
-    const modeBadge = $('#liveProxyModeBadge');
-    if (getLiveProxyUrl()) refreshLiveQuotaBox(quotaEl);
-    if (saveBtn && inp) {
-      saveBtn.onclick = async () => {
-        const cleaned = normProxyUrl(inp.value);
-        if (!cleaned) {
-          showToast('올바른 https:// (또는 http://127.0.0.1) 주소를 입력하세요');
-          return;
-        }
-        try { localStorage.setItem(LIVE_PROXY_LS, cleaned); } catch (_) {}
-        inp.value = cleaned;
-        if (clearBtn) clearBtn.hidden = false;
-        const ok = await refreshLiveQuotaBox(quotaEl, cleaned);
-        if (badgeEl) {
-          badgeEl.className = `badge ${ok ? 'good' : 'brand'}`;
-          badgeEl.textContent = ok ? '🟢 연결됨' : '🟡 확인필요';
-        }
-        showToast(ok ? '⚡ 실시간 가격 API 연결 완료!' : '주소 저장됨 — Worker 키/상태를 확인하세요');
-      };
-    }
-    if (clearBtn && inp) {
-      clearBtn.onclick = () => {
-        try { localStorage.removeItem(LIVE_PROXY_LS); localStorage.removeItem(LIVE_ACCT_LS); } catch (_) {}
-        const fallback = getLiveProxyUrl();
-        inp.value = fallback;
-        clearBtn.hidden = true;
-        if (badgeEl) {
-          badgeEl.className = fallback ? 'badge good' : 'badge';
-          badgeEl.textContent = fallback ? '🟢 연결됨 (기본)' : '⚪ 미연결';
-        }
-        refreshLiveQuotaBox(quotaEl, fallback);
-        showToast('저장된 실시간 API 주소를 해제했습니다');
-      };
-    }
-    if (autoChk) {
-      autoChk.onchange = () => {
-        try { localStorage.setItem(LIVE_AUTO_LS, autoChk.checked ? '1' : '0'); } catch (_) {}
-        if (modeBadge) modeBadge.textContent = autoChk.checked ? '⚡ 자동 (한도내)' : '🛡️ 스마트 절약';
-        showToast(autoChk.checked ? '자동 조회 ON (일 권장량·비상 10회 자동 보호)' : '스마트 절약 ON (필요할 때만 1탭 조회)');
-      };
-    }
-    if (ttlSel) {
-      ttlSel.onchange = () => {
-        const h = Number(ttlSel.value);
-        if ([1, 6, 12, 24].includes(h)) {
-          try { localStorage.setItem(LIVE_TTL_LS, String(h)); } catch (_) {}
-          if (cacheBtn) cacheBtn.textContent = `캐시 비우기 (${getLiveCacheCount()}건)`;
-          refreshVisiblePaceLabels();
-          showToast(`가격 캐시 보관 시간을 ${h}시간으로 변경했습니다`);
-        }
-      };
-    }
-    if (resetSel) {
-      resetSel.onchange = () => {
-        const d = Number(resetSel.value);
-        try {
-          if (d >= 1 && d <= 28) localStorage.setItem(LIVE_RESET_DAY_LS, String(d));
-          else localStorage.removeItem(LIVE_RESET_DAY_LS);
-        } catch (_) {}
-        if (quotaEl && getLiveProxyUrl()) quotaEl.innerHTML = renderLiveQuotaHtml(getLivePace());
-        refreshVisiblePaceLabels();
-        showToast(d >= 1 ? `매월 ${d}일 갱신 기준으로 일 권장량을 계산합니다` : '기본 30일 기준 (일 8회)으로 변경했습니다');
-      };
-    }
-    if (cacheBtn) {
-      cacheBtn.onclick = () => {
-        clearLiveCache();
-        cacheBtn.textContent = '캐시 비우기 (0건)';
-        showToast(`실시간 가격 로컬 캐시(${getLiveTtlHours()}시간)를 비웠습니다`);
-      };
-    }
+    if (quotaEl && getLiveProxyUrl()) refreshLiveQuotaBox(quotaEl);
   }
 
   function ccToFlag(cc) {
@@ -1938,6 +1803,10 @@
       if (d) it.d = d;
       const pr = cleanWikiJs(params.price, 26);
       if (pr) it.p = pr;
+      const hr = cleanWikiJs(params.hours, 40);
+      if (hr) it.h = hr;
+      const ad = cleanWikiJs(params.address || params.directions, 58);
+      if (ad) it.ad = ad;
       const u = (params.url || '').trim();
       if (/^https?:\/\/\S{4,140}$/.test(u)) it.u = u;
       if (kind === 'sp') spots.push(it);
@@ -2046,6 +1915,109 @@
         if (!t || t === koBase || t.length > 34 || skipRe.test(t)) continue;
         ks.push({ n: t, la: Math.round(h.lat * 1e4) / 1e4, ln: Math.round(h.lon * 1e4) / 1e4 });
         if (ks.length >= 6) break;
+      }
+    }
+    const badPoiRe = /dog\s*meat|보신탕|개고기|영양탕|love\s*hotel|러브호텔|casino|카지노|병원|학교|주차장|편의점|gs25|cu$|세븐일레븐/i;
+    const mergePoi = (base, extra, lim) => {
+      const seen = new Set(base.map((x) => String(x.n || '').toLowerCase().replace(/[^a-z0-9가-힣ぁ-んァ-ン一-龥]/g, '')));
+      const out = [...base];
+      for (const it of extra) {
+        const nk = String(it.n || '').toLowerCase().replace(/[^a-z0-9가-힣ぁ-んァ-ン一-龥]/g, '');
+        if (!nk || seen.has(nk) || badPoiRe.test(it.n || '')) continue;
+        seen.add(nk);
+        out.push(it);
+        if (out.length >= lim) break;
+      }
+      return out;
+    };
+    // For Japan, also try ja.wikivoyage when English Wikivoyage has sparse listings
+    if (String(g.cc || '').toUpperCase() === 'JP' && g.lat != null && g.lng != null && (st.length < 3 || fd.length < 4)) {
+      const jg = await fetchJsonSafe(`https://ja.wikivoyage.org/w/api.php?action=query&list=geosearch&gscoord=${g.lat}|${g.lng}&gsradius=10000&gslimit=2&format=json&origin=*`, 7000);
+      for (const jh of (jg?.query?.geosearch || [])) {
+        const jp = await fetchJsonSafe(`https://ja.wikivoyage.org/w/api.php?action=parse&page=${encodeURIComponent(jh.title)}&prop=wikitext&redirects=1&format=json&origin=*`, 8000);
+        const jwt = jp?.parse?.wikitext?.['*'] || '';
+        if (!jwt) continue;
+        const jr = parseWvWikitextJs(jwt, g.lat, g.lng);
+        st = mergePoi(st, jr.st, 10);
+        fd = mergePoi(fd, jr.fd, 8);
+      }
+    }
+    // Check nearby bundled core city (within 22km) to enrich sub-regions/neighboring towns instantly
+    if (g.lat != null && g.lng != null && (st.length < 3 || fd.length < 4)) {
+      if (g.dom) {
+        let bestDk = '', bestKm = 22;
+        for (const [dk, dc] of Object.entries(DOM_COORDS)) {
+          const km = distKm(g.lat, g.lng, dc.lat, dc.lng);
+          if (km != null && km < bestKm) { bestKm = km; bestDk = dk; }
+        }
+        if (bestDk) {
+          const curSt = getDomesticStayCurated(bestDk);
+          const nearSt = [...(curSt.luxury || []), ...(curSt.unique || []), ...getDomesticStays(bestDk)].map((x) => ({
+            n: x.name, t: (curSt.luxury || []).includes(x) ? 'L' : (x.price && x.price < 110000 ? 'V' : 'M'),
+            d: `${bestDk} 인근 (${x.area || x.loc || ''}) ${x.desc || ''}`.trim().slice(0, 100),
+            p: x.price ? `참고 1박 ${fmtMan(x.price)}` : '',
+          }));
+          const nearFd = [...getDomesticFoodCurated(bestDk).map((x) => ({
+            n: x.name, t: classifyFoodTier(x) === 3 ? 'L' : (classifyFoodTier(x) === 1 ? 'V' : 'M'),
+            d: `${bestDk} · ${x.menu || x.badge || ''}`.slice(0, 100), ad: x.area || bestDk,
+          })), ...getDomesticFoods(bestDk).map((x) => ({
+            n: x.place?.title || '', t: x.stats?.price_median >= 25000 ? 'L' : 'V',
+            d: `${bestDk} · ${x.keyword || x.place?.category || ''}`.slice(0, 100), ad: x.place?.road_address || bestDk,
+          }))];
+          st = mergePoi(st, nearSt, 8);
+          fd = mergePoi(fd, nearFd, 8);
+        }
+      } else {
+        let bestCode = '', bestKm = 25;
+        for (const cd of OVS_CODES) {
+          const c = CLIMATE[cd];
+          const km = c ? distKm(g.lat, g.lng, c.lat, c.lng) : null;
+          if (km != null && km < bestKm) { bestKm = km; bestCode = cd; }
+        }
+        if (bestCode) {
+          const cn = CLIMATE[bestCode]?.name || bestCode;
+          const usdKrw = FX.rates.KRW || 1340.71;
+          const nearSt = (OVS_HOTELS[bestCode] || []).slice(0, 8).map((x) => ({
+            n: x.name, t: x.tier === 'luxury' ? 'L' : (x.tier === 'value' ? 'V' : 'M'),
+            d: `${cn} 인근 · ${x.type || '호텔'}${x.rating ? ` ★${x.rating}` : ''}`,
+            p: x.min_usd ? `참고 1박 ${fmtMan(Math.round((x.min_usd * usdKrw) / 100) * 100)}` : '',
+          }));
+          const nearFd = ((D.ovs_food && D.ovs_food[bestCode]) || []).map((x) => ({
+            n: x.name, a: x.local || '', t: classifyFoodTier(x) === 3 ? 'L' : (classifyFoodTier(x) === 1 ? 'V' : 'M'),
+            d: `${cn} · ${x.menu || x.cat || ''}`.slice(0, 100), ad: x.area || cn,
+          }));
+          st = mergePoi(st, nearSt, 8);
+          fd = mergePoi(fd, nearFd, 8);
+        }
+      }
+    }
+    // Free OpenStreetMap Nominatim bounded viewbox fallback when still sparse (0 SerpApi credits, cached 7d)
+    if (g.lat != null && g.lng != null && (st.length < 3 || fd.length < 4)) {
+      const dl = g.dom ? 0.1 : 0.06;
+      const vb = `${(g.lng - dl).toFixed(4)},${(g.lat + dl).toFixed(4)},${(g.lng + dl).toFixed(4)},${(g.lat - dl).toFixed(4)}`;
+      if (st.length < 3) {
+        const rows = await fetchJsonSafe(`https://nominatim.openstreetmap.org/search?format=jsonv2&extratags=1&addressdetails=1&bounded=1&viewbox=${vb}&limit=8&q=${encodeURIComponent(g.dom ? '호텔' : 'hotel')}`, 7000);
+        if (Array.isArray(rows)) {
+          const mapped = rows.filter((r) => r.category === 'tourism' && r.name).map((r) => ({
+            n: String(r.name).slice(0, 64), t: /resort|리조트|grand|그랜드|hilton|marriott|신라|롯데/i.test(r.name) ? 'L' : (/hostel|motel|게스트/i.test(r.name) ? 'V' : 'M'),
+            la: Math.round(Number(r.lat) * 1e4) / 1e4, ln: Math.round(Number(r.lon) * 1e4) / 1e4,
+            d: `${r.type || '숙소'} (OpenStreetMap)`, ad: r.address?.road || r.address?.suburb || '', s: 'osm',
+          }));
+          st = mergePoi(st, mapped, 8);
+        }
+      }
+      if (fd.length < 4) {
+        const rows = await fetchJsonSafe(`https://nominatim.openstreetmap.org/search?format=jsonv2&extratags=1&addressdetails=1&bounded=1&viewbox=${vb}&limit=8&q=restaurant`, 7000);
+        if (Array.isArray(rows)) {
+          const mapped = rows.filter((r) => r.category === 'amenity' && r.name).map((r) => ({
+            n: String(r.name).slice(0, 64), t: r.type === 'fast_food' || r.type === 'cafe' ? 'V' : 'M',
+            la: Math.round(Number(r.lat) * 1e4) / 1e4, ln: Math.round(Number(r.lon) * 1e4) / 1e4,
+            d: `${r.extratags?.cuisine ? String(r.extratags.cuisine).replace(/;/g, ' · ') : '음식점'} (OpenStreetMap)`,
+            h: r.extratags?.opening_hours ? String(r.extratags.opening_hours).slice(0, 40) : '',
+            ad: r.address?.road || r.address?.suburb || '', s: 'osm',
+          }));
+          fd = mergePoi(fd, mapped, 8);
+        }
       }
     }
     return { wv: resolvedWv || '', sum, ks, sp, fd, st, live: true };
@@ -2302,7 +2274,7 @@
     const fromWiz = opts.fromWiz != null ? !!opts.fromWiz : $('#onboardOverlay')?.classList.contains('open');
     closeModal();
     if ($('#onboardOverlay')?.classList.contains('open')) closeOnboard();
-    openDetail('world', city.id, opts.subtab || 'overview', { worldObj: city, fromWiz });
+    openDetail('world', city.id, opts.subtab || 'overview', { worldObj: city, fromWiz, hiFood: opts.hiFood || '' });
   }
   function renderWorldDetail(id, subtab) {
     const g = getWorldCity(id, S.detail?.worldObj);
@@ -2414,21 +2386,25 @@
             <button class="btn sm primary" type="button" data-wstay-plan="${origIdx}">✨ 이 숙소로 일정</button>
             <a class="btn sm soft" href="${isDom ? `https://www.yeogi.com/domestic-accommodations?keyword=${encodeURIComponent(s.n)}&checkIn=${start}&checkOut=${end}&personal=${S.pax}` : linkBooking(`${s.n} ${qEn}`, start, end, S.pax)}" target="_blank" rel="noopener noreferrer">${isDom ? '여기어때 ↗' : 'Booking ↗'}</a>
             ${isDom ? `<a class="btn sm" href="${linkBooking(`${s.n} ${g.name}`, start, end, S.pax)}" target="_blank" rel="noopener noreferrer">Booking ↗</a>` : `<a class="btn sm" href="${linkTripCom(`${s.n} ${qEn}`, start, end, S.pax)}" target="_blank" rel="noopener noreferrer">Trip.com ↗</a>`}
-            <button class="mini-btn" type="button" data-lp-one-hotel="${onePayload}" title="이 숙소만 최신 가격 조회 (1회 차감)">⚡ 조회</button>
           </div>
         </div>
       `;
     };
     const renderFoodCard = (f, idx) => {
       const isPick = ai.pickFoodSet.has(f.n);
+      const km = distKm(g.lat, g.lng, f.la, f.ln);
+      const cLbl = FOOD_CUISINE_MAP.get(inferFoodCuisine(f)) || '';
+      const isHi = S.detail?.hiFood && S.detail.hiFood === f.n;
       return `
-        <div class="wg-poi-card ${isPick ? 'is-pick' : ''}">
+        <div class="wg-poi-card ${isPick ? 'is-pick' : ''} ${isHi ? 'is-food-hi' : ''}" data-food-name="${esc(f.n)}">
           <div class="wg-poi-head">
             <div style="min-width:0;">
               <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:3px;">
                 ${isPick ? `<span class="no1-crown" style="font-size:9px;padding:1px 6px 1px 2px;"><em class="no1-ai-tag" style="font-size:8px;">✦ AI PICK</em></span>` : ''}
                 <span class="badge" style="font-size:9.8px;">${f.t === 'L' ? '💎 여유' : (f.t === 'V' ? '💰 가성비' : '🍽 보통')}</span>
+                ${cLbl ? `<span class="badge" style="font-size:9.5px;">${esc(cLbl)}</span>` : ''}
                 ${crowdBadgeHtml('food', f.n, { cc: g.cc || 'KR' })}
+                ${km != null ? `<span style="font-size:10px;color:var(--muted);">중심 ${km.toFixed(1)}km</span>` : ''}
               </div>
               <div class="wg-poi-title">${esc(f.n)}</div>
               ${f.a ? `<div class="wg-poi-alt">${esc(f.a)}</div>` : ''}
@@ -2436,7 +2412,8 @@
             ${navIcoHtml(mapFor(f.n, f.la, f.ln), isDom, f.n)}
           </div>
           ${f.d ? `<div class="wg-poi-desc">${esc(f.d)}</div>` : ''}
-          ${f.p ? `<div style="font-size:10px;color:var(--muted);">※ Wikivoyage 과거 기록 참고 (선택일 아님): ${esc(f.p)}</div>` : ''}
+          ${(f.ad || f.h) ? `<div style="font-size:10.5px;color:var(--muted);line-height:1.4;">${f.ad ? `📍 ${esc(f.ad)}` : ''}${f.ad && f.h ? ' · ' : ''}${f.h ? `🕒 ${esc(f.h)}` : ''}</div>` : ''}
+          ${f.p ? `<div style="font-size:10px;color:var(--muted);">※ 참고 가격 (과거 기록): ${esc(f.p)}</div>` : ''}
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px;">
             <a class="btn sm soft" href="${mapFor(f.n, f.la, f.ln)}" target="_blank" rel="noopener noreferrer">${isDom ? '네이버 리뷰 ↗' : '구글맵 리뷰 ↗'}</a>
             <button class="btn sm" type="button" data-wadd="food:${idx}">+ 내 일정</button>
@@ -2518,7 +2495,6 @@
               return `<div style="text-align:right;flex:none;">
                 ${lf ? `<div style="font-size:13.5px;font-weight:900;color:#38bdf8;">약 ${fmtKrw(lf.perPax * S.pax)}</div><div style="font-size:9.6px;color:var(--muted);">1인 약 ${fmtKrw(lf.perPax)} · 확인 ${esc(lf.at)}</div>` : ''}
                 <div style="display:flex;gap:4px;justify-content:flex-end;margin-top:2px;">
-                  ${/^[A-Z]{3}$/i.test(ap) ? `<button class="mini-btn" id="btnWorldFetchFlight" type="button" title="Google Flights 최신 운임 조회 (1회 차감)">🔄 최신가</button>` : ''}
                   <button class="mini-btn" type="button" data-copy-url="${esc(linkNaverFlights(ap, start, end, 1))}">🕵️ 1인링크</button>
                 </div>
               </div>`;
@@ -2552,24 +2528,24 @@
       if (loading) {
         inlineHtml = `<div class="wg-skel">🧭 <strong>${esc(g.name)}</strong>의 검증된 숙소·맛집·명소를 불러와<br>최적 동선과 <strong>✦ AI PICK</strong>을 계산하고 있습니다…</div>`;
       } else {
-        // Inline TOP 3 stays, foods, spots right on the default overview screen!
-        const stayTop = ai.pickStay ? [ai.pickStay, ...st.filter((x) => x !== ai.pickStay)].slice(0, 3) : st.slice(0, 3);
-        const foodTop = ai.pickFoods.length ? [...ai.pickFoods, ...fd.filter((x) => !ai.pickFoodSet.has(x.n))].slice(0, 3) : fd.slice(0, 3);
+        // Inline TOP 4 stays & foods right near the top when a searched region opens!
+        const stayTop = ai.pickStay ? [ai.pickStay, ...st.filter((x) => x !== ai.pickStay)].slice(0, 4) : st.slice(0, 4);
+        const foodTop = ai.pickFoods.length ? [...ai.pickFoods, ...fd.filter((x) => !ai.pickFoodSet.has(x.n))].slice(0, 4) : fd.slice(0, 4);
         const spotTop = sp.slice(0, 3);
         const staysInline = `
           <div class="wg-sec-hd">
-            <h2>🏨 추천 숙소 ${st.length ? `TOP ${stayTop.length}` : ''}</h2>
-            ${st.length > 3 ? `<button class="sec-link" type="button" data-go-wtab="stay">전체 ${st.length}곳 →</button>` : `<a class="sec-link" href="${isDom ? linkYeogi('', start, end, S.pax) : linkBooking(qEn, start, end, S.pax)}" target="_blank" rel="noopener noreferrer">실시간 검색 ↗</a>`}
+            <h2>🏨 ${esc(g.name)} 추천 숙소 ${st.length ? `TOP ${stayTop.length}` : ''}</h2>
+            ${st.length > 4 ? `<button class="sec-link" type="button" data-go-wtab="stay">전체 ${st.length}곳 →</button>` : `<a class="sec-link" href="${isDom ? linkYeogi('', start, end, S.pax) : linkBooking(qEn, start, end, S.pax)}" target="_blank" rel="noopener noreferrer">예약 검색 ↗</a>`}
           </div>
-          <div id="liveWorldHotelSlot" data-d1="${start}" data-d2="${end}" data-pax="${S.pax}"></div>
-          ${stayTop.length ? `<div class="wg-poi-list">${stayTop.map((s) => renderStayCard(s, st.indexOf(s))).join('')}</div>` : `<div class="notice">수집된 숙소가 적어 실시간 링크로 바로 확인하세요. <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">${stayBookLinks('')}</div></div>`}
+          ${stayTop.length ? `<div class="wg-poi-list">${stayTop.map((s) => renderStayCard(s, st.indexOf(s))).join('')}</div>` : `<div class="notice">등록된 숙소가 적어 아래 예약 링크에서 바로 확인하세요. <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">${stayBookLinks('')}</div></div>`}
+          <div id="liveWorldHotelSlot" data-d1="${start}" data-d2="${end}" data-pax="${S.pax}" style="margin-top:6px;"></div>
         `;
         const foodsInline = `
           <div class="wg-sec-hd">
-            <h2>🍜 추천 맛집 ${fd.length ? `TOP ${foodTop.length}` : ''}</h2>
-            ${fd.length > 3 ? `<button class="sec-link" type="button" data-go-wtab="food">전체 ${fd.length}곳 →</button>` : `<a class="sec-link" href="${isDom ? linkNaverMap(`${g.name} 맛집`) : linkGoogleMap(`${qEn} best restaurants`)}" target="_blank" rel="noopener noreferrer">지도 검색 ↗</a>`}
+            <h2>🍜 ${esc(g.name)} 추천 맛집 ${fd.length ? `TOP ${foodTop.length}` : ''}</h2>
+            ${fd.length > 4 ? `<button class="sec-link" type="button" data-go-wtab="food">전체 ${fd.length}곳 →</button>` : `<a class="sec-link" href="${isDom ? linkNaverMap(`${g.name} 맛집`) : linkGoogleMap(`${qEn} best restaurants`)}" target="_blank" rel="noopener noreferrer">지도 검색 ↗</a>`}
           </div>
-          ${foodTop.length ? `<div class="wg-poi-list">${foodTop.map((f) => renderFoodCard(f, fd.indexOf(f))).join('')}</div>` : `<div class="notice">수집된 맛집이 적어 지도에서 실시간 평점순 맛집을 확인하세요. <a class="btn sm primary" style="margin-top:6px;" href="${isDom ? linkNaverMap(`${g.name} 맛집`) : linkGoogleMap(`${qEn} best restaurants`)}" target="_blank" rel="noopener noreferrer">${isDom ? '네이버지도 맛집 ↗' : '구글맵 맛집 ↗'}</a></div>`}
+          ${foodTop.length ? `<div class="wg-poi-list">${foodTop.map((f) => renderFoodCard(f, fd.indexOf(f))).join('')}</div>` : `<div class="notice">등록된 맛집이 적어 지도에서 평점순 맛집을 확인하세요. <a class="btn sm primary" style="margin-top:6px;" href="${isDom ? linkNaverMap(`${g.name} 맛집`) : linkGoogleMap(`${qEn} best restaurants`)}" target="_blank" rel="noopener noreferrer">${isDom ? '네이버지도 맛집 ↗' : '구글맵 맛집 ↗'}</a></div>`}
         `;
         const spotsInline = `
           <div class="wg-sec-hd">
@@ -2634,9 +2610,9 @@
             `;
           }).join('')}
         `;
-        inlineHtml = staysInline + foodsInline + spotsInline + routeHtml;
+        inlineHtml = staysInline + foodsInline + introBox + spotsInline + routeHtml;
       }
-      html = aiCard + tripBox + introBox + inlineHtml;
+      html = aiCard + tripBox + (loading ? introBox : '') + inlineHtml;
     } else if (activeTab === 'stay') {
       const selTier = S.worldStayTier || 'all';
       const filtered = selTier === 'all' ? st : st.filter((x) => x.t === selTier);
@@ -2660,20 +2636,63 @@
         </div>
         ${!isWFiltered ? wLiveSlotHtml : ''}
         ${loading ? `<div class="wg-skel">🏨 추천 숙소 목록을 불러오는 중입니다…</div>` : (
-          filtered.length ? `<div class="wg-poi-list">${filtered.map((s) => renderStayCard(s, st.indexOf(s))).join('')}</div>` : `<div class="notice">해당 등급의 수집된 숙소가 없습니다. 위 실시간 버튼에서 ${esc(g.name)} 전체 숙소를 확인하세요.</div>`
+          filtered.length ? `<div class="wg-poi-list">${filtered.map((s) => renderStayCard(s, st.indexOf(s))).join('')}</div>` : `<div class="notice">해당 등급의 수집된 숙소가 없습니다. 위 예약 링크에서 ${esc(g.name)} 전체 숙소를 확인하세요.</div>`
         )}
         ${isWFiltered ? `<div style="margin-top:10px;">${wLiveSlotHtml}</div>` : ''}
       `;
     } else if (activeTab === 'food') {
+      const wfItems = fd.map((f, idx) => ({
+        ...f,
+        _idx: idx,
+        _cuisine: inferFoodCuisine(f),
+        _tier: f.t === 'L' ? 3 : (f.t === 'V' ? 1 : 2),
+        _blob: `${f.n || ''} ${f.a || ''} ${f.d || ''} ${f.ad || ''} ${f.h || ''} ${f.p || ''} ${g.name || ''} ${g.en || ''}`.toLowerCase(),
+      }));
+      const wfFilter = (list, qv) => {
+        const { tokens } = tokenizeSearchQuery(qv);
+        return list.filter((it) => {
+          if (S.detailFoodCuisine !== 'all' && it._cuisine !== S.detailFoodCuisine) return false;
+          if (S.detailFoodPrice !== 'all' && String(it._tier) !== S.detailFoodPrice) return false;
+          if (tokens.length && !matchesSearchTokens(it._blob, tokens)) return false;
+          return true;
+        }).sort((a, b) => {
+          if (S.detailFoodSort === 'price') return a._tier - b._tier || a._idx - b._idx;
+          if (S.detailFoodSort === 'rating') return (ai.pickFoodSet.has(b.n) ? 1 : 0) - (ai.pickFoodSet.has(a.n) ? 1 : 0) || a._idx - b._idx;
+          return a._idx - b._idx;
+        });
+      };
+      const wShown = wfFilter(wfItems, S.detailFoodQ || '');
+      const wListHtml = loading
+        ? `<div class="wg-skel">🍜 추천 맛집 목록을 불러오는 중입니다…</div>`
+        : (wShown.length
+          ? `<div class="wg-poi-list">${wShown.map((it) => renderFoodCard(fd[it._idx], it._idx)).join('')}</div>`
+          : `<div class="notice">조건에 맞는 맛집이 없습니다. <a href="${isDom ? linkNaverMap(`${g.name} ${S.detailFoodQ || ''} 맛집`) : linkGoogleMap(`${qEn} ${S.detailFoodQ || 'best restaurants'}`)}" target="_blank" rel="noopener noreferrer" style="color:var(--brand);font-weight:700;">지도에서 상세 검색 ↗</a></div>`);
+      window.__WORLD_FOOD_RENDER = (qv) => {
+        const res = wfFilter(wfItems, qv);
+        const wrap = $('#worldFoodListWrap');
+        if (!wrap) return;
+        wrap.innerHTML = res.length
+          ? `<div class="wg-poi-list">${res.map((it) => renderFoodCard(fd[it._idx], it._idx)).join('')}</div>`
+          : `<div class="notice">조건에 맞는 맛집이 없습니다. <a href="${isDom ? linkNaverMap(`${g.name} ${qv || ''} 맛집`) : linkGoogleMap(`${qEn} ${qv || 'best restaurants'}`)}" target="_blank" rel="noopener noreferrer" style="color:var(--brand);font-weight:700;">지도에서 상세 검색 ↗</a></div>`;
+        wrap.querySelectorAll('[data-wadd]').forEach((b) => {
+          b.onclick = () => {
+            const [, ix] = b.dataset.wadd.split(':');
+            const it = fd[Number(ix)];
+            if (!it) return;
+            if (!S.plan || !Array.isArray(S.plan.items) || !S.plan.items.length) { saveWorldPlanToVault(g, guide || {}, null); return; }
+            S.plan.items.push({ id: `wa_${Date.now()}`, day: 1, time: '18:30', cat: 'food', name: it.n, note: `${g.name} · ${(it.d || '').slice(0, 70)}`, cost: 0, mapUrl: mapFor(it.n, it.la, it.ln) });
+            persist(); updateHeaderBadges(); showToast(`+ ${it.n}을(를) 현재 일정에 추가했습니다`);
+          };
+        });
+      };
       html = `
-        <div class="card" style="margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-          <span style="font-size:12px;font-weight:800;">🍜 ${esc(g.name)} 평점·리뷰 맛집</span>
+        <div class="card" style="margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:9px 12px;">
+          <span style="font-size:12px;font-weight:800;">🍜 ${esc(g.name)} 맛집 (${fd.length}곳)</span>
           <a class="btn sm primary" href="${isDom ? linkNaverMap(`${g.name} 맛집`) : linkGoogleMap(`${qEn} best restaurants`)}" target="_blank" rel="noopener noreferrer">${isDom ? '네이버지도 맛집 ↗' : '구글맵 맛집 ↗'}</a>
         </div>
-        <div id="liveWorldPlacesFoodSlot"></div>
-        ${loading ? `<div class="wg-skel">🍜 추천 맛집 목록을 불러오는 중입니다…</div>` : (
-          fd.length ? `<div class="wg-poi-list">${fd.map((f, idx) => renderFoodCard(f, idx)).join('')}</div>` : `<div class="notice">${esc(g.name)}의 Wikivoyage 등록 맛집이 아직 없습니다. 위 버튼에서 실시간 평점순 맛집을 확인하세요.</div>`
-        )}
+        ${!loading ? renderFoodFilterBarHtml({ scope: 'world', cityName: isDom ? g.name : (g.en || g.name), isDom, items: wfItems, q: S.detailFoodQ || '', cuisine: S.detailFoodCuisine || 'all', price: S.detailFoodPrice || 'all', sort: S.detailFoodSort || 'rec' }) : ''}
+        <div id="worldFoodListWrap">${wListHtml}</div>
+        <div id="liveWorldPlacesFoodSlot" style="margin-top:10px;"></div>
       `;
     } else {
       html = `
@@ -2700,7 +2719,7 @@
 
     html += `
       <div class="notice" style="margin-top:12px;font-size:10.5px;">
-        ※ <strong>출처:</strong> Wikivoyage (CC BY-SA 4.0${guide?.wv ? ` · ${esc(guide.wv)}` : ''}) · 한국어 위키백과 · Open-Meteo${guide?.live ? ' (실시간 로드)' : ' (사전 수집 샤드)'}.<br>
+        ※ <strong>출처:</strong> Wikivoyage (CC BY-SA 4.0${guide?.wv ? ` · ${esc(guide.wv)}` : ''}) · OpenStreetMap (ODbL) · 한국어 위키백과 · Open-Meteo${guide?.live ? ' (무료 실시간 로드)' : ' (사전 수집 샤드)'}.<br>
         ※ 임의 가격을 생성하지 않으며, 표기된 참고 요금 외 실시간 항공·숙소 최저가는 예약 버튼에서 확인하세요.
       </div>
     `;
@@ -2793,15 +2812,13 @@
         fallbackUrl: linkGoogleFlights(ap, start, end, S.pax),
       };
       hydrateLiveFlightsSlot(wfSlot, wfCtx);
-      const wfBtn = $('#btnWorldFetchFlight');
-      if (wfBtn) wfBtn.onclick = () => hydrateLiveFlightsSlot(wfSlot, wfCtx, { trigger: true, refresh: false });
     }
     bindLiveSlotCommon(bodyEl);
-    bindSingleHotelCheckButtons(bodyEl);
     const wLl = (typeof g.lat === 'number' && typeof g.lng === 'number') ? `@${g.lat},${g.lng},13z` : '';
-    hydrateLivePlacesSlot($('#liveWorldPlacesFoodSlot'), { q: `${g.name} 맛집`, ll: wLl, kind: 'food', cityName: g.name });
-    hydrateLivePlacesSlot($('#liveWorldPlacesSpotSlot'), { q: `${g.name} 가볼만한곳`, ll: wLl, kind: 'spot', cityName: g.name });
-    hydrateLiveEventsSlot($('#liveWorldEventsSlot'), { q: `${g.en || g.name} events festival`, cityName: g.name });
+    bindFoodFilterEvents(bodyEl, 'world');
+    hydrateLivePlacesSlot($('#liveWorldPlacesFoodSlot'), { q: `${g.name} 맛집`, ll: wLl, kind: 'food', cityName: g.name, snapKey: `food:${g.id}` });
+    hydrateLivePlacesSlot($('#liveWorldPlacesSpotSlot'), { q: `${g.name} 가볼만한곳`, ll: wLl, kind: 'spot', cityName: g.name, snapKey: `spot:${g.id}` });
+    hydrateLiveEventsSlot($('#liveWorldEventsSlot'), { q: `${g.en || g.name} events festival`, cityName: g.name, snapKey: `ev:${g.id}` });
     const whSlot = $('#liveWorldHotelSlot');
     if (whSlot) {
       hydrateLiveHotelsSlot(whSlot, {
@@ -3011,6 +3028,11 @@
     domStayTier: 'all',          // all | luxury | value | unique
     domStayTheme: 'all',
     domFoodTier: 'all',          // all | hidden | pick | review
+    detailFoodQ: '',
+    detailFoodCuisine: 'all',
+    detailFoodPrice: 'all',
+    detailFoodArea: 'all',
+    detailFoodSort: 'rec',
     jejuRentalClass: 'small',    // small | mid | large | luxury
     festMode: '2050',            // 2050 | all
     festShowMore: false,         // show TOP 3 festivals by default
@@ -3983,12 +4005,31 @@
 
     openModal('어디로, 언제 떠나시나요?', `
       <div class="field" style="margin-bottom:8px;">
-        <label>통합 검색 (전 세계 69개국 285곳+ · 실시간 도시 · 숙소 · 맛집 · 즐길거리)</label>
-        <input class="input" id="globalSearchInput" type="search" placeholder="예: 미야코지마, 푸꾸옥, 산토리니, 할슈타트, 울릉도, 유럽..." autocomplete="off">
+        <label>통합 검색 (전 세계 285곳+ · 세부 지역 · 맛집 2,000+ · 숙소)</label>
+        <input class="input" id="globalSearchInput" type="search" placeholder="예: 도쿄, 오사카 라멘, 부산 해운대, 제주 흑돼지, 교토, 미슐랭..." autocomplete="off">
+      </div>
+      <div class="sr-scope-bar" id="searchScopeBar">
+        ${[
+          ['all', '전체'],
+          ['region', '📍 지역'],
+          ['food', '🍜 맛집 상세'],
+          ['stay', '🏨 숙소'],
+          ['spot', '⭐ 명소·축제'],
+        ].map(([k, l]) => `<button class="chip ${k === 'all' ? 'brand active' : ''}" type="button" data-sr-scope="${k}">${l}</button>`).join('')}
+      </div>
+      <div class="sr-food-filters" id="srFoodFilters" hidden>
+        <div class="stay-theme-strip" style="margin-bottom:5px;">
+          ${FOOD_CUISINES.map((c) => `<button class="chip ${c.id === 'all' ? 'coral active' : ''}" type="button" data-sr-fc="${c.id}">${c.lbl}</button>`).join('')}
+        </div>
+        <div class="stay-theme-strip" style="margin-bottom:0;">
+          ${[['all', '전체 가격'], ['1', '💰 가성비'], ['2', '🍽 보통'], ['3', '💎 여유']].map(([k, l]) => `<button class="chip ${k === 'all' ? 'brand active' : ''}" type="button" data-sr-fp="${k}">${l}</button>`).join('')}
+          <span style="width:1px;background:var(--line);margin:3px 2px;flex:none;"></span>
+          ${[['rec', '추천순'], ['rating', '평점순'], ['price', '가격순']].map(([k, l]) => `<button class="chip ${k === 'rec' ? 'active' : ''}" type="button" data-sr-fs="${k}">${l}</button>`).join('')}
+        </div>
       </div>
       <div id="searchQuickWrap">
         <div class="sr-quick-chips">
-          ${['미야코지마', '푸꾸옥', '유럽', '발리', '산토리니', '할슈타트', '보라보라', '칸쿤', '울릉도', '오사카', '제주'].map((kw) => `<button class="chip" type="button" data-qchip="${kw}" style="font-size:11px;padding:4px 10px;">${kw}</button>`).join('')}
+          ${['도쿄', '오사카 맛집', '후쿠오카 라멘', '부산 해운대', '제주 흑돼지', '교토 스시', '미야코지마', '푸꾸옥', '신주쿠', '강릉', '미슐랭'].map((kw) => `<button class="chip" type="button" data-qchip="${kw}" style="font-size:11px;padding:4px 10px;">${kw}</button>`).join('')}
         </div>
       </div>
       <div id="globalSearchResults"></div>
@@ -4040,10 +4081,34 @@
     const resEl = $('#globalSearchResults');
     const datePanel = $('#searchDatePanel');
     const quickWrap = $('#searchQuickWrap');
+    const foodFilterBox = $('#srFoodFilters');
+    const srState = { scope: 'all', fc: 'all', fp: 'all', fs: 'rec' };
+    const syncSrFilterUi = (rawQ) => {
+      const showFoodF = srState.scope === 'food' || (srState.scope === 'all' && FOOD_INTENT_RE.test(rawQ || ''));
+      if (foodFilterBox) foodFilterBox.hidden = !showFoodF;
+      document.querySelectorAll('[data-sr-scope]').forEach((b) => {
+        b.className = `chip ${b.dataset.srScope === srState.scope ? 'brand active' : ''}`;
+      });
+      document.querySelectorAll('[data-sr-fc]').forEach((b) => {
+        b.className = `chip ${b.dataset.srFc === srState.fc ? 'coral active' : ''}`;
+      });
+      document.querySelectorAll('[data-sr-fp]').forEach((b) => {
+        b.className = `chip ${b.dataset.srFp === srState.fp ? 'brand active' : ''}`;
+      });
+      document.querySelectorAll('[data-sr-fs]').forEach((b) => {
+        b.className = `chip ${b.dataset.srFs === srState.fs ? 'active' : ''}`;
+      });
+    };
+    const parseNumRating = (r) => {
+      const m = String(r || '').match(/[0-9]+(?:\.[0-9]+)?/);
+      return m ? Number(m[0]) : 0;
+    };
     const runSearch = () => {
       const rawQ = inp.value.trim();
       const q = rawQ.toLowerCase();
-      if (!q) {
+      syncSrFilterUi(rawQ);
+      const isBrowseFood = srState.scope === 'food';
+      if (!q && !isBrowseFood) {
         resEl.innerHTML = '';
         if (datePanel) datePanel.hidden = false;
         if (quickWrap) quickWrap.hidden = false;
@@ -4052,88 +4117,252 @@
       if (datePanel) datePanel.hidden = true;
       if (quickWrap) quickWrap.hidden = true;
 
+      const parsed = tokenizeSearchQuery(rawQ);
+      const tokens = q ? parsed.tokens : [];
+      const regQ = parsed.coreText || q;
+      const effScope = srState.scope;
       const groups = [
-        { k: 'ovs', title: '✈️ 앱 정밀 추천 도시 (항공·숙소·맛집·교통 완비)', items: [], max: 6 },
-        { k: 'world', title: `🌏 전 세계 대표 여행지 (${WORLD_INDEX.filter((x) => !x.dom).length}곳 · 숙소·맛집·동선·AI PICK)`, items: [], max: 24 },
-        { k: 'dom', title: '🗺 국내 여행지 (정밀 22 + 추가 22)', items: [], max: 14 },
-        { k: 'food', title: '🍜 맛집', items: [], max: 5 },
-        { k: 'spot', title: '⭐ 즐길거리 · 축제', items: [], max: 5 },
-        { k: 'stay', title: '🏨 숙소', items: [], max: 4 },
+        { k: 'sub', title: '📍 세부 지역 · 동네 (선택 시 숙소·맛집 우선 표시)', items: [], max: 8 },
+        { k: 'ovs', title: '✈️ 해외 추천 도시 (선택 시 숙소·맛집 즉시 표시)', items: [], max: 8 },
+        { k: 'dom', title: '🗺 국내 여행지 (선택 시 숙소·맛집 즉시 표시)', items: [], max: 16 },
+        { k: 'world', title: `🌏 전 세계 대표 여행지 (${WORLD_INDEX.filter((x) => !x.dom).length}곳 · 숙소·맛집 완비)`, items: [], max: 20 },
+        { k: 'food', title: '🍜 맛집 상세 검색', items: [], max: (effScope === 'food' || parsed.wantFood) ? 30 : 10 },
+        { k: 'stay', title: '🏨 숙소', items: [], max: (effScope === 'stay' || parsed.wantStay) ? 20 : 6 },
+        { k: 'spot', title: '⭐ 즐길거리 · 축제', items: [], max: effScope === 'spot' ? 16 : 5 },
       ];
+      // Promote food or stay group to top when user intent targets it
+      if (effScope === 'food' || parsed.wantFood) {
+        groups.sort((a, b) => (a.k === 'food' ? -1 : b.k === 'food' ? 1 : 0));
+      } else if (effScope === 'stay' || parsed.wantStay) {
+        groups.sort((a, b) => (a.k === 'stay' ? -1 : b.k === 'stay' ? 1 : 0));
+      }
       const byK = Object.fromEntries(groups.map((g) => [g.k, g]));
+      const wantG = (k) => {
+        if (effScope === 'all') return true;
+        if (effScope === 'region') return ['sub', 'ovs', 'dom', 'world'].includes(k);
+        return effScope === k;
+      };
+      const usdKrw = FX.rates.KRW || 1340.71;
 
+      // 0. Sub-regions / neighborhoods
+      if (wantG('sub') && regQ) {
+        for (const [tp, pid, label, aliases] of SUB_REGIONS) {
+          const pName = tp === 'ovs' ? (CLIMATE[pid]?.name || pid) : pid;
+          const pCtry = tp === 'ovs' ? (CLIMATE[pid]?.country || '') : '국내';
+          const blob = `${label} ${aliases} ${pName} ${pCtry}`.toLowerCase();
+          if (matchesSearchTokens(blob, tokens) && (label.toLowerCase().includes(regQ) || aliases.toLowerCase().includes(regQ) || tokens.some((tk) => label.toLowerCase().includes(tk) || aliases.toLowerCase().split(/\s+/).some((a) => a && a.includes(tk))))) {
+            const focusTerms = [label, ...aliases.split(/\s+/).filter((x) => x.length >= 2)];
+            const focusRe = focusTerms.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+            byK.sub.items.push({
+              badge: `${pName} · 세부`,
+              label: `📍 ${label} (${pName})`,
+              sub: `${pCtry} · ${label} 주변 추천 숙소·맛집 우선 보기`,
+              action: () => { closeModal(); openDetail(tp, pid, 'summary', { focusArea: label, focusRe }); },
+            });
+          }
+        }
+      }
+
+      // 1. Overseas core 13 cities + foods + stays + spots
+      const foodCandidates = [];
+      const pushFood = (obj) => {
+        if (srState.fc !== 'all' && obj.cuisine !== srState.fc) return;
+        if (srState.fp !== 'all' && String(obj.tier) !== srState.fp) return;
+        foodCandidates.push(obj);
+      };
       for (const code of OVS_CODES) {
         const c = CLIMATE[code];
         const ap = AIRPORT_MAP[code] || code;
-        if (`${c.name} ${c.country} ${code} ${ap} ${c.tagline}`.toLowerCase().includes(q)) {
-          const fs = getCityFareSummary(code, S.month);
-          byK.ovs.items.push({ badge: '정밀 · 상세', label: `${c.flag} ${c.name} (${c.country})`, sub: WIT[code] || c.tagline, action: () => { closeModal(); openDetail('ovs', code); } });
+        if (wantG('ovs') && regQ && matchesSearchTokens(`${c.name} ${c.country} ${code} ${ap} ${c.tagline} 해외`.toLowerCase(), tokens)) {
+          const hCnt = (OVS_HOTELS[code] || []).length;
+          const fCnt = ((D.ovs_food && D.ovs_food[code]) || []).length;
+          byK.ovs.items.push({
+            badge: `숙소${hCnt}·맛집${fCnt}`,
+            label: `${c.flag} ${c.name} (${c.country})`,
+            sub: `${WIT[code] || c.tagline}`,
+            action: () => { closeModal(); openDetail('ovs', code, 'summary'); },
+          });
         }
-        for (const fd of ((D.ovs_food && D.ovs_food[code]) || [])) {
-          if (`${fd.name} ${fd.local} ${fd.menu} ${fd.area} ${fd.award} ${fd.cat}`.toLowerCase().includes(q)) {
-            byK.food.items.push({ badge: c.name, label: `🍜 ${fd.name}`, sub: `${fd.menu || fd.cat} · ${fd.area || c.name}`, action: () => { closeModal(); openDetail('ovs', code, 'guide'); } });
-          }
-        }
-        for (const sp of (OVS_SPOTS_DATA[code] || [])) {
-          if (`${sp.name} ${sp.cat} ${sp.area} ${sp.desc}`.toLowerCase().includes(q)) {
-            byK.spot.items.push({ badge: c.name, label: `⭐ ${sp.name}`, sub: `${sp.cat} · ${sp.desc}`, action: () => { closeModal(); openDetail('ovs', code, 'act'); } });
-          }
-        }
-      }
-      const curTheme = (typeof WIZ !== 'undefined' && WIZ.theme) || 'relax';
-      const worldHits = [];
-      for (const w of WORLD_INDEX) {
-        if (`${w.name} ${w.en || ''} ${w.ctry} ${w.reg} ${w.ap || ''} ${w.kw || ''} ${w.tag || ''}`.toLowerCase().includes(q)) {
-          const exact = w.name.toLowerCase().startsWith(q) || (w.en || '').toLowerCase().startsWith(q) ? 50 : 0;
-          const thSc = (w.th || [])[0] === curTheme ? 20 : ((w.th || []).includes(curTheme) ? 10 : 0);
-          worldHits.push({ w, sc: exact + thSc });
-        }
-      }
-      worldHits.sort((a, b) => b.sc - a.sc);
-      for (const { w } of worldHits) {
-        if (w.dom) {
-          byK.dom.items.push({ isWorld: true, badge: '국내 확장', label: `📍 ${w.name}`, sub: w.tag, action: () => openGlobalCityModal(w, { fromWiz: false }) });
-        } else {
-          byK.world.items.push({ isWorld: true, badge: w.ap ? `${w.ap} · 가이드` : '가이드', label: `${w.flag} ${w.name} (${w.ctry})`, sub: w.tag, action: () => openGlobalCityModal(w, { fromWiz: false }) });
-        }
-      }
-      for (const dk of getAllDomesticKeys()) {
-        const meta = DOM_META[dk] || { tag: '' };
-        if (`${dk} ${meta.tag} ${meta.badge || ''} 국내 한국`.toLowerCase().includes(q)) {
-          byK.dom.items.push({ badge: meta.badge || '국내', label: `📍 ${dk}`, sub: WIT[dk] || meta.tag, action: () => { closeModal(); openDetail('dom', dk); } });
-        }
-        for (const sp of getDomesticSpots(dk)) {
-          if (`${sp.t} ${sp.cat || ''} ${sp.d || ''}`.toLowerCase().includes(q)) {
-            byK.spot.items.push({ badge: dk, label: `⭐ ${sp.t}`, sub: sp.d || `${dk} 즐길거리`, action: () => { closeModal(); openDetail('dom', dk, 'act'); } });
-          }
-        }
-        for (const st of getDomesticStays(dk)) {
-          if ((st.name || '').toLowerCase().includes(q)) {
-            byK.stay.items.push({ badge: fmtMan(st.price) || '숙소', label: st.name, sub: `${dk} · ★${st.rating || '-'}`, action: () => { closeModal(); openDetail('dom', dk, 'stay'); } });
-          }
-        }
-        const curSt = getDomesticStayCurated(dk);
-        for (const [tier, lbl] of [['luxury', '고오오급'], ['unique', '이색']]) {
-          for (const st of (curSt[tier] || [])) {
-            if (`${st.name} ${st.area} ${st.desc}`.toLowerCase().includes(q)) {
-              byK.stay.items.push({ badge: lbl, label: st.name, sub: `${dk} · ${st.area}`, action: () => { closeModal(); S.domStayTier = tier; openDetail('dom', dk, 'stay'); } });
+        if (wantG('food')) {
+          for (const fd of ((D.ovs_food && D.ovs_food[code]) || [])) {
+            const blob = `${c.name} ${c.country} ${code} ${fd.name} ${fd.local || ''} ${fd.menu || ''} ${fd.area || ''} ${fd.award || ''} ${fd.cat || ''} ${fd.tip || ''}`.toLowerCase();
+            if (!tokens.length || matchesSearchTokens(blob, tokens)) {
+              const cuisine = inferFoodCuisine(fd);
+              const tier = classifyFoodTier(fd);
+              const rt = parseNumRating(fd.rating);
+              const isMich = (fd.award || '').includes('미슐랭');
+              pushFood({
+                cuisine, tier, rt, sc: (isMich ? 30 : 0) + rt * 5 + 10,
+                badge: `${c.name}${fd.area ? `·${fd.area.split('·')[0].trim().slice(0, 6)}` : ''}`,
+                label: `🍜 ${fd.name}${isMich ? ' ⭐' : ''}`,
+                sub: `${[FOOD_CUISINE_MAP.get(cuisine), rt ? `★${fd.rating}` : '', fd.award || '', `인당 ${getMealCostRange('ovs', code, tier)}`].filter(Boolean).join(' · ')} — ${(fd.menu || fd.cat || '').slice(0, 48)}`,
+                action: () => { closeModal(); openDetail('ovs', code, 'guide', { hiFood: fd.name }); },
+              });
             }
           }
         }
-        for (const cf of getDomesticFoodCurated(dk)) {
-          if (`${cf.name} ${cf.menu} ${cf.badge} ${cf.area}`.toLowerCase().includes(q)) {
-            byK.food.items.push({ badge: dk, label: `🍽 ${cf.name}`, sub: `${cf.menu} · ${cf.area}`, action: () => { closeModal(); openDetail('dom', dk, 'food'); } });
+        if (wantG('stay') && tokens.length) {
+          for (const h of (OVS_HOTELS[code] || [])) {
+            const blob = `${c.name} ${c.country} ${h.name || ''} ${h.type || ''}`.toLowerCase();
+            if (matchesSearchTokens(blob, tokens)) {
+              const pn = h.min_usd ? Math.round((h.min_usd * usdKrw) / 100) * 100 : 0;
+              byK.stay.items.push({
+                badge: pn ? `약 ${fmtMan(pn)}` : c.name,
+                label: `🏨 ${h.name}`,
+                sub: `${c.name} · ${h.type || '호텔'}${h.rating ? ` · ★${h.rating}` : ''}`,
+                action: () => { closeModal(); openDetail('ovs', code, 'stay'); },
+              });
+            }
           }
         }
-        for (const fd of getDomesticFoods(dk)) {
-          if ((fd.place?.title || '').toLowerCase().includes(q) || (fd.keyword || '').toLowerCase().includes(q)) {
-            byK.food.items.push({ badge: dk, label: `🍽 ${fd.place.title}`, sub: `${fd.keyword || fd.place.category || ''} · ${dk}`, action: () => { closeModal(); openDetail('dom', dk, 'food'); } });
+        if (wantG('spot') && tokens.length) {
+          for (const sp of (OVS_SPOTS_DATA[code] || [])) {
+            if (matchesSearchTokens(`${c.name} ${sp.name} ${sp.cat} ${sp.area} ${sp.desc}`.toLowerCase(), tokens)) {
+              byK.spot.items.push({ badge: c.name, label: `⭐ ${sp.name}`, sub: `${sp.cat} · ${sp.desc}`, action: () => { closeModal(); openDetail('ovs', code, 'act'); } });
+            }
           }
         }
       }
-      for (const f of getDomesticFestivals('', S.month)) {
-        if ((f.t || '').toLowerCase().includes(q) || (f.a || '').toLowerCase().includes(q)) {
-          byK.spot.items.push({ badge: '축제', label: `🎉 ${f.t}`, sub: `${f.s} ~ ${f.e} · ${f.a}`, action: () => { openFestivalDetail(f); } });
+
+      // 2. Domestic core 22 regions + foods + stays + spots
+      for (const dk of getAllDomesticKeys()) {
+        const meta = DOM_META[dk] || { tag: '' };
+        if (wantG('dom') && regQ && matchesSearchTokens(`${dk} ${meta.tag} ${meta.badge || ''} 국내 한국`.toLowerCase(), tokens)) {
+          const curSt = getDomesticStayCurated(dk);
+          const extSt = getDomesticThemedExtras(dk);
+          const sCnt = getDomesticStays(dk).length + (curSt.luxury?.length || 0) + (curSt.unique?.length || 0) + extSt.all.length;
+          const fCnt = getDomesticFoods(dk).length + getDomesticFoodCurated(dk).length;
+          byK.dom.items.push({
+            badge: `숙소${sCnt}·맛집${fCnt}`,
+            label: `📍 ${dk}`,
+            sub: WIT[dk] || meta.tag,
+            action: () => { closeModal(); openDetail('dom', dk, 'summary'); },
+          });
+        }
+        if (wantG('spot') && tokens.length) {
+          for (const sp of getDomesticSpots(dk)) {
+            if (matchesSearchTokens(`${dk} ${sp.t} ${sp.cat || ''} ${sp.d || ''}`.toLowerCase(), tokens)) {
+              byK.spot.items.push({ badge: dk, label: `⭐ ${sp.t}`, sub: sp.d || `${dk} 즐길거리`, action: () => { closeModal(); openDetail('dom', dk, 'act'); } });
+            }
+          }
+        }
+        if (wantG('stay') && tokens.length) {
+          for (const st of getDomesticStays(dk)) {
+            if (matchesSearchTokens(`${dk} ${st.name || ''} ${st.loc || ''}`.toLowerCase(), tokens)) {
+              byK.stay.items.push({ badge: fmtMan(st.price) || '숙소', label: `🏨 ${st.name}`, sub: `${dk} · ★${st.rating || '-'}`, action: () => { closeModal(); openDetail('dom', dk, 'stay'); } });
+            }
+          }
+          const curSt = getDomesticStayCurated(dk);
+          for (const [tier, lbl] of [['luxury', '고오오급'], ['unique', '이색']]) {
+            for (const st of (curSt[tier] || [])) {
+              if (matchesSearchTokens(`${dk} ${st.name} ${st.area} ${st.desc}`.toLowerCase(), tokens)) {
+                byK.stay.items.push({ badge: lbl, label: `🏨 ${st.name}`, sub: `${dk} · ${st.area}`, action: () => { closeModal(); S.domStayTier = tier; openDetail('dom', dk, 'stay'); } });
+              }
+            }
+          }
+          for (const st of getDomesticThemedExtras(dk).all) {
+            if (matchesSearchTokens(`${dk} ${st.name} ${st.loc || ''} ${st.type || ''}`.toLowerCase(), tokens)) {
+              byK.stay.items.push({ badge: st.price ? `약 ${fmtMan(st.price)}` : dk, label: `🏨 ${st.name}`, sub: `${dk} · ${st.loc || st.type || '숙소'}`, action: () => { closeModal(); openDetail('dom', dk, 'stay'); } });
+            }
+          }
+        }
+        if (wantG('food')) {
+          for (const cf of getDomesticFoodCurated(dk)) {
+            const blob = `${dk} 국내 ${cf.name} ${cf.menu} ${cf.badge} ${cf.area} ${cf.tip || ''}`.toLowerCase();
+            if (!tokens.length || matchesSearchTokens(blob, tokens)) {
+              const cuisine = inferFoodCuisine(cf);
+              const tier = classifyFoodTier(cf);
+              pushFood({
+                cuisine, tier, rt: 4.5, sc: cf.kind === 'hidden' ? 28 : 26,
+                badge: dk,
+                label: `${cf.kind === 'hidden' ? '💎' : '🔥'} ${cf.name}`,
+                sub: `${[FOOD_CUISINE_MAP.get(cuisine), cf.badge, `인당 ${getMealCostRange('dom', dk, tier)}`].filter(Boolean).join(' · ')} — ${(cf.menu || '').slice(0, 44)}`,
+                action: () => { closeModal(); openDetail('dom', dk, 'food', { hiFood: cf.name }); },
+              });
+            }
+          }
+          for (const fd of getDomesticFoods(dk)) {
+            const p = fd.place || {};
+            const st = fd.stats || {};
+            const blob = `${dk} 국내 ${p.title || ''} ${fd.keyword || ''} ${p.category || ''} ${p.road_address || ''}`.toLowerCase();
+            if (!tokens.length || matchesSearchTokens(blob, tokens)) {
+              const cuisine = inferFoodCuisine({ name: p.title, category: p.category, keyword: fd.keyword });
+              const tier = st.price_median ? (st.price_median >= 28000 ? 3 : (st.price_median <= 14000 ? 1 : 2)) : classifyFoodTier({ name: p.title, menu: fd.keyword || p.category });
+              const rt = st.score10 ? Number(st.score10) / 2 : 0;
+              pushFood({
+                cuisine, tier, rt, sc: (st.score10 || 0) * 3 + 4,
+                badge: dk,
+                label: `🍽 ${p.title}`,
+                sub: `${[FOOD_CUISINE_MAP.get(cuisine), st.score10 ? `${st.score10}/10` : '', st.price_median ? `평균 ${fmtWon(st.price_median)}` : `인당 ${getMealCostRange('dom', dk, tier)}`, p.category || fd.keyword || ''].filter(Boolean).join(' · ')}`,
+                action: () => { closeModal(); openDetail('dom', dk, 'food', { hiFood: p.title }); },
+              });
+            }
+          }
+        }
+      }
+
+      // 3. World catalog 250 cities
+      if ((wantG('world') || wantG('dom')) && regQ) {
+        const curTheme = (typeof WIZ !== 'undefined' && WIZ.theme) || 'relax';
+        const worldHits = [];
+        for (const w of WORLD_INDEX) {
+          const blob = `${w.name} ${w.en || ''} ${w.ctry} ${w.reg} ${w.ap || ''} ${w.kw || ''} ${w.tag || ''} ${w.dom ? '국내 한국' : '해외'}`.toLowerCase();
+          if (matchesSearchTokens(blob, tokens)) {
+            const exact = w.name.toLowerCase().startsWith(regQ) || (w.en || '').toLowerCase().startsWith(regQ) ? 50 : 0;
+            const thSc = (w.th || [])[0] === curTheme ? 20 : ((w.th || []).includes(curTheme) ? 10 : 0);
+            worldHits.push({ w, sc: exact + thSc });
+          }
+        }
+        worldHits.sort((a, b) => b.sc - a.sc);
+        for (const { w } of worldHits) {
+          if (w.dom && wantG('dom')) {
+            byK.dom.items.push({ isWorld: true, badge: '국내 확장', label: `📍 ${w.name}`, sub: `${w.tag} · 숙소·맛집`, action: () => openGlobalCityModal(w, { fromWiz: false }) });
+          } else if (!w.dom && wantG('world')) {
+            byK.world.items.push({ isWorld: true, badge: w.ap ? `${w.ap} · 숙소·맛집` : '숙소·맛집', label: `${w.flag} ${w.name} (${w.ctry})`, sub: w.tag, action: () => openGlobalCityModal(w, { fromWiz: false }) });
+          }
+        }
+      }
+
+      // 4. World food compact index (1,925 restaurants across 250 cities)
+      if (wantG('food') && Array.isArray(_worldFoodIdx) && _worldFoodIdx.length && (tokens.length || srState.fc !== 'all' || srState.fp !== 'all')) {
+        for (const row of _worldFoodIdx) {
+          const [cid, name, alt, tChar, desc] = row;
+          const w = WORLD_BY_ID.get(cid);
+          if (!w) continue;
+          const blob = `${w.name} ${w.en || ''} ${w.ctry || ''} ${name} ${alt} ${desc}`.toLowerCase();
+          if (!tokens.length || matchesSearchTokens(blob, tokens)) {
+            const cuisine = inferFoodCuisine({ n: name, a: alt, d: desc });
+            const tier = tChar === 'L' ? 3 : (tChar === 'V' ? 1 : 2);
+            pushFood({
+              cuisine, tier, rt: 0, sc: 6 + (desc ? 2 : 0),
+              badge: w.name,
+              label: `🍽 ${name}`,
+              sub: `${[FOOD_CUISINE_MAP.get(cuisine), w.ctry || '', tier === 3 ? '💎 여유' : (tier === 1 ? '💰 가성비' : '🍽 보통')].filter(Boolean).join(' · ')}${desc ? ` — ${desc}` : ''}`,
+              action: () => openGlobalCityModal(w, { fromWiz: false, subtab: 'food', hiFood: name }),
+            });
+          }
+        }
+      }
+
+      // Sort & deduplicate food candidates
+      if (foodCandidates.length) {
+        if (srState.fs === 'rating') foodCandidates.sort((a, b) => b.rt - a.rt || b.sc - a.sc);
+        else if (srState.fs === 'price') foodCandidates.sort((a, b) => a.tier - b.tier || b.sc - a.sc);
+        else foodCandidates.sort((a, b) => b.sc - a.sc);
+        const seenF = new Set();
+        for (const fc of foodCandidates) {
+          const fk = `${fc.badge}:${fc.label}`.toLowerCase();
+          if (seenF.has(fk)) continue;
+          seenF.add(fk);
+          byK.food.items.push(fc);
+        }
+      }
+
+      if (wantG('spot') && tokens.length) {
+        for (const f of getDomesticFestivals('', S.month)) {
+          if (matchesSearchTokens(`${f.t || ''} ${f.a || ''} 축제`.toLowerCase(), tokens)) {
+            byK.spot.items.push({ badge: '축제', label: `🎉 ${f.t}`, sub: `${f.s} ~ ${f.e} · ${f.a}`, action: () => { openFestivalDetail(f); } });
+          }
         }
       }
 
@@ -4163,10 +4392,22 @@
         }
         html += `</div></div>`;
       }
+      // 0-credit external detailed map link when searching for food
+      if (rawQ && (effScope === 'food' || parsed.wantFood || FOOD_INTENT_RE.test(rawQ))) {
+        const isKoDom = getAllDomesticKeys().some((k) => rawQ.includes(k)) || SUB_REGIONS.some(([tp, , lbl]) => tp === 'dom' && rawQ.includes(lbl));
+        html += `
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
+            <a class="btn sm soft" style="flex:1;justify-content:center;" href="${linkNaverMap(rawQ.includes('맛집') ? rawQ : `${rawQ} 맛집`)}" target="_blank" rel="noopener noreferrer">🗺 네이버지도 “${esc(rawQ)}” ↗</a>
+            <a class="btn sm ${isKoDom ? '' : 'primary'}" style="flex:1;justify-content:center;" href="${linkGoogleMap(rawQ.includes('맛집') ? rawQ : `${rawQ} best restaurants`)}" target="_blank" rel="noopener noreferrer">🌐 구글맵 “${esc(rawQ)}” ↗</a>
+          </div>
+        `;
+      }
       // Live Open-Meteo global geocoding slot (populated asynchronously for any place on Earth)
       html += `<div id="liveGeoResults"></div>`;
       // Always provide live global fallback for any city/island not already matched by exact name
-      const hasExactCity = Boolean(findWorldByName(rawQ, '')) || OVS_CODES.some((c) => (CLIMATE[c]?.name || '').toLowerCase() === q) || getAllDomesticKeys().some((k) => k.toLowerCase() === q);
+      const isFoodDishQ = parsed.wantFood || (FOOD_INTENT_RE.test(rawQ) && (byK.food.items.length > 0 || tokens.length >= 2));
+      const isStayDishQ = parsed.wantStay || (STAY_INTENT_RE.test(rawQ) && (byK.stay.items.length > 0 || tokens.length >= 2));
+      const hasExactCity = !rawQ || effScope === 'food' || effScope === 'stay' || effScope === 'spot' || isFoodDishQ || isStayDishQ || Boolean(findWorldByName(regQ, '')) || OVS_CODES.some((c) => (CLIMATE[c]?.name || '').toLowerCase() === regQ) || getAllDomesticKeys().some((k) => k.toLowerCase() === regQ) || SUB_REGIONS.some(([, pid, lbl]) => regQ === lbl.toLowerCase() || (regQ.includes(lbl.toLowerCase()) && regQ.includes((CLIMATE[pid]?.name || pid).toLowerCase())));
       if (!hasExactCity) {
         const fbIdx = flatActions.length;
         flatActions.push(() => openGlobalCityModal({ id: `dyn:${rawQ}`, ap: '', name: rawQ, en: rawQ, ctry: '', flag: '🌐', tag: `'${rawQ}' 실시간 숙소·맛집·동선·AI PICK` }, { fromWiz: false }));
@@ -4187,11 +4428,11 @@
       resEl.querySelectorAll('[data-hit]').forEach((btn) => {
         btn.onclick = () => flatActions[Number(btn.dataset.hit)]();
       });
-      if (rawQ.length >= 2) {
+      if (rawQ.length >= 2 && (effScope === 'all' || effScope === 'region') && !isFoodDishQ && !isStayDishQ) {
         const mySeq = (inp._geoSeq = (inp._geoSeq || 0) + 1);
         clearTimeout(inp._geoTimer);
         inp._geoTimer = setTimeout(async () => {
-          const hits = await searchGlobalGeo(rawQ);
+          const hits = await searchGlobalGeo(regQ || rawQ);
           if (inp._geoSeq !== mySeq) return;
           const slot = $('#liveGeoResults');
           if (!slot || !hits.length) return;
@@ -4223,6 +4464,23 @@
       }
     };
     inp.addEventListener('input', runSearch);
+    $('#modalBody').querySelectorAll('[data-sr-scope]').forEach((b) => {
+      b.onclick = () => { srState.scope = b.dataset.srScope; runSearch(); };
+    });
+    $('#modalBody').querySelectorAll('[data-sr-fc]').forEach((b) => {
+      b.onclick = () => { srState.fc = b.dataset.srFc; runSearch(); };
+    });
+    $('#modalBody').querySelectorAll('[data-sr-fp]').forEach((b) => {
+      b.onclick = () => { srState.fp = b.dataset.srFp; runSearch(); };
+    });
+    $('#modalBody').querySelectorAll('[data-sr-fs]').forEach((b) => {
+      b.onclick = () => { srState.fs = b.dataset.srFs; runSearch(); };
+    });
+    if (!_worldFoodIdx) {
+      loadWorldFoodIndex().then(() => {
+        if (document.body.contains(inp) && (inp.value.trim() || srState.scope === 'food')) runSearch();
+      });
+    }
     $('#modalBody').querySelectorAll('[data-qchip]').forEach((b) => {
       b.onclick = () => { inp.value = b.dataset.qchip; runSearch(); inp.focus(); };
     });
@@ -6578,67 +6836,24 @@
       </div>
 
       ${(() => {
-        let lpSaved = '';
-        try { lpSaved = normProxyUrl(localStorage.getItem(LIVE_PROXY_LS) || ''); } catch (_) {}
-        const lpUrl = getLiveProxyUrl();
-        const lpIsDef = Boolean(lpUrl && !lpSaved);
-        const lpAuto = isLiveAutoEnabled();
-        const lpTtl = getLiveTtlHours();
-        const lpRd = getLiveResetDay();
-        const lpCnt = getLiveCacheCount();
+        const sm = SERP_SNAP.meta || {};
         return `
           <div class="sec-head">
-            <h2 class="sec-title">⚡ 실시간 가격 API (SerpApi 연동)</h2>
+            <h2 class="sec-title">🤖 자동 데이터 수집 현황 (읽기 전용)</h2>
           </div>
           <div class="card" id="liveProxyCard" style="margin-bottom:10px;border-color:color-mix(in srgb, #10b981 36%, var(--line));">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
-              <strong style="font-size:13.5px;">항공·숙소 실시간 요금 · 월 250회 절약</strong>
-              <span style="display:flex;gap:4px;align-items:center;">
-                <span class="badge brand" id="liveProxyModeBadge" style="font-size:9.8px;">${lpAuto ? '⚡ 자동 (한도내)' : '🛡️ 스마트 절약'}</span>
-                <span class="badge ${lpUrl ? 'good' : ''}" id="liveProxyStatus">${lpUrl ? (lpIsDef ? '🟢 연결됨 (기본)' : '🟢 연결됨') : '⚪ 미연결'}</span>
-              </span>
+              <strong style="font-size:13.5px;">시스템 정기 자동 갱신 · 수동 차감 없음</strong>
+              <span class="badge good" id="liveProxyModeBadge" style="font-size:9.8px;">🛡️ 자동 전용</span>
             </div>
             <div id="liveProxyQuota" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--surface-pill);border:1px solid var(--line);font-size:11px;line-height:1.4;">
-              ${lpUrl ? '⏳ 잔여량 확인 중…' : '미연결 상태에서는 마지막 확인가와 예약 링크로 표시됩니다.'}
+              ${renderLiveQuotaHtml(getLivePace())}
             </div>
-            <div class="lp-pace-grid">
-              <div class="field" style="gap:3px;">
-                <label style="font-size:10.2px;color:var(--muted);font-weight:700;">캐시 보관 시간 (재열람 0회)</label>
-                <select class="select" id="selLiveTtl" style="font-size:11.5px;padding:6px 8px;">
-                  <option value="1" ${lpTtl === 1 ? 'selected' : ''}>1시간 (민감)</option>
-                  <option value="6" ${lpTtl === 6 ? 'selected' : ''}>6시간 (추천)</option>
-                  <option value="12" ${lpTtl === 12 ? 'selected' : ''}>12시간 (절약)</option>
-                  <option value="24" ${lpTtl === 24 ? 'selected' : ''}>24시간 (초절약)</option>
-                </select>
-              </div>
-              <div class="field" style="gap:3px;">
-                <label style="font-size:10.2px;color:var(--muted);font-weight:700;">SerpApi 월 갱신일 (가입일)</label>
-                <select class="select" id="selLiveResetDay" style="font-size:11.5px;padding:6px 8px;">
-                  <option value="0" ${lpRd === 0 ? 'selected' : ''}>자동 · 30일 (일 8회)</option>
-                  ${Array.from({ length: 28 }, (_, i) => `<option value="${i + 1}" ${lpRd === i + 1 ? 'selected' : ''}>매월 ${i + 1}일</option>`).join('')}
-                </select>
-              </div>
+            <div style="margin-top:8px;font-size:10.8px;color:var(--ink-2);line-height:1.55;">
+              • <strong>SerpApi 자동 배치:</strong> ${esc(sm.schedule || '매일 07:13 KST 자동 (일 최대 7회 · 비상 예비 10회 보호)')}<br>
+              • <strong>무료 자동 수집 (0회 차감):</strong> Xotelo 숙소·환율·공휴일(매일 07:13) · 땡처리 항공권(1일 4회) · 날씨/미세먼지/바다(실시간) · Wikivoyage/OSM/지도<br>
+              • <strong>차감 방지:</strong> 앱 내 모든 수동 조회·새로고침·OTA비교·후기 호출 메뉴를 제거해 누가 둘러봐도 추가 횟수가 차감되지 않습니다.
             </div>
-            <label style="display:flex;align-items:flex-start;gap:7px;margin-top:9px;font-size:11.5px;cursor:pointer;line-height:1.35;">
-              <input type="checkbox" id="chkLiveAuto" style="margin-top:2px;" ${lpAuto ? 'checked' : ''}>
-              <span>도시를 열 때 자동 조회 <span style="font-size:10px;color:var(--muted);">(끄면 관심 도시에서만 1탭 조회 · 켜도 일 권장량 초과/잔여 ${LIVE_RESERVE}회 이하 시 자동 차단)</span></span>
-            </label>
-            <div style="margin-top:8px;">
-              <input class="input" id="inpLiveProxy" type="url" placeholder="https://travel-guide-live.xxxx.workers.dev" value="${esc(lpUrl)}" autocomplete="off" spellcheck="false" style="font-size:11.5px;">
-            </div>
-            <div class="lp-cfg-row">
-              <button class="btn sm primary" id="btnSaveLiveProxy" type="button">저장 & 연결 테스트</button>
-              <button class="btn sm" id="btnClearLiveProxy" type="button" ${lpSaved ? '' : 'hidden'}>해제</button>
-              <button class="btn sm" id="btnClearLiveCache" type="button">캐시 비우기 (${lpCnt}건)</button>
-            </div>
-            <details style="margin-top:8px;font-size:10.8px;color:var(--ink-2);line-height:1.5;">
-              <summary style="cursor:pointer;font-weight:800;color:var(--brand);">📖 250회 절약 기준 · 연결 가이드</summary>
-              <div style="margin-top:6px;padding-left:2px;">
-                • <strong>배분:</strong> 250회 = <strong>일 8회 × 30일 (240회) + 실제 예약일 비상 예비 10회</strong> (미사용 횟수는 다음 달 이월되지 않으며, SerpApi 무료 플랜은 <strong>가입일 기준 매월 갱신</strong>됩니다.)<br>
-                • <strong>중복 방지:</strong> 기본 수동 1탭 조회(날짜 변경 중 0회 차감) · 항공/숙소 개별 조회 · 기기 6시간 캐시 · 10분 이내 🔄 재조회 확인 창 · 친구와 Worker 공유 캐시 자동 활용.<br>
-                • <strong>Worker 연결:</strong> <code>serpapi.com</code> 무료 가입 → Cloudflare Worker에 <code>worker/index.js</code> 배포 → Secret <code>SERPAPI_KEY</code> 등록 후 주소 입력.
-              </div>
-            </details>
           </div>
         `;
       })()}
@@ -6647,11 +6862,11 @@
         <h2 class="sec-title">📊 데이터 출처 및 수집 시각</h2>
       </div>
       <div class="notice">
-        <div><strong>앱 버전:</strong> v5.3 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
+        <div><strong>앱 버전:</strong> v5.4 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
         <div style="margin-top:4px;"><strong>원칙:</strong> 검증·수집된 가격과 공시 통계만 표시하며, 미수집 항목은 추정·보간하지 않고 '가격 미확인'으로 표기합니다.</div>
         <div style="margin-top:6px;">
           • <strong>데이터 수집 시각:</strong> ${esc(D.meta?.at || '확인 불가')} ${liveApplied ? '(live.js 최신 자동갱신 적용됨)' : '(내장 검증 데이터 기준)'}<br>
-          • <strong>실시간 여행 API 7종 (SerpApi):</strong> Google Flights · Google Hotels · 호텔 OTA 비교 · Google Travel Explore(1회 20~40도시) · Google Maps(맛집·명소) · Google Events(축제·공연) · Google Maps 익명 후기 — 개인 Cloudflare Worker 프록시 경유, API 키는 Secret에만 보관, 스마트 절약(기본 수동 1탭 · 6~24시간 캐시 · 일 권장 페이스)<br>
+          • <strong>SerpApi 정기 스냅샷:</strong> GitHub Actions 매일 07:13 KST 자동 수집(일 최대 7회 · 비상 예비 10회 보호 · 브라우저 수동 차감 0회, API 키는 Cloudflare Worker Secret에만 보관)<br>
           • <strong>전 세계 250개 확장 여행지 · 실시간 검색:</strong> Wikivoyage (CC BY-SA 4.0) · 한국어 위키백과 · Open-Meteo Geocoding (69개국 228개 해외 + 22개 국내 추가, 숙소·맛집·명소·좌표 기반 최적 동선)<br>
           • <strong>땡처리 · 공동구매 항공권:</strong> 땡처리닷컴 공개 블록·공동구매 좌석 (${esc(TTANG_DATA.meta?.at || '수집 대기')}, 잔여석 1석↑ 블록·왕복 총액만 수집, 1일 4회 자동 갱신) + 주요 여행사 10곳 바로가기<br>
           • <strong>해외 운임:</strong> 아비아세일즈 캐시 (ICN 출발 직항 1인 왕복 최저가, 실제 예약가와 차이 가능)<br>
@@ -6688,6 +6903,11 @@
     S.domStayTheme = 'all';
     S.domFoodTier = 'all';
     S.worldStayTier = 'all';
+    S.detailFoodQ = '';
+    S.detailFoodCuisine = 'all';
+    S.detailFoodPrice = 'all';
+    S.detailFoodArea = 'all';
+    S.detailFoodSort = 'rec';
     if (type === 'ovs' && S.date && MONTHS.includes(S.date.slice(0, 7))) {
       S.month = S.date.slice(0, 7);
     }
@@ -6699,6 +6919,9 @@
       subtab: subtab || (type === 'ovs' ? 'flight' : (type === 'world' ? 'overview' : 'stay')),
       worldObj: opts.worldObj || null,
       fromWiz: !!opts.fromWiz,
+      focusArea: opts.focusArea || '',
+      focusRe: opts.focusRe || '',
+      hiFood: opts.hiFood || '',
     };
     try { history.pushState({ detail: { type, id, subtab: S.detail.subtab, seq } }, ''); } catch (_) {}
     renderDetail();
@@ -6786,6 +7009,7 @@
       const ovsHotelCnt = ((OVS_HOTELS && OVS_HOTELS[id]) || []).length;
       const ovsSpotCnt = (OVS_SPOTS_DATA[id] || []).length;
       const tabs = [
+        { k: 'summary', l: '📋 한눈에' },
         { k: 'flight', l: '✈ 항공권' },
         { k: 'act', l: `⭐ 즐길거리 (${ovsSpotCnt})` },
         { k: 'stay', l: `🏨 숙소 3종 (${ovsHotelCnt})` },
@@ -6794,7 +7018,8 @@
       ];
       tabsEl.innerHTML = tabs.map((t) => `<button class="subtab ${subtab === t.k ? 'active' : ''}" data-subtab="${t.k}" type="button">${t.l}</button>`).join('');
 
-      if (subtab === 'flight') bodyEl.innerHTML = renderOvsFlightTab(id, c, fs);
+      if (subtab === 'summary') bodyEl.innerHTML = renderOvsSummaryTab(id, c, fs, S.detail.focusArea, S.detail.focusRe);
+      else if (subtab === 'flight') bodyEl.innerHTML = renderOvsFlightTab(id, c, fs);
       else if (subtab === 'act') bodyEl.innerHTML = renderOvsActTab(id, c);
       else if (subtab === 'climate') {
         bodyEl.innerHTML = renderOvsClimateTab(id, c);
@@ -6825,8 +7050,6 @@
             fallbackUrl: linkGoogleFlights(id, lf.dataset.d1, lf.dataset.d2),
           };
           hydrateLiveFlightsSlot(lf, lfCtx);
-          const fBtn = $('#btnOvsFetchFlight');
-          if (fBtn) fBtn.onclick = () => hydrateLiveFlightsSlot(lf, lfCtx, { trigger: true, refresh: false });
         }
       } else if (subtab === 'stay') {
         const lh = $('#liveHotelSlot');
@@ -6845,14 +7068,14 @@
             matchRoot: bodyEl,
           });
         }
-        bindSingleHotelCheckButtons(bodyEl);
       } else if (subtab === 'act') {
         const ll = (typeof c.lat === 'number' && typeof c.lng === 'number') ? `@${c.lat},${c.lng},13z` : '';
-        hydrateLivePlacesSlot($('#liveOvsPlacesSpotSlot'), { q: `${c.name} 관광 명소`, ll, kind: 'spot', cityName: c.name });
-        hydrateLiveEventsSlot($('#liveOvsEventsSlot'), { q: `${c.name} ${c.country || ''} 축제 공연 행사`, cityName: c.name });
+        hydrateLivePlacesSlot($('#liveOvsPlacesSpotSlot'), { q: `${c.name} 관광 명소`, ll, kind: 'spot', cityName: c.name, snapKey: `spot:${id}` });
+        hydrateLiveEventsSlot($('#liveOvsEventsSlot'), { q: `${c.name} ${c.country || ''} 축제 공연 행사`, cityName: c.name, snapKey: `ev:${id}` });
       } else if (subtab === 'guide') {
+        bindFoodFilterEvents(bodyEl, 'ovs');
         const ll = (typeof c.lat === 'number' && typeof c.lng === 'number') ? `@${c.lat},${c.lng},13z` : '';
-        hydrateLivePlacesSlot($('#liveOvsPlacesFoodSlot'), { q: `${c.name} 맛집`, ll, kind: 'food', cityName: c.name });
+        hydrateLivePlacesSlot($('#liveOvsPlacesFoodSlot'), { q: `${c.name} 맛집`, ll, kind: 'food', cityName: c.name, snapKey: `food:${id}` });
       }
     } else {
       const meta = DOM_META[id] || { tag: '국내 여행지', theme: ['#f43f5e', '#fb7185'], badge: '국내' };
@@ -6898,6 +7121,7 @@
       const totalFoodCnt = foods.length + getDomesticFoodCurated(id).length;
       const domSpots = getDomesticSpots(id);
       const tabs = [
+        { k: 'summary', l: '📋 한눈에' },
         { k: 'stay', l: `🏨 숙소 3종 (${totalStayCnt})` },
         { k: 'food', l: `🍽 맛집 (${totalFoodCnt})` },
         { k: 'act', l: `⭐ 즐길거리 (${domSpots.length})` },
@@ -6909,7 +7133,8 @@
       if (activeDomTab !== subtab) S.detail.subtab = activeDomTab;
       tabsEl.innerHTML = tabs.map((t) => `<button class="subtab ${activeDomTab === t.k ? 'active' : ''}" data-subtab="${t.k}" type="button">${t.l}</button>`).join('');
 
-      if (activeDomTab === 'stay') bodyEl.innerHTML = renderDomStayTab(id, stays);
+      if (activeDomTab === 'summary') bodyEl.innerHTML = renderDomSummaryTab(id, stays, foods, S.detail.focusArea, S.detail.focusRe);
+      else if (activeDomTab === 'stay') bodyEl.innerHTML = renderDomStayTab(id, stays);
       else if (activeDomTab === 'food') bodyEl.innerHTML = renderDomFoodTab(id, foods);
       else if (activeDomTab === 'act') bodyEl.innerHTML = renderDomActTab(id, domSpots);
       else if (activeDomTab === 'rental') bodyEl.innerHTML = renderJejuRentalSection();
@@ -6939,18 +7164,291 @@
             matchRoot: bodyEl,
           });
         }
-        bindSingleHotelCheckButtons(bodyEl);
       } else if (activeDomTab === 'food') {
+        bindFoodFilterEvents(bodyEl, 'dom');
         const dc = DOM_COORDS[id];
         const ll = dc ? `@${dc.lat},${dc.lng},13z` : '';
-        hydrateLivePlacesSlot($('#liveDomPlacesFoodSlot'), { q: `${id} 맛집`, ll, kind: 'food', cityName: id });
+        hydrateLivePlacesSlot($('#liveDomPlacesFoodSlot'), { q: `${id} 맛집`, ll, kind: 'food', cityName: id, snapKey: `food:${id}` });
       } else if (activeDomTab === 'act') {
         const dc = DOM_COORDS[id];
         const ll = dc ? `@${dc.lat},${dc.lng},13z` : '';
-        hydrateLivePlacesSlot($('#liveDomPlacesSpotSlot'), { q: `${id} 가볼만한곳`, ll, kind: 'spot', cityName: id });
-        hydrateLiveEventsSlot($('#liveDomEventsSlot'), { q: `${id} 축제 행사 공연`, cityName: id });
+        hydrateLivePlacesSlot($('#liveDomPlacesSpotSlot'), { q: `${id} 가볼만한곳`, ll, kind: 'spot', cityName: id, snapKey: `spot:${id}` });
+        hydrateLiveEventsSlot($('#liveDomEventsSlot'), { q: `${id} 축제 행사 공연`, cityName: id, snapKey: `ev:${id}` });
       }
     }
+  }
+
+  function renderOvsSummaryTab(code, c, fs, focusArea = '', focusReStr = '') {
+    const { d1, d2 } = defaultDatesForMonth(S.month);
+    const chosenDate = S.date || fs.pickedDate || d1;
+    const chosenEnd = addDays(chosenDate, S.nights);
+    const ap = AIRPORT_MAP[code] || c.airport || code;
+    const lf = getLastKnownFlightPrice(ap);
+    const farePp = lf?.perPax || fs.picked || fs.min || 0;
+    const fareAt = lf?.at || fmtShortMd((D.meta?.at || '').slice(0, 10)) || '12/04';
+    const fRe = focusReStr ? new RegExp(focusReStr, 'i') : (focusArea ? new RegExp(focusArea.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') : null);
+    const areaLbl = focusArea ? `${focusArea} (${c.name})` : c.name;
+
+    const hotels = OVS_HOTELS[code] || [];
+    const { luxList, valList, uniqList } = bucketOvsHotels(hotels);
+    const usdKrw = FX.rates.KRW || 1340.71;
+    const xotMd = fmtShortMd((OVS_HOTELS_META.collected_at || '').slice(0, 10)) || '12/17';
+    const balancedStays = [];
+    const pushS = (h, kind) => { if (h && !balancedStays.some((x) => x.h.name === h.name)) balancedStays.push({ h, kind }); };
+    if (fRe) {
+      for (const h of hotels) {
+        if (fRe.test(`${h.name || ''} ${h.ta_url || ''} ${h.type || ''}`)) {
+          const k = luxList.includes(h) ? 'luxury' : (valList.includes(h) ? 'value' : 'unique');
+          pushS(h, k);
+        }
+      }
+    }
+    pushS(luxList[0], 'luxury'); pushS(valList[0], 'value'); pushS(uniqList[0], 'unique'); pushS(valList[1] || luxList[1], 'value');
+    const topStays = balancedStays.slice(0, 4);
+
+    const foods = (D.ovs_food && D.ovs_food[code]) || [];
+    const orderedFoods = [...foods].sort((a, b) => {
+      const af = fRe && fRe.test(`${a.name} ${a.local || ''} ${a.area || ''} ${a.menu || ''}`) ? 1 : 0;
+      const bf = fRe && fRe.test(`${b.name} ${b.local || ''} ${b.area || ''} ${b.menu || ''}`) ? 1 : 0;
+      if (bf !== af) return bf - af;
+      const am = (a.award || '').includes('미슐랭') ? 1 : 0;
+      const bm = (b.award || '').includes('미슐랭') ? 1 : 0;
+      return bm - am;
+    }).slice(0, 4);
+
+    const tierBadge = (k) => (k === 'luxury' ? '💎 고오오급' : (k === 'unique' ? '✨ 이색' : '💰 가성비'));
+    return `
+      ${focusArea ? `<div class="sum-focus-bar"><span>📍 ‘${esc(focusArea)}’ 주변 추천 숙소·맛집 우선 표시</span><button class="mini-btn" type="button" data-clear-focus>전체 ${esc(c.name)}</button></div>` : ''}
+      <button class="sum-flt-strip" type="button" data-go-tab="flight">
+        <div style="min-width:0;">
+          <div style="font-size:10.5px;color:var(--muted);font-weight:700;">✈ ${fmtDateShort(chosenDate)} ~ ${fmtDateShort(chosenEnd)} (${S.nights}박 · ${S.pax}명)</div>
+          <div style="font-size:13px;font-weight:900;margin-top:1px;">${farePp > 0 ? `1인 약 ${fmtKrw(farePp)} <span style="font-size:10.5px;font-weight:600;color:var(--muted);">(확인 ${esc(fareAt)})</span>` : '항공권 최저가 · 달력 확인'}</div>
+        </div>
+        <span class="badge brand" style="flex:none;">항공권 →</span>
+      </button>
+
+      <div class="sum-sec-hd" style="margin-top:4px;">
+        <h3>🏨 ${esc(areaLbl)} 추천 숙소 TOP ${topStays.length}</h3>
+        <button class="sec-link" type="button" data-go-tab="stay">전체 ${hotels.length}곳 →</button>
+      </div>
+      <div class="item-list" style="gap:7px;">
+        ${topStays.length ? topStays.map(({ h, kind }) => {
+          const perNight = h.min_usd ? Math.round((h.min_usd * usdKrw) / 100) * 100 : 0;
+          const lastH = getLastKnownHotelPrice(h.name);
+          const dispPn = lastH?.pn || perNight;
+          const isF = Boolean(fRe && fRe.test(`${h.name || ''} ${h.ta_url || ''}`));
+          const bkU = linkBooking(`${h.name} ${c.name}`, chosenDate, chosenEnd, S.pax);
+          return `
+            <div class="sum-card ${isF ? 'is-focus' : ''}">
+              <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">
+                <div style="min-width:0;">
+                  <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:3px;">
+                    ${isF ? `<span class="badge brand" style="font-size:9.3px;">📍 ${esc(focusArea)}</span>` : ''}
+                    <span class="badge ${kind === 'luxury' ? 'gold' : (kind === 'value' ? 'good' : 'brand')}" style="font-size:9.3px;">${tierBadge(kind)}</span>
+                    ${h.rating ? `<span style="font-size:10px;color:#f59e0b;font-weight:800;">★ ${h.rating}</span>` : ''}
+                  </div>
+                  <div style="font-size:13px;font-weight:900;line-height:1.28;">${esc(h.name)}</div>
+                </div>
+                <div style="text-align:right;flex:none;">
+                  <div style="font-size:12.5px;font-weight:900;color:${lastH ? '#10b981' : 'var(--ink)'};">${dispPn > 0 ? `약 ${fmtKrw(dispPn)}` : '미확인'}</div>
+                  <div style="font-size:9.3px;color:var(--muted);">1박 · 확인 ${esc(lastH?.at || xotMd)}</div>
+                </div>
+              </div>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                <button class="btn sm primary" type="button" data-plan-stay="${esc(JSON.stringify({ tp: 'ovs', id: code, name: h.name, perNight: dispPn, area: c.name, ota: `확인 ${lastH?.at || xotMd}`, tier: kind, url: bkU }))}">✨ 이 숙소로 일정</button>
+                <a class="btn sm soft" href="${bkU}" target="_blank" rel="noopener noreferrer">Booking ↗</a>
+                <a class="btn sm" href="${linkTripCom(`${h.name} ${c.name}`, chosenDate, chosenEnd, S.pax)}" target="_blank" rel="noopener noreferrer">Trip.com ↗</a>
+              </div>
+            </div>
+          `;
+        }).join('') : `<div class="notice">등록된 숙소가 없습니다. <a href="${linkBooking(c.name, chosenDate, chosenEnd, S.pax)}" target="_blank" style="color:var(--brand);font-weight:700;">Booking 검색 ↗</a></div>`}
+      </div>
+
+      <div class="sum-sec-hd">
+        <h3>🍜 ${esc(areaLbl)} 추천 맛집 TOP ${orderedFoods.length}</h3>
+        <button class="sec-link" type="button" data-go-tab="guide">상세 검색 (${foods.length}) →</button>
+      </div>
+      <div class="item-list" style="gap:7px;">
+        ${orderedFoods.length ? orderedFoods.map((f) => {
+          const isF = Boolean(fRe && fRe.test(`${f.name} ${f.local || ''} ${f.area || ''}`));
+          const cLbl = FOOD_CUISINE_MAP.get(inferFoodCuisine(f)) || f.cat || '';
+          const tier = classifyFoodTier(f);
+          const mU = linkGoogleMap(f.q || `${f.name} ${c.name}`);
+          return `
+            <div class="sum-card ${isF ? 'is-focus' : ''}">
+              <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">
+                <div style="min-width:0;">
+                  <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:3px;">
+                    ${isF ? `<span class="badge brand" style="font-size:9.3px;">📍 ${esc(focusArea)}</span>` : ''}
+                    ${f.award ? `<span class="badge ${(f.award || '').includes('미슐랭') ? 'coral' : 'gold'}" style="font-size:9.3px;">${esc(f.award)}</span>` : ''}
+                    ${cLbl ? `<span class="badge" style="font-size:9.3px;">${esc(cLbl)}</span>` : ''}
+                    ${/^[0-9]/.test(String(f.rating || '')) ? `<span style="font-size:10px;color:#f59e0b;font-weight:800;">★ ${esc(f.rating)}</span>` : ''}
+                  </div>
+                  <div style="font-size:13px;font-weight:900;line-height:1.25;">${esc(f.name)}</div>
+                  <div style="font-size:10.3px;color:var(--muted);margin-top:1px;">📍 ${esc(f.area || c.name)} · 인당 ${esc(getMealCostRange('ovs', code, tier))} (추정)</div>
+                </div>
+                ${navIcoHtml(mU, false, f.name)}
+              </div>
+              <div style="font-size:11.6px;color:var(--ink-2);line-height:1.4;"><strong>🍽</strong> ${esc(f.menu || f.cat || '')}</div>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                <a class="btn sm soft" href="${mU}" target="_blank" rel="noopener noreferrer">구글맵 ↗</a>
+                <button class="btn sm" type="button" data-add-plan="${esc(JSON.stringify({ cat: 'food', name: f.name, note: `${f.area || c.name} · ${f.menu || ''}`, mapUrl: mU }))}">+ 일정 담기</button>
+              </div>
+            </div>
+          `;
+        }).join('') : `<div class="notice">등록된 맛집이 없습니다.</div>`}
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:12px;">
+        <button class="btn sm" type="button" data-go-tab="act" style="justify-content:center;">⭐ 즐길거리 전체 →</button>
+        <a class="btn sm soft" href="${linkGoogleMap(`${focusArea ? focusArea + ' ' : ''}${c.name} best restaurants`)}" target="_blank" rel="noopener noreferrer" style="justify-content:center;">🗺 구글맵 맛집 ↗</a>
+      </div>
+    `;
+  }
+
+  function renderDomSummaryTab(key, stays, foods, focusArea = '', focusReStr = '') {
+    const { d1, d2 } = defaultDatesForMonth(S.month);
+    const start = S.date || d1;
+    const end = addDays(start, S.nights);
+    const fRe = focusReStr ? new RegExp(focusReStr, 'i') : (focusArea ? new RegExp(focusArea.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') : null);
+    const areaLbl = focusArea ? `${focusArea} (${key})` : key;
+    const cur = getDomesticStayCurated(key);
+    const ext = getDomesticThemedExtras(key);
+    const xotMd = fmtShortMd((DOM_LIVE.meta?.collected_at || '').slice(0, 10)) || '12/17';
+    const seedMd = fmtShortMd((D.meta?.at || '').slice(0, 10)) || '12/04';
+
+    const pool = [];
+    const seenS = new Set();
+    const addPool = (raw, kind) => {
+      if (!raw || !raw.name) return;
+      const nk = raw.hotel_key || raw.key || normHotelName(raw.name).strict;
+      if (!nk || seenS.has(nk)) return;
+      seenS.add(nk);
+      const rate = getDomCuratedRate(raw);
+      const lastH = getLastKnownHotelPrice(raw.name);
+      const pn = lastH?.pn || rate?.krw || raw.price || 0;
+      const at = lastH?.at || (rate ? xotMd : (raw._isExtra ? xotMd : seedMd));
+      const effKind = (kind === 'value' && pn >= 280000) ? 'luxury' : kind;
+      pool.push({ raw, kind: effKind, pn, at, isLive: !!lastH, area: raw.area || raw.loc || key });
+    };
+    (cur.luxury || []).forEach((x) => addPool(x, 'luxury'));
+    (cur.unique || []).forEach((x) => addPool(x, 'unique'));
+    sortDomesticStays(stays, 'value').forEach((x) => addPool(x, 'value'));
+    ext.luxury.forEach((x) => addPool(x, 'luxury'));
+    ext.value.forEach((x) => addPool(x, 'value'));
+    ext.unique.forEach((x) => addPool(x, 'unique'));
+
+    const picked = [];
+    const pushP = (it) => { if (it && !picked.includes(it)) picked.push(it); };
+    if (fRe) pool.filter((x) => fRe.test(`${x.raw.name} ${x.area} ${x.raw.desc || ''}`)).forEach(pushP);
+    pushP(pool.find((x) => x.kind === 'luxury'));
+    pushP(pool.find((x) => x.kind === 'value'));
+    pushP(pool.find((x) => x.kind === 'unique'));
+    pool.filter((x) => x.kind === 'value').forEach((x) => { if (picked.length < 4) pushP(x); });
+    pool.forEach((x) => { if (picked.length < 4) pushP(x); });
+    const topStays = picked.slice(0, 4);
+
+    const curF = getDomesticFoodCurated(key).map((cf) => ({
+      name: cf.name, area: cf.area || key, menu: cf.menu || '', badge: cf.badge || '',
+      kind: cf.kind === 'hidden' ? '💎 숨은맛집' : '🔥 대표추천',
+      cuisine: inferFoodCuisine(cf),
+      costTxt: `인당 ${getMealCostRange('dom', key, classifyFoodTier(cf))} (추정)`,
+      sc: cf.kind === 'hidden' ? 20 : 18,
+    }));
+    const revF = foods.map((f) => {
+      const p = f.place || {}; const st = f.stats || {};
+      return {
+        name: p.title || '', area: p.road_address || key, menu: f.keyword || p.category || '',
+        badge: st.score10 ? `점수 ${st.score10}/10` : (p.category || ''),
+        kind: '📊 리뷰',
+        cuisine: inferFoodCuisine({ name: p.title, category: p.category, keyword: f.keyword }),
+        costTxt: st.price_median ? `평균 ${fmtWon(st.price_median)}` : `인당 ${getMealCostRange('dom', key, classifyFoodTier({ name: p.title, menu: f.keyword }))} (추정)`,
+        sc: st.score10 || 0,
+      };
+    }).filter((x) => x.name);
+    const allF = [...curF, ...revF].sort((a, b) => {
+      const af = fRe && fRe.test(`${a.name} ${a.area} ${a.menu}`) ? 1 : 0;
+      const bf = fRe && fRe.test(`${b.name} ${b.area} ${b.menu}`) ? 1 : 0;
+      return (bf - af) || (b.sc - a.sc);
+    });
+    const topFoods = allF.slice(0, 4);
+    const tierBadge = (k) => (k === 'luxury' ? '💎 고오오급' : (k === 'unique' ? '✨ 이색' : '💰 가성비'));
+
+    return `
+      ${focusArea ? `<div class="sum-focus-bar"><span>📍 ‘${esc(focusArea)}’ 주변 추천 숙소·맛집 우선 표시</span><button class="mini-btn" type="button" data-clear-focus>전체 ${esc(key)}</button></div>` : ''}
+      <div class="sum-sec-hd" style="margin-top:2px;">
+        <h3>🏨 ${esc(areaLbl)} 추천 숙소 TOP ${topStays.length}</h3>
+        <button class="sec-link" type="button" data-go-tab="stay">전체 ${pool.length}곳 →</button>
+      </div>
+      <div class="item-list" style="gap:7px;">
+        ${topStays.length ? topStays.map((it) => {
+          const isF = Boolean(fRe && fRe.test(`${it.raw.name} ${it.area}`));
+          const yU = `https://www.yeogi.com/domestic-accommodations?keyword=${encodeURIComponent(it.raw.name)}&checkIn=${start}&checkOut=${end}&personal=${S.pax}`;
+          const bU = linkBooking(`${it.raw.name} ${key}`, start, end, S.pax);
+          return `
+            <div class="sum-card ${isF ? 'is-focus' : ''}">
+              <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">
+                <div style="min-width:0;">
+                  <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:3px;">
+                    ${isF ? `<span class="badge brand" style="font-size:9.3px;">📍 ${esc(focusArea)}</span>` : ''}
+                    <span class="badge ${it.kind === 'luxury' ? 'gold' : (it.kind === 'value' ? 'good' : 'coral')}" style="font-size:9.3px;">${tierBadge(it.kind)}</span>
+                  </div>
+                  <div style="font-size:13px;font-weight:900;line-height:1.25;">${esc(it.raw.name)}</div>
+                  <div style="font-size:10.3px;color:var(--muted);margin-top:1px;">📍 ${esc(it.area)}</div>
+                </div>
+                <div style="text-align:right;flex:none;">
+                  <div style="font-size:12.5px;font-weight:900;color:${it.isLive ? '#10b981' : 'var(--ink)'};">${it.pn > 0 ? `약 ${fmtKrw(it.pn)}` : '미확인'}</div>
+                  <div style="font-size:9.3px;color:var(--muted);">1박 · 확인 ${esc(it.at)}</div>
+                </div>
+              </div>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                <button class="btn sm primary" type="button" data-plan-stay="${esc(JSON.stringify({ tp: 'dom', id: key, name: it.raw.name, perNight: it.pn, area: it.area, ota: `확인 ${it.at}`, tier: it.kind, url: yU, isXot: true }))}">✨ 이 숙소로 일정</button>
+                <a class="btn sm coral" href="${yU}" target="_blank" rel="noopener noreferrer">여기어때 ↗</a>
+                <a class="btn sm soft" href="${bU}" target="_blank" rel="noopener noreferrer">Booking ↗</a>
+              </div>
+            </div>
+          `;
+        }).join('') : `<div class="notice">등록된 숙소가 없습니다.</div>`}
+      </div>
+
+      <div class="sum-sec-hd">
+        <h3>🍽 ${esc(areaLbl)} 추천 맛집 TOP ${topFoods.length}</h3>
+        <button class="sec-link" type="button" data-go-tab="food">상세 검색 (${allF.length}) →</button>
+      </div>
+      <div class="item-list" style="gap:7px;">
+        ${topFoods.length ? topFoods.map((f) => {
+          const isF = Boolean(fRe && fRe.test(`${f.name} ${f.area}`));
+          const nU = linkNaverMap(`${key} ${f.name}`);
+          return `
+            <div class="sum-card ${isF ? 'is-focus' : ''}">
+              <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">
+                <div style="min-width:0;">
+                  <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:3px;">
+                    ${isF ? `<span class="badge brand" style="font-size:9.3px;">📍 ${esc(focusArea)}</span>` : ''}
+                    <span class="badge coral" style="font-size:9.3px;">${f.kind}</span>
+                    ${f.badge ? `<span class="badge gold" style="font-size:9.3px;">${esc(f.badge)}</span>` : ''}
+                    <span class="badge" style="font-size:9.3px;">${esc(FOOD_CUISINE_MAP.get(f.cuisine) || '')}</span>
+                  </div>
+                  <div style="font-size:13px;font-weight:900;line-height:1.25;">${esc(f.name)}</div>
+                  <div style="font-size:10.3px;color:var(--muted);margin-top:1px;">📍 ${esc(f.area)} · ${esc(f.costTxt)}</div>
+                </div>
+                ${navIcoHtml(nU, true, f.name)}
+              </div>
+              ${f.menu ? `<div style="font-size:11.6px;color:var(--ink-2);line-height:1.4;"><strong>🍽</strong> ${esc(f.menu)}</div>` : ''}
+              <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                <a class="btn sm soft" href="${nU}" target="_blank" rel="noopener noreferrer">네이버지도 ↗</a>
+                <button class="btn sm" type="button" data-add-plan="${esc(JSON.stringify({ cat: 'food', name: f.name, note: `${f.area} · ${f.menu}`, mapUrl: nU }))}">+ 일정 담기</button>
+              </div>
+            </div>
+          `;
+        }).join('') : `<div class="notice">등록된 맛집이 없습니다.</div>`}
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:12px;">
+        <button class="btn sm" type="button" data-go-tab="act" style="justify-content:center;">⭐ 즐길거리 전체 →</button>
+        ${key === '제주' ? `<button class="btn sm soft" type="button" data-go-tab="rental" style="justify-content:center;">🚗 제주 렌터카 →</button>` : `<a class="btn sm soft" href="${linkNaverMap(`${focusArea ? focusArea + ' ' : ''}${key} 맛집`)}" target="_blank" rel="noopener noreferrer" style="justify-content:center;">🗺 네이버지도 맛집 ↗</a>`}
+      </div>
+    `;
   }
 
   function renderOvsFlightTab(code, c, fs) {
@@ -7079,7 +7577,6 @@
             <a id="liveFlightHeroPrice" href="${linkNaverFlights(code, chosenDate, chosenEnd)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:block;">
               ${heroMainHtml}
             </a>
-            <button class="mini-btn" id="btnOvsFetchFlight" type="button" style="margin-top:3px;" title="Google Flights 최신 운임 조회 (1회 차감)">🔄 최신가</button>
           </div>
         </div>
         <div id="liveFlightSlot" data-d1="${chosenDate}" data-d2="${chosenEnd}" data-pax="${S.pax}"></div>
@@ -7115,7 +7612,7 @@
                 <span style="font-size:12.5px;font-weight:800;">🔥 ${esc(c.name)} 땡처리 · 공동구매</span>
                 <button class="btn sm" id="btnDetailGoTtang" type="button">전체 보기 →</button>
               </div>
-              <div style="font-size:10.5px;color:var(--muted);margin-top:3px;">현재 자동 수집된 확정 잔여석이 없습니다. 위 실시간 항공권 버튼이나 전체 보기에서 확인하세요.</div>
+              <div style="font-size:10.5px;color:var(--muted);margin-top:3px;">현재 자동 수집된 확정 잔여석이 없습니다. 위 항공권 예약 링크나 전체 보기에서 확인하세요.</div>
             </div>
           `;
         }
@@ -7366,7 +7863,7 @@
             <button class="btn sm primary" data-plan-stay="${esc(JSON.stringify({ tp: 'ovs', id: code, name: h.name, perNight: dispPn, area: c.name, ota: lastH ? `확인 ${lastH.at}` : `확인 ${xotMd}`, tier: kind, url: bkU }))}" type="button">✨ 이 숙소로 일정</button>
             <a class="btn sm soft" href="${bkU}" target="_blank" rel="noopener noreferrer">Booking ↗</a>
             <a class="btn sm" href="${trU}" target="_blank" rel="noopener noreferrer">Trip.com ↗</a>
-            <button class="mini-btn" type="button" data-lp-one-hotel="${onePayload}" title="이 숙소만 선택일 조회 (1회 차감)">⚡ 조회</button>
+            
             <button class="btn sm" data-add-plan="${esc(JSON.stringify({ cat: 'stay', name: h.name, note: `${c.name} · 1박 약 ${fmtMan(dispPn)} (확인 ${lastH ? lastH.at : xotMd} 참고)`, cost: Math.round((dispPn * S.nights) / Math.max(S.pax, 1)), mapUrl: bkU }))}" type="button">+ 담기</button>
             <button class="mini-btn ${savedP ? 'active-heart' : ''}" data-save-place="${esc(JSON.stringify({ id: pid, kind: '해외숙소', name: h.name, city: c.name, url: bkU }))}" type="button">${savedP ? '♥' : '♡'}</button>
           </div>
@@ -7482,7 +7979,7 @@
                 <div class="place-actions">
                   <button class="btn sm primary" data-plan-stay="${esc(JSON.stringify({ tp: 'ovs', id: code, name: st.name, perNight: dispPn, area: c.name, ota: lastH ? `확인 ${lastH.at}` : '라쿠텐', tier: 'value', url: linkBooking(st.name + ' ' + c.name, d1, d2) }))}" type="button">✨ 이 숙소로 일정</button>
                   <a class="btn sm" href="${linkBooking(st.name + ' ' + c.name, d1, d2)}" target="_blank" rel="noopener noreferrer">Booking ↗</a>
-                  <button class="mini-btn" type="button" data-lp-one-hotel="${onePayload}" title="이 숙소만 선택일 조회 (1회 차감)">⚡ 조회</button>
+                  
                   <button class="btn sm soft" data-add-plan="${esc(JSON.stringify({ cat: 'stay', name: st.name, note: `${c.name} · 1박 약 ${fmtMan(dispPn)} (확인 ${lastH ? lastH.at : seedMd})`, cost: Math.round((dispPn * S.nights) / Math.max(S.pax, 1)), mapUrl: linkBooking(st.name + ' ' + c.name, d1, d2) }))}" type="button">+ 담기</button>
                 </div>
               </div>
@@ -7550,63 +8047,102 @@
   }
 
   function renderOvsGuideTab(code, c) {
-    const allFoods = (D.ovs_food && D.ovs_food[code]) || [];
+    const rawFoods = (D.ovs_food && D.ovs_food[code]) || [];
+    const allFoods = rawFoods.map((f, idx) => ({
+      ...f,
+      _idx: idx,
+      _cuisine: inferFoodCuisine(f),
+      _tier: classifyFoodTier(f),
+      _rt: (() => { const m = String(f.rating || '').match(/[0-9]+(?:\.[0-9]+)?/); return m ? Number(m[0]) : 0; })(),
+      _blob: `${c.name} ${c.country} ${f.name} ${f.local || ''} ${f.menu || ''} ${f.area || ''} ${f.award || ''} ${f.cat || ''} ${f.tip || ''}`.toLowerCase(),
+    }));
     const hasMichelin = allFoods.some((f) => (f.award || '').includes('미슐랭'));
     const rawCats = Array.from(new Set(allFoods.map((f) => f.cat).filter(Boolean)));
     const cats = ['전체', ...(hasMichelin ? ['⭐ 미슐랭'] : []), ...rawCats];
+    const areaCounts = new Map();
+    for (const f of allFoods) {
+      const a0 = String(f.area || '').split(/[·,/]/)[0].trim();
+      if (a0 && a0.length >= 2 && a0.length <= 14) areaCounts.set(a0, (areaCounts.get(a0) || 0) + 1);
+    }
+    const areas = [...areaCounts.entries()].sort((a, b) => b[1] - a[1]).map((x) => x[0]);
 
-    const filtered = allFoods.filter((f) => {
-      if (S.ovsFoodCat === '전체') return true;
-      if (S.ovsFoodCat === '⭐ 미슐랭') return (f.award || '').includes('미슐랭');
-      return f.cat === S.ovsFoodCat;
-    });
-
+    const filterOvs = (qv) => {
+      const { tokens } = tokenizeSearchQuery(qv);
+      return allFoods.filter((f) => {
+        if (S.ovsFoodCat === '⭐ 미슐랭' && !(f.award || '').includes('미슐랭')) return false;
+        else if (S.ovsFoodCat !== '전체' && S.ovsFoodCat !== '⭐ 미슐랭' && f.cat !== S.ovsFoodCat) return false;
+        if (S.detailFoodCuisine !== 'all' && f._cuisine !== S.detailFoodCuisine) return false;
+        if (S.detailFoodPrice !== 'all' && String(f._tier) !== S.detailFoodPrice) return false;
+        if (S.detailFoodArea !== 'all' && !String(f.area || '').includes(S.detailFoodArea)) return false;
+        if (tokens.length && !matchesSearchTokens(f._blob, tokens)) return false;
+        return true;
+      }).sort((a, b) => {
+        if (S.detailFoodSort === 'rating') return b._rt - a._rt || a._idx - b._idx;
+        if (S.detailFoodSort === 'price') return a._tier - b._tier || a._idx - b._idx;
+        return a._idx - b._idx;
+      });
+    };
+    const renderCards = (list, qv) => {
+      if (!list.length) {
+        return `<div class="notice">조건에 맞는 맛집이 없습니다. <a href="${linkGoogleMap(`${c.name} ${qv || ''} best restaurants`)}" target="_blank" rel="noopener noreferrer" style="color:var(--brand);font-weight:700;">구글맵에서 상세 검색 ↗</a></div>`;
+      }
+      return list.map((f) => {
+        const mapUrl = linkGoogleMap(f.q || `${f.name} ${c.name}`);
+        const pid = `ovsfood_${code}_${f.name}`;
+        const savedP = isPlaceSaved(pid);
+        const isMich = (f.award || '').includes('미슐랭');
+        const hasNumRating = /^[0-9]/.test(String(f.rating || ''));
+        const isHi = S.detail?.hiFood && S.detail.hiFood === f.name;
+        return `
+          <div class="place-card ${isHi ? 'is-food-hi' : ''}" data-food-name="${esc(f.name)}">
+            <div class="place-top">
+              <div style="min-width:0;">
+                <div class="place-name">${esc(f.name)}</div>
+                <div class="place-loc">${esc(f.local || '')} · 📍 ${esc(f.area || c.name)}</div>
+                <div class="meta-row" style="margin-top:6px;">
+                  ${hasNumRating ? `<span class="badge gold">★ 구글 ${esc(f.rating)}</span>` : ''}
+                  ${f.award ? `<span class="badge ${isMich ? 'coral' : 'brand'}">${isMich ? '⭐ ' : ''}${esc(f.award)}</span>` : ''}
+                  <span class="badge">${esc(f.cat)}</span>
+                  <span class="badge">${esc(FOOD_CUISINE_MAP.get(f._cuisine) || '')}</span>
+                  ${crowdBadgeHtml('food', `${f.name} ${f.cat || ''} ${f.menu || ''}`, { isOvs: true, diffH: (OVS_INFO[code] && OVS_INFO[code].diffH) || 0, cc: (OVS_INFO[code] && OVS_INFO[code].cc) || '' })}
+                </div>
+              </div>
+            </div>
+            <div style="font-size:13.5px;color:var(--ink-2);line-height:1.5;">
+              <div><strong>🍽 대표 메뉴:</strong> ${esc(f.menu)} <span class="food-cost-tag" style="margin-left:4px;">인당 ${esc(getMealCostRange('ovs', code, f._tier))} (추정)</span></div>
+              ${f.tip ? `<div style="margin-top:3px;color:var(--muted);font-size:12.5px;">💡 ${esc(f.tip)}</div>` : ''}
+            </div>
+            <div class="place-actions">
+              <a class="btn sm primary" href="${mapUrl}" target="_blank" rel="noopener noreferrer">🗺 구글맵 리뷰·길찾기</a>
+              <button class="btn sm soft" data-add-plan="${esc(JSON.stringify({ cat: 'food', name: f.name, note: `${f.area} · ${f.menu}`, mapUrl }))}" type="button">+ 일정 담기</button>
+              <button class="mini-btn ${savedP ? 'active-heart' : ''}" data-save-place="${esc(JSON.stringify({ id: pid, kind: '해외맛집', name: f.name, city: c.name, url: mapUrl }))}" type="button">${savedP ? '♥ 찜됨' : '♡ 찜'}</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    };
+    window.__OVS_FOOD_RENDER = (qv) => {
+      const wrap = $('#ovsFoodListWrap');
+      if (!wrap) return;
+      wrap.innerHTML = renderCards(filterOvs(qv), qv);
+      wrap.querySelectorAll('[data-add-plan]').forEach((b) => { b.onclick = () => openAddToPlanModal(JSON.parse(b.dataset.addPlan)); });
+      wrap.querySelectorAll('[data-save-place]').forEach((b) => { b.onclick = () => toggleSavePlace(JSON.parse(b.dataset.savePlace)); });
+    };
+    const filtered = filterOvs(S.detailFoodQ || '');
     const verifiedAt = D.ovs_food_meta?.verified_at || '2026-12-16';
 
     return `
       <p class="sec-sub" style="margin:0 0 8px;">Google Maps 리뷰 평점 범위 · 미슐랭 가이드 교차 검증 (${esc(verifiedAt)})</p>
-      <div id="liveOvsPlacesFoodSlot"></div>
-
       ${allFoods.length ? `
-        <div class="chip-strip" style="margin-bottom:12px;">
+        ${renderFoodFilterBarHtml({ scope: 'ovs', cityName: c.name, isDom: false, items: allFoods, q: S.detailFoodQ || '', cuisine: S.detailFoodCuisine || 'all', price: S.detailFoodPrice || 'all', area: S.detailFoodArea || 'all', sort: S.detailFoodSort || 'rec', areas, quickKws: CITY_FOOD_QUICK_KW[code] || [] })}
+        <div class="chip-strip" style="margin-bottom:10px;">
           ${cats.map((ct) => `<button class="chip brand ${S.ovsFoodCat === ct ? 'active' : ''}" data-ovsfoodcat="${esc(ct)}" type="button">${esc(ct)}</button>`).join('')}
         </div>
-
-        <div class="item-list" style="margin-bottom:16px;">
-          ${filtered.map((f) => {
-            const mapUrl = linkGoogleMap(f.q || `${f.name} ${c.name}`);
-            const pid = `ovsfood_${code}_${f.name}`;
-            const savedP = isPlaceSaved(pid);
-            const isMich = (f.award || '').includes('미슐랭');
-            const hasNumRating = /^[0-9]/.test(String(f.rating || ''));
-            return `
-              <div class="place-card">
-                <div class="place-top">
-                  <div style="min-width:0;">
-                    <div class="place-name">${esc(f.name)}</div>
-                    <div class="place-loc">${esc(f.local || '')} · 📍 ${esc(f.area || c.name)}</div>
-                    <div class="meta-row" style="margin-top:6px;">
-                      ${hasNumRating ? `<span class="badge gold">★ 구글 ${esc(f.rating)}</span>` : ''}
-                      ${f.award ? `<span class="badge ${isMich ? 'coral' : 'brand'}">${isMich ? '⭐ ' : ''}${esc(f.award)}</span>` : ''}
-                      <span class="badge">${esc(f.cat)}</span>
-                      ${crowdBadgeHtml('food', `${f.name} ${f.cat || ''} ${f.menu || ''}`, { isOvs: true, diffH: (OVS_INFO[code] && OVS_INFO[code].diffH) || 0, cc: (OVS_INFO[code] && OVS_INFO[code].cc) || '' })}
-                    </div>
-                  </div>
-                </div>
-                <div style="font-size:13.5px;color:var(--ink-2);line-height:1.5;">
-                  <div><strong>🍽 대표 메뉴:</strong> ${esc(f.menu)} <span class="food-cost-tag" style="margin-left:4px;">인당 ${esc(getMealCostRange('ovs', code, classifyFoodTier(f)))} (추정)</span></div>
-                  ${f.tip ? `<div style="margin-top:3px;color:var(--muted);font-size:12.5px;">💡 ${esc(f.tip)}</div>` : ''}
-                </div>
-                <div class="place-actions">
-                  <a class="btn sm primary" href="${mapUrl}" target="_blank" rel="noopener noreferrer">🗺 구글맵 리뷰·길찾기</a>
-                  <button class="btn sm soft" data-add-plan="${esc(JSON.stringify({ cat: 'food', name: f.name, note: `${f.area} · ${f.menu}`, mapUrl }))}" type="button">+ 일정 담기</button>
-                  <button class="mini-btn ${savedP ? 'active-heart' : ''}" data-save-place="${esc(JSON.stringify({ id: pid, kind: '해외맛집', name: f.name, city: c.name, url: mapUrl }))}" type="button">${savedP ? '♥ 찜됨' : '♡ 찜'}</button>
-                </div>
-              </div>
-            `;
-          }).join('')}
+        <div class="item-list" id="ovsFoodListWrap" style="margin-bottom:14px;">
+          ${renderCards(filtered, S.detailFoodQ || '')}
         </div>
       ` : ''}
+      <div id="liveOvsPlacesFoodSlot" style="margin-bottom:12px;"></div>
 
       <div class="card">
         <h3 style="margin:0 0 6px;font-size:15.5px;font-weight:800;">🗺 ${esc(c.name)} 추가 현지 탐색</h3>
@@ -7700,7 +8236,7 @@
             <button class="btn sm primary" data-plan-stay="${esc(JSON.stringify({ tp: 'dom', id: key, name: st.name, perNight: dispPn, area: st.area || key, ota: lastH ? `확인 ${lastH.at}` : (rate?.ota || st.ota || `확인 ${xotMd}`), tier: kind, url: ySearch, isXot: true }))}" type="button">✨ 이 숙소로 일정</button>
             <a class="btn sm coral" href="${ySearch}" target="_blank" rel="noopener noreferrer">여기어때 ↗</a>
             <a class="btn sm soft" href="${bkUrl}" target="_blank" rel="noopener noreferrer">Booking ↗</a>
-            <button class="mini-btn" type="button" data-lp-one-hotel="${onePayload}" title="이 숙소만 선택일 조회 (1회 차감)">⚡ 조회</button>
+            
             ${navIcoHtml(linkNaverMap(`${key} ${st.name}`), true, st.name)}
             <button class="mini-btn ${savedP ? 'active-heart' : ''}" data-save-place="${esc(JSON.stringify({ id: pid, kind: isLux ? '고오오급숙소' : '이색숙소', name: st.name, city: key, url: ySearch }))}" type="button">${savedP ? '♥' : '♡'}</button>
           </div>
@@ -7805,7 +8341,7 @@
                   <button class="btn sm primary" data-plan-stay="${esc(JSON.stringify({ tp: 'dom', id: key, name: st.name, perNight: dispPn, area: st.loc || key, ota: lastH ? `확인 ${lastH.at}` : (st.ota || (isXot ? `확인 ${xotMd}` : '여기어때')), tier: 'value', url: yeogiUrl, isXot }))}" type="button">✨ 이 숙소로 일정</button>
                   <a class="btn sm coral" href="${yeogiUrl}" target="_blank" rel="noopener noreferrer">여기어때 ↗</a>
                   <a class="btn sm soft" href="${bkUrl}" target="_blank" rel="noopener noreferrer">Booking ↗</a>
-                  <button class="mini-btn" type="button" data-lp-one-hotel="${onePayload}" title="이 숙소만 선택일 조회 (1회 차감)">⚡ 조회</button>
+                  
                   ${navIcoHtml(linkNaverMap(`${key} ${st.name}`), true, st.name)}
                   <button class="mini-btn ${savedP ? 'active-heart' : ''}" data-save-place="${esc(JSON.stringify({ id: pid, kind: '가성비숙소', name: st.name, city: key, url: yeogiUrl }))}" type="button">${savedP ? '♥' : '♡'}</button>
                 </div>
@@ -7836,63 +8372,89 @@
     const hiddenList = curated.filter((x) => x.kind === 'hidden');
     const pickList = curated.filter((x) => x.kind !== 'hidden');
 
-    const filterBar = `
-      <p class="sec-sub" style="margin:0 0 8px;">블루리본 · 백반기행 · 현지인 블로그 교차 검증(2026-12-16) + 리뷰 수집</p>
-      <div class="chip-strip" style="margin-bottom:10px;">
-        <button class="chip coral ${S.domFoodTier === 'all' ? 'active' : ''}" data-foodtier="all" type="button">전체 (${curated.length + foods.length})</button>
-        <button class="chip brand ${S.domFoodTier === 'hidden' ? 'active' : ''}" data-foodtier="hidden" type="button">💎 숨겨진 맛집 (${hiddenList.length})</button>
-        <button class="chip coral ${S.domFoodTier === 'pick' ? 'active' : ''}" data-foodtier="pick" type="button">🔥 대표 추천 (${pickList.length})</button>
-        <button class="chip ${S.domFoodTier === 'review' ? 'active' : ''}" data-foodtier="review" type="button">📊 리뷰 수집 (${foods.length})</button>
-      </div>
-    `;
+    const unified = [
+      ...curated.map((cf, i) => ({
+        _src: 'cur', _idx: i, _group: cf.kind === 'hidden' ? 'hidden' : 'pick', raw: cf,
+        name: cf.name, area: cf.area || key,
+        _cuisine: inferFoodCuisine(cf),
+        _tier: classifyFoodTier(cf),
+        _score: cf.kind === 'hidden' ? 9.5 : 9.0,
+        _price: classifyFoodTier(cf) * 15000,
+        _blob: `${key} ${cf.name} ${cf.menu || ''} ${cf.badge || ''} ${cf.area || ''} ${cf.tip || ''}`.toLowerCase(),
+      })),
+      ...foods.map((f, i) => {
+        const p = f.place || {}; const st = f.stats || {};
+        const tier = st.price_median ? (st.price_median >= 28000 ? 3 : (st.price_median <= 14000 ? 1 : 2)) : classifyFoodTier({ name: p.title, menu: f.keyword || p.category });
+        return {
+          _src: 'rev', _idx: 100 + i, _group: 'review', raw: f,
+          name: p.title || '', area: p.road_address || key,
+          _cuisine: inferFoodCuisine({ name: p.title, category: p.category, keyword: f.keyword }),
+          _tier: tier,
+          _score: Number(st.score10) || 0,
+          _price: Number(st.price_median) || tier * 15000,
+          _blob: `${key} ${p.title || ''} ${f.keyword || ''} ${p.category || ''} ${p.road_address || ''}`.toLowerCase(),
+        };
+      }),
+    ];
 
-    const curToShow = S.domFoodTier === 'all' ? curated
-      : S.domFoodTier === 'hidden' ? hiddenList
-      : S.domFoodTier === 'pick' ? pickList : [];
+    const filterDom = (qv) => {
+      const { tokens } = tokenizeSearchQuery(qv);
+      return unified.filter((it) => {
+        if (S.domFoodTier !== 'all' && it._group !== S.domFoodTier) return false;
+        if (S.detailFoodCuisine !== 'all' && it._cuisine !== S.detailFoodCuisine) return false;
+        if (S.detailFoodPrice !== 'all' && String(it._tier) !== S.detailFoodPrice) return false;
+        if (tokens.length && !matchesSearchTokens(it._blob, tokens)) return false;
+        return true;
+      }).sort((a, b) => {
+        if (S.detailFoodSort === 'rating') return b._score - a._score || a._idx - b._idx;
+        if (S.detailFoodSort === 'price') return a._price - b._price || a._idx - b._idx;
+        return a._idx - b._idx;
+      });
+    };
 
-    const revToShow = (S.domFoodTier === 'all' || S.domFoodTier === 'review') ? foods : [];
-
-    const curHtml = curToShow.map((cf) => {
-      const mapU = linkKakaoMap(`${cf.name} ${cf.area || key}`);
-      const naverU = `https://map.naver.com/p/search/${encodeURIComponent(`${key} ${cf.name}`)}`;
-      const pid = `domcurfood_${key}_${cf.name}`;
-      const savedP = isPlaceSaved(pid);
-      const isHidden = cf.kind === 'hidden';
-      return `
-        <div class="place-card" style="border-left:3.5px solid ${isHidden ? '#2563eb' : '#f43f5e'};">
-          <div class="place-top">
-            <div style="min-width:0;">
-              <div class="place-name">
-                <span class="badge ${isHidden ? 'brand' : 'coral'}" style="margin-right:6px;">${isHidden ? '💎 숨겨진 맛집' : '🔥 대표 추천'}</span>${esc(cf.name)}
-              </div>
-              <div class="place-loc">📍 ${esc(cf.area || key)}</div>
-              <div class="meta-row" style="margin-top:6px;">
-                <span class="badge gold">${esc(cf.badge)}</span>
-                ${crowdBadgeHtml('food', `${cf.name} ${cf.menu || ''} ${cf.tip || ''}`)}
+    const renderCard = (it) => {
+      const isHi = S.detail?.hiFood && S.detail.hiFood === it.name;
+      if (it._src === 'cur') {
+        const cf = it.raw;
+        const naverU = linkNaverMap(`${key} ${cf.name}`);
+        const pid = `domcurfood_${key}_${cf.name}`;
+        const savedP = isPlaceSaved(pid);
+        const isHidden = cf.kind === 'hidden';
+        return `
+          <div class="place-card ${isHi ? 'is-food-hi' : ''}" data-food-name="${esc(cf.name)}" style="border-left:3.5px solid ${isHidden ? '#2563eb' : '#f43f5e'};">
+            <div class="place-top">
+              <div style="min-width:0;">
+                <div class="place-name">
+                  <span class="badge ${isHidden ? 'brand' : 'coral'}" style="margin-right:6px;">${isHidden ? '💎 숨겨진 맛집' : '🔥 대표 추천'}</span>${esc(cf.name)}
+                </div>
+                <div class="place-loc">📍 ${esc(cf.area || key)}</div>
+                <div class="meta-row" style="margin-top:6px;">
+                  <span class="badge gold">${esc(cf.badge)}</span>
+                  <span class="badge">${esc(FOOD_CUISINE_MAP.get(it._cuisine) || '')}</span>
+                  ${crowdBadgeHtml('food', `${cf.name} ${cf.menu || ''} ${cf.tip || ''}`)}
+                </div>
               </div>
             </div>
+            <div style="font-size:13.5px;color:var(--ink-2);line-height:1.5;">
+              <div><strong>🍽 대표 메뉴:</strong> ${esc(cf.menu)} <span class="food-cost-tag" style="margin-left:4px;">인당 ${esc(getMealCostRange('dom', key, it._tier))} (추정)</span></div>
+              ${cf.tip ? `<div style="margin-top:3px;color:var(--muted);font-size:12.5px;">💡 ${esc(cf.tip)}</div>` : ''}
+            </div>
+            <div class="place-actions">
+              <button class="btn sm primary" data-add-plan="${esc(JSON.stringify({ cat: 'food', name: cf.name, note: `${cf.area} · ${cf.menu}`, mapUrl: naverU }))}" type="button">+ 일정 담기</button>
+              ${navIcoHtml(naverU, true, cf.name)}
+              <button class="mini-btn ${savedP ? 'active-heart' : ''}" data-save-place="${esc(JSON.stringify({ id: pid, kind: isHidden ? '숨은맛집' : '추천맛집', name: cf.name, city: key, url: naverU }))}" type="button">${savedP ? '♥' : '♡'}</button>
+            </div>
           </div>
-          <div style="font-size:13.5px;color:var(--ink-2);line-height:1.5;">
-            <div><strong>🍽 대표 메뉴:</strong> ${esc(cf.menu)} <span class="food-cost-tag" style="margin-left:4px;">인당 ${esc(getMealCostRange('dom', key, classifyFoodTier(cf)))} (추정)</span></div>
-            ${cf.tip ? `<div style="margin-top:3px;color:var(--muted);font-size:12.5px;">💡 ${esc(cf.tip)}</div>` : ''}
-          </div>
-          <div class="place-actions">
-            <button class="btn sm primary" data-add-plan="${esc(JSON.stringify({ cat: 'food', name: cf.name, note: `${cf.area} · ${cf.menu}`, mapUrl: naverU }))}" type="button">+ 일정 담기</button>
-            ${navIcoHtml(naverU, true, cf.name)}
-            <button class="mini-btn ${savedP ? 'active-heart' : ''}" data-save-place="${esc(JSON.stringify({ id: pid, kind: isHidden ? '숨은맛집' : '추천맛집', name: cf.name, city: key, url: naverU }))}" type="button">${savedP ? '♥' : '♡'}</button>
-          </div>
-        </div>
-      `;
-    }).join('');
-
-    const revHtml = revToShow.map((f) => {
+        `;
+      }
+      const f = it.raw;
       const p = f.place || {};
       const st = f.stats || {};
-      const mapU = linkKakaoMap(`${p.title} ${p.road_address || key}`);
+      const naverU = linkNaverMap(`${key} ${p.title}`);
       const pid = `domfood_${key}_${p.title}`;
       const savedP = isPlaceSaved(pid);
       return `
-        <div class="place-card">
+        <div class="place-card ${isHi ? 'is-food-hi' : ''}" data-food-name="${esc(p.title)}">
           <div class="place-top">
             <div style="min-width:0;">
               <div class="place-name">${esc(p.title)}</div>
@@ -7900,26 +8462,48 @@
               <div class="meta-row" style="margin-top:6px;">
                 ${f.keyword ? `<span class="badge coral">#${esc(f.keyword)}</span>` : ''}
                 ${p.category ? `<span class="badge">${esc(p.category)}</span>` : ''}
+                <span class="badge">${esc(FOOD_CUISINE_MAP.get(it._cuisine) || '')}</span>
                 ${st.score10 ? `<span class="badge gold">점수 ${st.score10}/10</span>` : ''}
                 ${st.price_median ? `<span class="badge">평균가 ${fmtWon(st.price_median)}</span>` : ''}
                 ${crowdBadgeHtml('food', `${p.title || ''} ${f.keyword || ''} ${p.category || ''}`)}
               </div>
               <div class="food-pill-row" style="margin-top:5px;">
                 <span style="color:var(--ink);font-weight:700;">🍽 ${esc(f.keyword || p.category || '대표 메뉴 네이버지도 확인')}</span>
-                <span class="food-cost-tag">인당 ${st.price_median ? `약 ${fmtWon(st.price_median)}` : esc(getMealCostRange('dom', key, classifyFoodTier({ name: p.title, menu: f.keyword || p.category || '' })))} (추정)</span>
+                <span class="food-cost-tag">인당 ${st.price_median ? `약 ${fmtWon(st.price_median)}` : esc(getMealCostRange('dom', key, it._tier))} (추정)</span>
               </div>
             </div>
           </div>
           <div class="place-actions">
-            <button class="btn sm primary" data-add-plan="${esc(JSON.stringify({ cat: 'food', name: p.title, note: `${p.category || ''} · ${p.road_address || ''}`, cost: st.price_median || 0, mapUrl: mapU }))}" type="button">+ 일정 담기</button>
-            ${navIcoHtml(mapU, true, p.title)}
-            <button class="mini-btn ${savedP ? 'active-heart' : ''}" data-save-place="${esc(JSON.stringify({ id: pid, kind: '맛집', name: p.title, city: key, url: mapU }))}" type="button">${savedP ? '♥' : '♡'}</button>
+            <button class="btn sm primary" data-add-plan="${esc(JSON.stringify({ cat: 'food', name: p.title, note: `${p.category || ''} · ${p.road_address || ''}`, cost: st.price_median || 0, mapUrl: naverU }))}" type="button">+ 일정 담기</button>
+            ${navIcoHtml(naverU, true, p.title)}
+            <button class="mini-btn ${savedP ? 'active-heart' : ''}" data-save-place="${esc(JSON.stringify({ id: pid, kind: '맛집', name: p.title, city: key, url: naverU }))}" type="button">${savedP ? '♥' : '♡'}</button>
           </div>
         </div>
       `;
-    }).join('');
+    };
+    const renderDomList = (list, qv) => list.length
+      ? list.map(renderCard).join('')
+      : `<div class="notice">조건에 맞는 맛집이 없습니다. <a href="${linkNaverMap(`${key} ${qv || '숨은'} 맛집`)}" target="_blank" rel="noopener noreferrer" style="color:var(--brand);font-weight:700;">네이버지도에서 검색 ↗</a></div>`;
 
-    return filterBar + `<div id="liveDomPlacesFoodSlot"></div><div class="item-list">${(curHtml || revHtml) ? (curHtml + revHtml) : `<div class="notice">해당 분류의 맛집 데이터가 없습니다. <a href="${linkKakaoMap(key + ' 숨은 맛집')}" target="_blank" style="color:var(--brand);font-weight:700;">네이버지도에서 검색 ↗</a></div>`}</div>`;
+    window.__DOM_FOOD_RENDER = (qv) => {
+      const wrap = $('#domFoodListWrap');
+      if (!wrap) return;
+      wrap.innerHTML = renderDomList(filterDom(qv), qv);
+      wrap.querySelectorAll('[data-add-plan]').forEach((b) => { b.onclick = () => openAddToPlanModal(JSON.parse(b.dataset.addPlan)); });
+      wrap.querySelectorAll('[data-save-place]').forEach((b) => { b.onclick = () => toggleSavePlace(JSON.parse(b.dataset.savePlace)); });
+    };
+
+    const filterBar = `
+      <p class="sec-sub" style="margin:0 0 8px;">블루리본 · 백반기행 · 현지인 블로그 교차 검증(2026-12-16) + 리뷰 수집</p>
+      <div class="chip-strip" style="margin-bottom:8px;">
+        <button class="chip coral ${S.domFoodTier === 'all' ? 'active' : ''}" data-foodtier="all" type="button">전체 (${unified.length})</button>
+        <button class="chip brand ${S.domFoodTier === 'hidden' ? 'active' : ''}" data-foodtier="hidden" type="button">💎 숨겨진 맛집 (${hiddenList.length})</button>
+        <button class="chip coral ${S.domFoodTier === 'pick' ? 'active' : ''}" data-foodtier="pick" type="button">🔥 대표 추천 (${pickList.length})</button>
+        <button class="chip ${S.domFoodTier === 'review' ? 'active' : ''}" data-foodtier="review" type="button">📊 리뷰 수집 (${foods.length})</button>
+      </div>
+      ${renderFoodFilterBarHtml({ scope: 'dom', cityName: key, isDom: true, items: unified, q: S.detailFoodQ || '', cuisine: S.detailFoodCuisine || 'all', price: S.detailFoodPrice || 'all', sort: S.detailFoodSort || 'rec', quickKws: CITY_FOOD_QUICK_KW[key] || [] })}
+    `;
+    return filterBar + `<div class="item-list" id="domFoodListWrap">${renderDomList(filterDom(S.detailFoodQ || ''), S.detailFoodQ || '')}</div><div id="liveDomPlacesFoodSlot" style="margin-top:10px;"></div>`;
   }
 
   function renderJejuRentalSection() {
@@ -8482,6 +9066,24 @@
     body.querySelectorAll('[data-open-live-cfg]').forEach((btn) => {
       btn.onclick = (e) => { e.preventDefault(); openLiveProxyConfig(); };
     });
+    body.querySelectorAll('[data-go-tab]').forEach((btn) => {
+      btn.onclick = () => {
+        if (!S.detail) return;
+        S.detail.subtab = btn.dataset.goTab;
+        renderDetail();
+        const bEl = $('.detail-body') || $('#detailBody');
+        if (bEl) bEl.scrollTop = 0;
+      };
+    });
+    const clrFocus = body.querySelector('[data-clear-focus]');
+    if (clrFocus) {
+      clrFocus.onclick = () => {
+        if (!S.detail) return;
+        S.detail.focusArea = '';
+        S.detail.focusRe = '';
+        renderDetail();
+      };
+    }
   }
 
   /* =========================================================================

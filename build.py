@@ -81,6 +81,8 @@ def build():
     travel_extras = json.loads(extras_path.read_text(encoding="utf-8")) if extras_path.exists() else {}
     ttang_path = DATA_DIR / "ttang_flights_live.json"
     ttang_flights = json.loads(ttang_path.read_text(encoding="utf-8")) if ttang_path.exists() else {"meta": {}, "deals": []}
+    serp_path = DATA_DIR / "serpapi_snapshot.json"
+    serp_snap = json.loads(serp_path.read_text(encoding="utf-8")) if serp_path.exists() else {"meta": {}, "flights": {}, "hotels": {}, "places": {}, "events": {}, "explore": None}
 
     seed["climate"] = climate_raw["cities"]
     seed["climate_meta"] = climate_raw["meta"]
@@ -101,6 +103,7 @@ def build():
     seed["dom_spots_meta"] = dom_spots.get("meta", {})
     seed["jeju_rental"] = jeju_rental
     seed["world_catalog"] = world_catalog
+    seed["serpapi_snapshot"] = serp_snap
 
     # Expand each domestic winter theme from 3 -> 5 regions (including wellness/healing spots)
     extra_regs = dom_curated.get("extra_regions", {})
@@ -147,8 +150,26 @@ def build():
     wg_dst = DIST_DIR / "world_guides"
     if wg_src.exists():
         wg_dst.mkdir(parents=True, exist_ok=True)
-        for jf in wg_src.glob("*.json"):
+        food_idx = []
+        for jf in sorted(wg_src.glob("*.json")):
+            if jf.name.endswith("_idx.json"):
+                continue
             shutil.copy2(jf, wg_dst / jf.name)
+            try:
+                shard_data = json.loads(jf.read_text(encoding="utf-8"))
+                for cid, rec in (shard_data.get("cities") or {}).items():
+                    for f in (rec.get("fd") or []):
+                        name = str(f.get("n") or "").strip()
+                        if not name:
+                            continue
+                        row = [cid, name, str(f.get("a") or "")[:28], str(f.get("t") or "M"), str(f.get("d") or "")[:90]]
+                        food_idx.append(row)
+            except Exception:
+                pass
+        (wg_dst / "food_idx.json").write_text(
+            json.dumps(food_idx, ensure_ascii=False, separators=(",", ":")),
+            encoding="utf-8",
+        )
     make_png_icon(DIST_DIR / "icon-192.png", 192)
     make_png_icon(DIST_DIR / "icon-512.png", 512)
 
