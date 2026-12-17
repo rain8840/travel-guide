@@ -1703,6 +1703,14 @@ a { color: inherit; text-decoration: none; }
 :root[data-theme="dark"] .theme-reg-btn.t-act .theme-reg-num { color: #93c5fd; }
 :root[data-theme="dark"] .theme-reg-btn.t-fest .theme-reg-num { color: #fda4af; }
 .theme-reg-btn > div:nth-child(2) { min-width: 0; overflow: hidden; }
+.theme-reg-break {
+  font-size: 9.2px;
+  color: var(--ink-2);
+  opacity: 0.84;
+  margin-top: 2px;
+  line-height: 1.28;
+  word-break: keep-all;
+}
 .theme-reg-btn:hover { border-color: var(--line-strong); background: var(--surface-pill); }
 
 /* ===== Buttons ===== */

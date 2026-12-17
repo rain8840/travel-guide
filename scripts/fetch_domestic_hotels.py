@@ -85,11 +85,11 @@ def infer_dom_themes(reg: str, name: str, atype: str, url: str, price_krw: int, 
 
 def fetch_regional_list(reg: str, loc_key: str, existing_keys: set) -> list:
     raw = {}
-    small_town = reg in {"화천", "무주", "담양", "충주", "아산", "남해", "양양", "가평"}
-    min_cnt = 1 if small_town else 12
-    min_rating = 3.0 if small_town else 3.6
-    for sort_mode in ("best_value", "popularity"):
-        url = f"https://data.xotelo.com/api/list?location_key={loc_key}&offset=0&limit=20&sort={sort_mode}"
+    small_town = reg in {"화천", "무주", "담양", "충주", "아산", "남해", "양양", "가평", "춘천", "통영", "정선"}
+    min_cnt = 1 if small_town else 5
+    min_rating = 3.0 if small_town else 3.4
+    for sort_mode, offset in (("best_value", 0), ("popularity", 0), ("popularity", 25)):
+        url = f"https://data.xotelo.com/api/list?location_key={loc_key}&offset={offset}&limit=25&sort={sort_mode}"
         try:
             d = fetch_json(url, timeout=12)
             for h in (d.get("result") or {}).get("list") or []:
@@ -119,10 +119,10 @@ def fetch_regional_list(reg: str, loc_key: str, existing_keys: set) -> list:
                     }
         except Exception as e:
             print(f"[WARN] {reg} ({loc_key}, {sort_mode}) list failed: {e}")
-    # Pick up to 10 diverse candidates per region (keeps daily refresh fast & within Xotelo rate limits)
+    # Pick up to 20 diverse candidates per region (balances breadth & daily refresh speed)
     lst = list(raw.values())
     lst.sort(key=lambda x: (1 if DOM_LUX_RE.search(x["name"]) else 0, x["ta_rating"], x["cnt"]), reverse=True)
-    return lst[:10]
+    return lst[:20]
 
 
 def fetch_json(url: str, timeout: int = 12):
@@ -190,7 +190,7 @@ def main():
     by_key = {}
     missing = []
 
-    with ThreadPoolExecutor(max_workers=6) as ex:
+    with ThreadPoolExecutor(max_workers=12) as ex:
         futs = {ex.submit(get_rates, hk, chk_in, chk_out): hk for hk in keys}
         for fut in as_completed(futs):
             hk = futs[fut]
@@ -242,7 +242,7 @@ def main():
     existing_keys = set(keys.keys())
     reg_cands = {}
     extra_keys = {}
-    with ThreadPoolExecutor(max_workers=6) as ex:
+    with ThreadPoolExecutor(max_workers=10) as ex:
         futs = {ex.submit(fetch_regional_list, reg, lk, existing_keys): reg for reg, lk in loc_by_reg.items()}
         for fut in as_completed(futs):
             reg = futs[fut]
@@ -252,7 +252,7 @@ def main():
                 extra_keys[c["key"]] = f"{reg}/{c['name']}"
 
     print(f"Fetching live OTA rates for {len(extra_keys)} extra domestic hotel_keys across {len(loc_by_reg)} regions...", flush=True)
-    with ThreadPoolExecutor(max_workers=6) as ex:
+    with ThreadPoolExecutor(max_workers=14) as ex:
         futs = {ex.submit(get_rates, hk, chk_in, chk_out): hk for hk in extra_keys if hk not in by_key}
         for fut in as_completed(futs):
             hk = futs[fut]
@@ -301,24 +301,25 @@ def main():
                 "ta_rating": c["ta_rating"],
                 "cnt": c["cnt"],
                 "image": c["image"],
+                "ta_url": c.get("_url", ""),
                 "type": c["type"],
                 "tier": "luxury" if is_lux else ("unique" if is_uniq else "value"),
                 "themes": themes,
                 "source": "xotelo",
             })
         rows.sort(key=lambda x: x["price"])
-        # Keep up to 10 diverse hotels per region
-        if len(rows) > 10:
+        # Keep up to 18 diverse hotels per region
+        if len(rows) > 18:
             keep = []
             seen = set()
-            for grp in (rows[:4], list(reversed(rows))[:3], [x for x in rows if x["tier"] == "unique"], sorted(rows, key=lambda x: (-x["ta_rating"], -x["cnt"]))):
+            for grp in (rows[:7], list(reversed(rows))[:5], [x for x in rows if x["tier"] == "unique"], sorted(rows, key=lambda x: (-x["ta_rating"], -x["cnt"]))):
                 for x in grp:
                     if x["key"] not in seen:
                         seen.add(x["key"])
                         keep.append(x)
-                    if len(keep) >= 10:
+                    if len(keep) >= 18:
                         break
-                if len(keep) >= 10:
+                if len(keep) >= 18:
                     break
             rows = sorted(keep, key=lambda x: x["price"])
         themed_extra[reg] = rows

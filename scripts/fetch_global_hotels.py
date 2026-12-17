@@ -121,7 +121,7 @@ def get_rates_for_hotel(hotel_key: str, chk_in: str, chk_out: str):
 
 def collect_city(code: str, name: str, loc_key: str, chk_in: str, chk_out: str, usd_krw: float):
     raw_hotels = {}
-    for sort_mode, limit, offset in (("best_value", 30, 0), ("popularity", 30, 0)):
+    for sort_mode, limit, offset in (("best_value", 30, 0), ("popularity", 30, 0), ("popularity", 30, 30)):
         url = f"https://data.xotelo.com/api/list?location_key={loc_key}&offset={offset}&limit={limit}&sort={sort_mode}"
         try:
             d = fetch_json(url, timeout=14)
@@ -155,24 +155,24 @@ def collect_city(code: str, name: str, loc_key: str, chk_in: str, chk_out: str, 
         except Exception as e:
             print(f"[WARN] {code} list ({sort_mode}) failed: {e}")
 
-    # Pick up to 28 diverse candidates (mix of value, luxury/resort/ryokan, and high-rated)
+    # Pick up to 48 diverse candidates (mix of value, luxury/resort/ryokan, and high-rated)
     pool = list(raw_hotels.values())
     priority = [h for h in pool if LUX_BRAND_RE.search(h["name"]) or re.search(r"ryokan|onsen|resort|boutique|apart|suite|spa|lively|moxy|indigo|mimaru|dormy|candeo", h["name"] + " " + h["type"], re.I)]
     rest = [h for h in pool if h["key"] not in {x["key"] for x in priority}]
     candidates = []
     seen_k = set()
-    for grp in (pool[:14], priority[:10], rest[:12]):
+    for grp in (pool[:22], priority[:16], rest[:20]):
         for h in grp:
             if h["key"] not in seen_k:
                 seen_k.add(h["key"])
                 candidates.append(h)
-            if len(candidates) >= 28:
+            if len(candidates) >= 48:
                 break
-        if len(candidates) >= 28:
+        if len(candidates) >= 48:
             break
 
     enriched = []
-    with ThreadPoolExecutor(max_workers=6) as ex:
+    with ThreadPoolExecutor(max_workers=10) as ex:
         futs = {ex.submit(get_rates_for_hotel, c["key"], chk_in, chk_out): c for c in candidates}
         for fut in as_completed(futs):
             c = futs[fut]
@@ -204,18 +204,18 @@ def collect_city(code: str, name: str, loc_key: str, chk_in: str, chk_out: str, 
             h["themes"] = infer_themes(code, h["name"], h["type"], h.get("ta_url", ""), h.get("_mentions", []), h["min_usd"], p_low, p_high)
             h.pop("_mentions", None)
 
-    # Keep up to 18 balanced hotels (keep cheapest 5, priciest/luxury 4, rest diverse/high-rated)
-    if len(enriched) > 18:
+    # Keep up to 30 balanced hotels (cheapest 10, priciest/luxury 8, rest diverse/high-rated)
+    if len(enriched) > 30:
         keep_keys = set()
         kept = []
-        for grp in (enriched[:5], list(reversed(enriched))[:4], sorted(enriched, key=lambda x: (-x["rating"], -x["reviews"]))):
+        for grp in (enriched[:10], list(reversed(enriched))[:8], sorted(enriched, key=lambda x: (-x["rating"], -x["reviews"]))):
             for h in grp:
                 if h["key"] not in keep_keys:
                     keep_keys.add(h["key"])
                     kept.append(h)
-                if len(kept) >= 18:
+                if len(kept) >= 30:
                     break
-            if len(kept) >= 18:
+            if len(kept) >= 30:
                 break
         enriched = sorted(kept, key=lambda x: x["min_usd"])
 

@@ -6200,7 +6200,7 @@
       <div class="sec-head" style="margin-top:4px;">
         <div>
           <h2 class="sec-title">${curOvsSInfo.ico} 해외 ${curOvsSInfo.label} 테마 여행</h2>
-          <p class="sec-sub">${esc(ovsThData.sub)}</p>
+          <p class="sec-sub">${esc(ovsThData.sub)} · <strong>${S.nights}박 ${S.nights + 1}일 1인 총 경비</strong> (${S.pax}명 기준)</p>
         </div>
       </div>
       <div class="season-bar" role="tablist" aria-label="해외 계절 선택">
@@ -6240,17 +6240,23 @@
                 ${th.items.map((it, idx) => {
                   const ct = CLIMATE[it.c];
                   if (!ct) return '';
-                  const fSum = getCityFareSummary(it.c, S.month);
+                  const bun = getCityValueBundle(it.c, S.month, S.nights, S.pax);
+                  const noFltTot = bun.stayPerPax + bun.transitPerPax + bun.foodPerPax;
+                  const tot = bun.hasFlight ? bun.totalWithFoodPerPax : (noFltTot > 0 ? noFltTot : null);
+                  const brk = bun.hasFlight
+                    ? `✈${fmtMan(bun.flightPerPax)} · 🏨${fmtMan(bun.stayPerPax)}${bun.transitPerPax ? ` · 🚇${fmtMan(bun.transitPerPax)}` : ''} · 🍽${fmtMan(bun.foodPerPax)}`
+                    : `🏨${fmtMan(bun.stayPerPax)}${bun.transitPerPax ? ` · 🚇${fmtMan(bun.transitPerPax)}` : ''} · 🍽${fmtMan(bun.foodPerPax)} · 항공별도`;
                   return `
                     <button class="theme-reg-btn t-${tid}" type="button" data-open-ovs="${it.c}">
                       <span class="theme-reg-num">${idx + 1}</span>
                       <div style="min-width:0;">
                         <div style="font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ct.flag} ${esc(it.t)}</div>
-                        <div style="font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(it.w)}</div>
+                        <div style="font-size:10.8px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(it.w)}</div>
+                        ${tot ? `<div class="theme-reg-break">${esc(brk)}</div>` : ''}
                       </div>
                       <div style="text-align:right;flex:none;">
-                        <div style="font-size:12.5px;font-weight:800;color:var(--brand);white-space:nowrap;">${fSum.picked ? fmtWon(fSum.picked) : '상세'}</div>
-                        <div style="font-size:9.5px;color:var(--muted);">캐시 참고</div>
+                        <div style="font-size:12.5px;font-weight:900;color:var(--brand);white-space:nowrap;">${tot ? `약 ${fmtWon(tot)}` : '상세'}</div>
+                        <div style="font-size:9.3px;color:var(--muted);white-space:nowrap;">${tot ? `1인·${S.nights}박${S.nights + 1}일${bun.hasFlight ? '' : '(항공별도)'}` : '상세 보기'}</div>
                       </div>
                     </button>
                   `;
@@ -6260,13 +6266,13 @@
           `;
         }).join('')}
       </div>
-      <p class="sec-sub" style="margin-top:8px;font-size:10.5px;">※ 예년 대표 시즌 기준 큐레이션이며, 항공 운임은 ${fmtMonthKo(S.month)} 아비아세일즈 캐시(ICN 직항 1인 왕복) 기준입니다.</p>
+      <p class="sec-sub" style="margin-top:8px;font-size:10.5px;">※ ${S.nights}박 ${S.nights + 1}일 · 성인 ${S.pax}명 기준 <strong>1인 예상 총 경비</strong> = 항공(왕복 캐시) + 숙소(가성비×${S.nights}박÷${S.pax}명) + 공항·시내 교통(${S.nights + 1}일) + 식비·보통(추정, ${S.nights + 1}일). 실제 예약 시 변동 가능.</p>
     `;
     const ovsThemeFold = foldBanner('ovsTheme', {
       color: '#0ea5e9',
       icon: curOvsSInfo.ico,
       title: `해외 ${curOvsSInfo.label} 테마 여행 큐레이션`,
-      sub: `${ovsThData.tabs.relax} · ${ovsThData.tabs.act} · ${ovsThData.tabs.fest}`,
+      sub: `${ovsThData.tabs.relax} · ${ovsThData.tabs.act} · ${ovsThData.tabs.fest} · 1인 ${S.nights}박${S.nights + 1}일 총 경비`,
       pill: '3테마',
       body: ovsThemesHtml,
     });
@@ -6302,22 +6308,59 @@
   }
 
   function getDomValueBundle(key, nights = S.nights, pax = S.pax) {
-    const stays = getDomesticStays(key).filter((x) => typeof x.price === 'number' && x.price > 0);
-    if (!stays.length) return { key, hasStay: false };
-    const good = stays.filter((x) => (x.rating || 0) >= 8.5);
-    const pool = good.length ? good : stays;
-    pool.sort((a, b) => a.price - b.price || (b.rating || 0) - (a.rating || 0));
+    const { d1 } = defaultDatesForMonth(S.month);
+    const d2 = addDays(d1, nights);
+    const cur = getDomesticStayCurated(key);
+    const ext = getDomesticThemedExtras(key);
+    const rawPool = [...getDomesticStays(key), ...(cur.luxury || []), ...(cur.unique || []), ...ext.all];
+    const seen = new Set();
+    const priced = [];
+    for (const x of rawPool) {
+      if (!x || !x.name) continue;
+      const dk = extractYeogiId(x) || getStayHotelKey(x) || normHotelName(x.name).strict;
+      if (!dk || seen.has(dk)) continue;
+      seen.add(dk);
+      const ys = getYeogiSample(x, d1, d2, pax);
+      if (ys.exact && ys.exact.av === false && !getStayHotelKey(x)) continue;
+      const yExactP = (ys.exact && ys.exact.av && Number(ys.exact.p) > 0) ? Number(ys.exact.p) : 0;
+      const yFallP = (ys.fallback && Number(ys.fallback.p) > 0) ? Number(ys.fallback.p) : 0;
+      const xRate = getDomCuratedRate(x);
+      const pn = yExactP || yFallP || (xRate ? xRate.krw : 0) || (typeof x.price === 'number' && x.price > 0 ? x.price : 0);
+      if (!(pn > 0)) continue;
+      const rt = Number(ys.rec?.rate) || (x.ta_rating ? Number(x.ta_rating) * 2 : Number(x.rating) || 0);
+      priced.push({ ...x, _pn: pn, _rt: rt, _exact: Boolean(yExactP) });
+    }
+    if (!priced.length) return { key, hasStay: false };
+    const good = priced.filter((x) => x._rt >= 8.5);
+    const pool = good.length ? good : priced;
+    pool.sort((a, b) => a._pn - b._pn || b._rt - a._rt);
     const best = pool[0];
     const rooms = Math.max(1, Math.ceil(pax / 2));
     const days = nights + 1;
-    const totalAll = best.price * nights * rooms;
+    const totalAll = best._pn * nights * rooms;
     const perPax = Math.round(totalAll / pax);
     const foodPerPaxDay = getFoodPerPaxDay('dom', key, 'normal');
     const foodPerPax = foodPerPaxDay * days;
+    let rentalTotal = 0;
+    let rentalPerPax = 0;
+    if (key === '제주') {
+      const small0 = JEJU_RENTAL.classes?.small?.items?.[0];
+      if (small0 && Number(small0.price) > 0) {
+        rentalTotal = nights === 3 ? Number(small0.price) : Math.round((Number(small0.price) / 3) * nights / 100) * 100;
+        rentalPerPax = Math.round(rentalTotal / pax);
+      }
+    }
     const totalWithFoodPerPax = perPax + foodPerPax;
     const totalWithFoodAll = totalAll + foodPerPax * pax;
+    const totalAllInPerPax = perPax + foodPerPax + rentalPerPax;
+    const totalAllInAll = totalAll + foodPerPax * pax + rentalTotal;
     const fests = getDomesticFestivals(key, S.month).filter((f) => FEST_2050_SET.has(f.t));
-    return { key, hasStay: true, best, perNight: best.price, rooms, totalAll, perPax, nights, days, pax, foodPerPaxDay, foodPerPax, totalWithFoodPerPax, totalWithFoodAll, festCount: fests.length, isGoodRating: good.length > 0 };
+    return {
+      key, hasStay: true, best, perNight: best._pn, rooms, totalAll, perPax, nights, days, pax,
+      foodPerPaxDay, foodPerPax, rentalTotal, rentalPerPax,
+      totalWithFoodPerPax, totalWithFoodAll, totalAllInPerPax, totalAllInAll,
+      festCount: fests.length, isGoodRating: good.length > 0,
+    };
   }
 
   function renderExploreDomestic() {
@@ -6340,13 +6383,13 @@
     const domBundlesAll = allDomKeysForVal.map((k) => getDomValueBundle(k, S.nights, S.pax));
     const domRanked = domBundlesAll
       .filter((b) => b.hasStay && (!S.domValFestOnly || b.festCount > 0))
-      .sort((a, b) => a.perPax - b.perPax || (b.best.rating || 0) - (a.best.rating || 0));
+      .sort((a, b) => a.totalAllInPerPax - b.totalAllInPerPax || (b.best._rt || 0) - (a.best._rt || 0));
     const domMissing = domBundlesAll.filter((b) => !b.hasStay);
     const domShown = S.domValShowAll ? domRanked : domRanked.slice(0, 5);
     const domMaxP = domShown.length ? Math.max(...domShown.map((x) => x.perPax), 1) : 1;
 
     // Pick AI Number 1 Domestic Destination (has 2050 festival + lowest 1-person stay; fallback to lowest stay)
-    const domFestRanked = domBundlesAll.filter((b) => b.hasStay && b.festCount > 0).sort((a, b) => a.perPax - b.perPax || b.festCount - a.festCount);
+    const domFestRanked = domBundlesAll.filter((b) => b.hasStay && b.festCount > 0).sort((a, b) => a.totalAllInPerPax - b.totalAllInPerPax || b.festCount - a.festCount);
     const domNo1 = (S.domValFestOnly && domFestRanked[0]) ? domFestRanked[0] : (domRanked[0] || domFestRanked[0] || null);
     const domNo1Section = domNo1 ? (() => {
       const meta = DOM_META[domNo1.key] || { theme: ['#be123c', '#f59e0b'], badge: '국내' };
@@ -6368,14 +6411,14 @@
                 <p class="no1-wit">“${esc(line)}”</p>
               </div>
               <div class="no1-price-box">
-                <strong>${fmtWon(domNo1.totalWithFoodPerPax)}</strong>
-                <span>1인 · ${S.nights}박${S.nights + 1}일 참고</span>
+                <strong>${fmtWon(domNo1.totalAllInPerPax)}</strong>
+                <span>1인 · ${S.nights}박${S.nights + 1}일 총 경비</span>
               </div>
             </div>
             <div class="no1-foot">
               <div class="no1-tags">
                 ${domNo1.festCount > 0 ? `<span class="no1-tag">🎉 추천 축제 ${domNo1.festCount}건</span>` : ''}
-                <span class="no1-tag">🏨${fmtMan(domNo1.perPax)}(표본) + 🍽${fmtMan(domNo1.foodPerPax)}(추정)</span>
+                <span class="no1-tag">🏨${fmtMan(domNo1.perPax)} + 🍽${fmtMan(domNo1.foodPerPax)}${domNo1.rentalPerPax ? ` + 🚗${fmtMan(domNo1.rentalPerPax)}` : ''} (${domNo1.key === '제주' ? '항공별도' : '교통별도'})</span>
               </div>
               <button class="no1-cta" data-no1-plan="dom:${esc(domNo1.key)}" type="button">✨ AI가 다 해주는 일정</button>
             </div>
@@ -6413,8 +6456,10 @@
           <div class="value-list">
             ${domShown.map((b, i) => {
               const meta = DOM_META[b.key] || { badge: '국내' };
-              const pS = Math.max(10, Math.round((b.perPax / b.totalWithFoodPerPax) * 100));
-              const pFd = Math.max(10, 100 - pS);
+              const totPp = b.totalAllInPerPax || 1;
+              const pS = Math.max(10, Math.round((b.perPax / totPp) * 100));
+              const pR = b.rentalPerPax ? Math.max(6, Math.round((b.rentalPerPax / totPp) * 100)) : 0;
+              const pFd = Math.max(10, 100 - pS - pR);
               return `
                 <article class="value-card ${i === 0 ? 'rank-1' : ''}" data-open-dom="${esc(b.key)}">
                   <div class="vc-top">
@@ -6424,20 +6469,22 @@
                       <span style="font-size:10.5px;color:var(--muted);white-space:nowrap;">${esc(meta.badge)}${b.festCount ? ` · 🎉${b.festCount}` : ''}</span>
                     </div>
                     <div class="vc-price">
-                      <strong>${fmtWon(b.totalWithFoodPerPax)}</strong>
-                      <small>/1인·참고</small>
+                      <strong>${fmtWon(b.totalAllInPerPax)}</strong>
+                      <small>/1인·${S.nights}박${S.nights + 1}일</small>
                     </div>
                   </div>
-                  <div class="cost-bar" title="숙소 ${pS}% / 식비(추정) ${pFd}%">
+                  <div class="cost-bar" title="숙소 ${pS}% / 식비(추정) ${pFd}%${pR ? ` / 렌터카 ${pR}%` : ''}">
                     <span style="width:${pS}%;background:${i === 0 ? '#10b981' : '#f43f5e'};"></span>
                     <span style="width:${pFd}%;background:#f59e0b;"></span>
+                    ${pR ? `<span style="width:${pR}%;background:#38bdf8;"></span>` : ''}
                   </div>
                   <div class="vc-foot">
                     <div class="cost-break">
                       <span>🏨${fmtMan(b.perPax)}</span>
                       <span style="color:#f59e0b;font-weight:700;">🍽${fmtMan(b.foodPerPax)}</span>
+                      ${b.rentalPerPax ? `<span style="color:#38bdf8;font-weight:700;">🚗${fmtMan(b.rentalPerPax)}</span>` : ''}
                       <span>· ${esc(b.best.name)}</span>
-                      ${b.pax > 1 ? `<span style="opacity:.75;">(${b.pax}명 ${fmtMan(b.totalWithFoodAll)})</span>` : ''}
+                      ${b.pax > 1 ? `<span style="opacity:.75;">(${b.pax}명 ${fmtMan(b.totalAllInAll)})</span>` : ''}
                     </div>
                     <button class="mini-btn" data-load-dombundle="${esc(b.key)}" type="button">예산+</button>
                   </div>
@@ -6453,7 +6500,7 @@
         ` : `<div style="font-size:12px;color:#e2e8f0;padding:8px 0;">조건에 맞는 지역이 없습니다. '축제있는곳만'을 해제해 보세요.</div>`}
 
         <div class="value-foot-note">
-          1인 기준 · 숙소(최저×${S.nights}박÷${S.pax}명) + 🍽식비·보통(추정, 5.5만×${S.nights + 1}일) · 교통·제주 항공/렌터카 별도
+          1인 기준 · 숙소(최저×${S.nights}박÷${S.pax}명) + 🍽식비·보통(추정, 5.5만×${S.nights + 1}일) + 🚗제주 렌터카 소형 1/${S.pax} · 왕복 교통(제주 항공) 별도
           ${domMissing.length ? ` · ${domMissing.map((x) => x.key).join('·')} 수집가 미등록 제외` : ` · 전국 ${domRanked.length}개 지역 전원 반영`}
         </div>
       </section>
@@ -6471,7 +6518,7 @@
       <div class="sec-head">
         <div>
           <h2 class="sec-title">${curSInfo.ico} ${seasonName} 테마 여행 큐레이션</h2>
-          <p class="sec-sub">${esc(seasonSubText)}</p>
+          <p class="sec-sub">${esc(seasonSubText)} · <strong>${S.nights}박 ${S.nights + 1}일 1인 총 경비</strong> (${S.pax}명 기준)</p>
         </div>
       </div>
       <div class="season-bar" role="tablist" aria-label="계절 선택">
@@ -6515,19 +6562,22 @@
             </div>
             <div class="theme-regions">
               ${regs.map((reg, rIdx) => {
-                const stays = getDomesticStays(reg.r);
-                const minStay = stays.length ? Math.min(...stays.map((x) => x.price || 9e9)) : null;
+                const bun = getDomValueBundle(reg.r, S.nights, S.pax);
                 const lineTxt = (!isWinter || reg.r === '제주') ? (reg.why || WIT[reg.r] || '') : (WIT[reg.r] || reg.why || '');
+                const brk = bun.hasStay
+                  ? `🏨${fmtMan(bun.perPax)} · 🍽${fmtMan(bun.foodPerPax)}${bun.rentalPerPax ? ` · 🚗${fmtMan(bun.rentalPerPax)}` : ''} · ${reg.r === '제주' ? '항공별도' : '교통별도'}`
+                  : '';
                 return `
                   <button class="theme-reg-btn t-${esc(tid)}" type="button" data-open-dom="${esc(reg.r)}">
                     <span class="theme-reg-num">${rIdx + 1}</span>
                     <div style="min-width:0;">
                       <div style="font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(reg.title)}</div>
-                      <div style="font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(lineTxt)}</div>
+                      <div style="font-size:10.8px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(lineTxt)}</div>
+                      ${brk ? `<div class="theme-reg-break">${esc(brk)}</div>` : ''}
                     </div>
                     <div style="text-align:right;flex:none;">
-                      <div style="font-size:12.5px;font-weight:800;color:var(--coral);white-space:nowrap;">${minStay && minStay < 9e9 ? fmtWon(minStay) + '~' : '상세'}</div>
-                      <div style="font-size:10px;color:var(--muted);">${reg.r === '제주' ? '숙소·렌터카' : '숙소 3종'}</div>
+                      <div style="font-size:12.5px;font-weight:900;color:var(--coral);white-space:nowrap;">${bun.hasStay ? `약 ${fmtWon(bun.totalAllInPerPax)}` : '상세'}</div>
+                      <div style="font-size:9.3px;color:var(--muted);white-space:nowrap;">${bun.hasStay ? `1인·${S.nights}박${S.nights + 1}일` : (reg.r === '제주' ? '숙소·렌터카' : '숙소 3종')}</div>
                     </div>
                   </button>
                 `;
@@ -6537,7 +6587,7 @@
         `;
         }).join('')}
       </div>
-      ${!isWinter ? `<p class="sec-sub" style="margin-top:8px;font-size:11px;">※ ${esc((DOM_SEASONS.meta && DOM_SEASONS.meta.note) || '예년 개최 시기(추정) 기준이며, 숙소 요금은 현재 수집가 기준입니다.')}</p>` : ''}
+      <p class="sec-sub" style="margin-top:8px;font-size:10.5px;">※ ${S.nights}박 ${S.nights + 1}일 · 성인 ${S.pax}명 기준 <strong>1인 예상 총 경비</strong> = 숙소(최저×${S.nights}박÷${S.pax}명) + 식비·보통(추정, ${S.nights + 1}일) + 제주 렌터카 소형 1/${S.pax}. 출발지별 왕복 교통(제주 항공)은 별도.${!isWinter ? ` (${esc((DOM_SEASONS.meta && DOM_SEASONS.meta.note) || '예년 시즌 기준')})` : ''}</p>
     `;
 
     const allDom = getAllDomesticKeys();
@@ -6547,11 +6597,13 @@
     const renderDomCard = (k, rankIdx = null) => {
       const meta = DOM_META[k] || { tag: '국내 여행지', theme: ['#f43f5e', '#fb7185'], badge: '국내' };
       const stays = getDomesticStays(k);
-      const minP = stays.length ? Math.min(...stays.map((x) => x.price || 9e9)) : null;
       const curSt = getDomesticStayCurated(k);
+      const extSt = getDomesticThemedExtras(k);
+      const bun = getDomValueBundle(k, S.nights, S.pax);
       const foodsCnt = getDomesticFoods(k).length + getDomesticFoodCurated(k).length;
       const fests = getDomesticFestivals(k, S.month);
       const savedFlag = isCitySaved('dom', k);
+      const stayTotalCnt = stays.length + (curSt.luxury?.length || 0) + (curSt.unique?.length || 0) + extSt.all.length;
       return `
         <div class="city-card" data-open-dom="${esc(k)}">
           <div class="city-thumb" style="background:linear-gradient(145deg,${meta.theme[0]},${meta.theme[1]});">
@@ -6566,13 +6618,13 @@
             </div>
             <div class="city-sub">“${esc(WIT[k] || meta.tag)}”</div>
             <div class="mini-actions" style="margin-top:6px;">
-              <span class="badge" style="font-size:11px;">숙소 ${stays.length + (curSt.luxury?.length || 0) + (curSt.unique?.length || 0)} · 맛집 ${foodsCnt}</span>
+              <span class="badge" style="font-size:11px;">숙소 ${stayTotalCnt} · 맛집 ${foodsCnt}</span>
               <button class="mini-btn ${savedFlag ? 'active-heart' : ''}" data-save-city="dom:${esc(k)}:${esc(k)}" type="button">${savedFlag ? '♥' : '♡'}</button>
             </div>
           </div>
           <div class="city-right">
-            <div class="price-main ${minP && minP < 9e9 ? 'coral' : 'muted'}">${minP && minP < 9e9 ? fmtWon(minP) + '~' : '실시간'}</div>
-            <div style="font-size:10px;color:var(--muted);">${minP && minP < 9e9 ? '1박 표본 참고' : '3종 숙소'}</div>
+            <div class="price-main ${bun.hasStay ? 'coral' : 'muted'}">${bun.hasStay ? `약 ${fmtWon(bun.totalAllInPerPax)}` : '상세'}</div>
+            <div style="font-size:9.8px;color:var(--muted);white-space:nowrap;">${bun.hasStay ? `1인·${S.nights}박${S.nights + 1}일` : '3종 숙소'}</div>
           </div>
         </div>
       `;
@@ -6581,10 +6633,12 @@
     const renderDomTopCard = (k, idx) => {
       const meta = DOM_META[k] || { tag: '국내 여행지', theme: ['#f43f5e', '#fb7185'], badge: '국내' };
       const stays = getDomesticStays(k);
-      const minP = stays.length ? Math.min(...stays.map((x) => x.price || 9e9)) : null;
       const curSt = getDomesticStayCurated(k);
+      const extSt = getDomesticThemedExtras(k);
+      const bun = getDomValueBundle(k, S.nights, S.pax);
       const foodsCnt = getDomesticFoods(k).length + getDomesticFoodCurated(k).length;
       const fests = getDomesticFestivals(k, S.month);
+      const stayTotalCnt = stays.length + (curSt.luxury?.length || 0) + (curSt.unique?.length || 0) + extSt.all.length;
       return `
         <article class="rec-card" data-open-dom="${esc(k)}">
           <div class="rec-banner" style="background:linear-gradient(135deg,${meta.theme[0]},${meta.theme[1]});">
@@ -6599,15 +6653,15 @@
                 <div class="rec-city-sub">고오오급 · 가성비 · 이색 숙소</div>
               </div>
               <div class="rec-price">
-                <strong>${minP && minP < 9e9 ? fmtWon(minP) + '~' : '실시간'}</strong>
-                <span>1박 표본 참고</span>
+                <strong>${bun.hasStay ? `약 ${fmtWon(bun.totalAllInPerPax)}` : '상세'}</strong>
+                <span>${bun.hasStay ? `1인·${S.nights}박${S.nights + 1}일` : '3종 숙소'}</span>
               </div>
             </div>
           </div>
           <div class="rec-body">
             <p class="rec-tagline">“${esc(WIT[k] || meta.tag)}”</p>
             <div class="meta-row">
-              <span class="badge coral">숙소 ${stays.length + (curSt.luxury?.length || 0) + (curSt.unique?.length || 0)}곳</span>
+              <span class="badge coral">숙소 ${stayTotalCnt}곳</span>
               <span class="badge brand">숨은·추천 맛집 ${foodsCnt}곳</span>
             </div>
           </div>
@@ -6739,7 +6793,7 @@
       color: '#f43f5e',
       icon: '💵',
       title: `국내 가성비 BEST TOP 5 · ${S.nights}박${S.nights + 1}일`,
-      sub: topDomVal ? `1위 ${topDomVal.key} · 1인 ${fmtWon(topDomVal.totalWithFoodPerPax)} (식비·보통 추정 포함)` : '숙소·식비 합산 순위',
+      sub: topDomVal ? `1위 ${topDomVal.key} · 1인 ${fmtWon(topDomVal.totalAllInPerPax)} (숙소·식비·제주렌터카 합산)` : '숙소·식비 합산 순위',
       pill: `TOP ${Math.min(5, domRanked.length)}`,
       body: domValueSection.replace(/<div class="value-inputs">[\s\S]*?<\/div>\s*/,''),
     });
@@ -6747,7 +6801,7 @@
       color: '#0ea5e9',
       icon: curSInfo.ico || '❄️',
       title: `${seasonName} 테마 여행 큐레이션`,
-      sub: `${tabLabels.relax} · ${tabLabels.act} · ${tabLabels.fest}`,
+      sub: `${tabLabels.relax} · ${tabLabels.act} · ${tabLabels.fest} · 1인 ${S.nights}박${S.nights + 1}일 총 경비`,
       pill: `${activeThemes.length}테마`,
       body: themesSection,
     });
@@ -8009,7 +8063,7 @@
         <h2 class="sec-title">📊 데이터 출처 및 수집 시각</h2>
       </div>
       <div class="notice">
-        <div><strong>앱 버전:</strong> v5.7 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
+        <div><strong>앱 버전:</strong> v5.8 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
         <div style="margin-top:4px;"><strong>원칙:</strong> 검증·수집된 가격과 공시 통계만 표시하며, 미수집 항목은 추정·보간하지 않고 '가격 미확인'으로 표기합니다.</div>
         <div style="margin-top:6px;">
           • <strong>데이터 수집 시각:</strong> ${esc(D.meta?.at || '확인 불가')} ${liveApplied ? '(live.js 최신 자동갱신 적용됨)' : '(내장 검증 데이터 기준)'}<br>
@@ -8213,7 +8267,7 @@
             d2: lh.dataset.d2,
             pax: Number(lh.dataset.pax) || S.pax,
             filterTier: S.ovsStayTier || 'all',
-            filterTheme: S.ovsStayTheme || 'all',
+            filterTheme: 'all',
             matchRoot: bodyEl,
           });
         }
@@ -8316,7 +8370,7 @@
             d2: lh.dataset.d2,
             pax: Number(lh.dataset.pax) || S.pax,
             filterTier: S.domStayTier || 'all',
-            filterTheme: S.domStayTheme || 'all',
+            filterTheme: 'all',
             matchRoot: bodyEl,
           });
         }
@@ -8365,8 +8419,10 @@
         }
       }
     }
-    pushS(luxList[0], 'luxury'); pushS(valList[0], 'value'); pushS(uniqList[0], 'unique'); pushS(valList[1] || luxList[1], 'value');
-    const topStays = balancedStays.slice(0, 4);
+    pushS(luxList[0], 'luxury'); pushS(valList[0], 'value'); pushS(uniqList[0], 'unique');
+    pushS(luxList[1], 'luxury'); pushS(valList[1], 'value'); pushS(uniqList[1], 'unique');
+    for (const h of [...valList, ...luxList, ...uniqList]) { if (balancedStays.length >= 6) break; pushS(h, luxList.includes(h) ? 'luxury' : (valList.includes(h) ? 'value' : 'unique')); }
+    const topStays = balancedStays.slice(0, 6);
 
     const foods = (D.ovs_food && D.ovs_food[code]) || [];
     const orderedFoods = [...foods].sort((a, b) => {
@@ -8509,12 +8565,12 @@
     const picked = [];
     const pushP = (it) => { if (it && !picked.includes(it)) picked.push(it); };
     if (fRe) pool.filter((x) => fRe.test(`${x.raw.name} ${x.area} ${x.raw.desc || ''}`)).forEach(pushP);
-    pushP(pool.find((x) => x.kind === 'luxury'));
-    pushP(pool.find((x) => x.kind === 'value'));
-    pushP(pool.find((x) => x.kind === 'unique'));
-    pool.filter((x) => x.kind === 'value').forEach((x) => { if (picked.length < 4) pushP(x); });
-    pool.forEach((x) => { if (picked.length < 4) pushP(x); });
-    const topStays = picked.slice(0, 4);
+    pool.filter((x) => x.kind === 'luxury').slice(0, 2).forEach(pushP);
+    pool.filter((x) => x.kind === 'value').slice(0, 2).forEach(pushP);
+    pool.filter((x) => x.kind === 'unique').slice(0, 2).forEach(pushP);
+    pool.filter((x) => x.kind === 'value').forEach((x) => { if (picked.length < 6) pushP(x); });
+    pool.forEach((x) => { if (picked.length < 6) pushP(x); });
+    const topStays = picked.slice(0, 6);
 
     const curF = getDomesticFoodCurated(key).map((cf) => ({
       name: cf.name, area: cf.area || key, menu: cf.menu || '', badge: cf.badge || '',
@@ -8936,7 +8992,7 @@
     const unqRe = /resort|boutique|apart|spa|ryokan|onsen|villa|lively|muzik|yotel|groove/i;
     const used = new Set();
     const keyOf = (h) => h.key || h.name;
-    const targetLux = list.length >= 12 ? Math.min(5, Math.round(list.length * 0.24)) : (list.length >= 6 ? 2 : (list.length >= 3 ? 1 : 0));
+    const targetLux = list.length >= 20 ? Math.min(9, Math.round(list.length * 0.28)) : (list.length >= 12 ? Math.min(6, Math.round(list.length * 0.28)) : (list.length >= 6 ? 2 : (list.length >= 3 ? 1 : 0)));
     const byPriceDesc = [...list].sort((a, b) => (b.min_usd || 0) - (a.min_usd || 0));
     const luxList = [];
     for (const h of byPriceDesc) {
@@ -8954,7 +9010,7 @@
 
     const rem1 = list.filter((h) => !used.has(keyOf(h)));
     const byPriceAsc = [...rem1].sort((a, b) => (b.tier === 'value' ? 1 : 0) - (a.tier === 'value' ? 1 : 0) || (a.min_usd || 9e9) - (b.min_usd || 9e9));
-    const targetVal = list.length >= 12 ? Math.min(6, Math.round(rem1.length * 0.42)) : Math.min(3, Math.ceil(rem1.length / 2));
+    const targetVal = list.length >= 20 ? Math.min(11, Math.round(rem1.length * 0.48)) : (list.length >= 12 ? Math.min(7, Math.round(rem1.length * 0.45)) : Math.min(3, Math.ceil(rem1.length / 2)));
     const valList = [];
     for (const h of byPriceAsc) {
       if (valList.length >= targetVal) break;
@@ -8979,9 +9035,9 @@
     const cost = OVS_COSTS[code] || {};
     const { luxList, valList, uniqList, unqRe } = bucketOvsHotels(hotels);
     const curTier = S.ovsStayTier || 'all';
-    const curTheme = S.ovsStayTheme || 'all';
-    const themeFilteredAll = curTheme === 'all' ? hotels : hotels.filter((h) => inferStayThemesJs(h, false, code).includes(curTheme));
-    const { luxList: fLux, valList: fVal, uniqList: fUniq } = bucketOvsHotels(themeFilteredAll);
+    const fLux = luxList;
+    const fVal = valList;
+    const fUniq = uniqList;
     const sampleIn = OVS_HOTELS_META.chk_in || '';
     const sampleOut = OVS_HOTELS_META.chk_out || '';
     const xotMd = fmtShortMd((OVS_HOTELS_META.collected_at || '').slice(0, 10)) || '12/17';
@@ -9030,7 +9086,7 @@
                   ${px.html}
                 </a>
               </div>
-              <div class="v-meta-slot">${otaLine ? `<div class="v-room-line">참고 ${sampleMd ? `(${esc(sampleMd)} 세전)` : ''}: ${otaLine}</div>` : ''}</div>
+              <div class="v-meta-slot">${otaLine ? `<div class="v-room-line">${px.exactFlag ? '확인' : '참고'} ${sampleMd ? `(${esc(sampleMd)} 세전)` : ''}: ${otaLine}</div>` : ''}</div>
               <div class="v-split-slot"></div>
             </div>
           </div>
@@ -9048,18 +9104,16 @@
 
     let hotelsHtml = '';
     if (hotels.length) {
-      const ovsThemeChips = STAY_THEMES.filter((t) => !t.domOnly && (t.id === 'all' || (ovsThemeCounts.get(t.id) || 0) > 0));
-      const isOvsFiltered = curTier !== 'all' || curTheme !== 'all';
+      const isOvsFiltered = curTier !== 'all';
       const ovsLiveSlot = `<div id="liveHotelSlot" data-d1="${d1}" data-d2="${d2}" data-pax="${S.pax}"></div>`;
       hotelsHtml += `
         <div id="stayVerifyBanner"></div>
         <div class="chip-strip" style="margin-bottom:7px;">
-          <button class="chip brand ${curTier === 'all' ? 'active' : ''}" data-ovsstaytier="all" type="button">전체 (${themeFilteredAll.length})</button>
+          <button class="chip brand ${curTier === 'all' ? 'active' : ''}" data-ovsstaytier="all" type="button">전체 (${hotels.length})</button>
           <button class="chip ${curTier === 'luxury' ? 'active' : ''}" data-ovsstaytier="luxury" type="button" style="${curTier === 'luxury' ? 'background:#d97706;border-color:#d97706;color:#fff;' : ''}">💎 고오오급 (${fLux.length})</button>
           <button class="chip ${curTier === 'value' ? 'active' : ''}" data-ovsstaytier="value" type="button" style="${curTier === 'value' ? 'background:#10b981;border-color:#10b981;color:#fff;' : ''}">💰 가성비 (${fVal.length})</button>
           <button class="chip brand ${curTier === 'unique' ? 'active' : ''}" data-ovsstaytier="unique" type="button">✨ 이색·고평점 (${fUniq.length})</button>
         </div>
-        ${ovsThemeChips.length > 1 ? `<div class="stay-theme-strip">${ovsThemeChips.map((t) => `<button class="chip ${curTheme === t.id ? 'brand active' : ''}" data-ovsstaytheme="${t.id}" type="button">${t.lbl}${t.id === 'all' ? '' : ` (${ovsThemeCounts.get(t.id)})`}</button>`).join('')}</div>` : ''}
         ${!isOvsFiltered ? ovsLiveSlot : ''}
       `;
       if (curTier === 'all' || curTier === 'luxury') {
@@ -9071,7 +9125,7 @@
             </div>
           </div>
           <div class="item-list" style="margin-bottom:14px;">
-            ${fLux.length ? fLux.map((h, i) => renderOvsCard(h, 'luxury', i)).join('') : '<div class="notice">해당 테마의 프리미엄 숙소가 없습니다.</div>'}
+            ${fLux.length ? fLux.map((h, i) => renderOvsCard(h, 'luxury', i)).join('') : '<div class="notice">등록된 프리미엄 숙소가 없습니다.</div>'}
           </div>
         `;
       }
@@ -9084,7 +9138,7 @@
             </div>
           </div>
           <div class="item-list" style="margin-bottom:14px;">
-            ${fVal.length ? fVal.map((h, i) => renderOvsCard(h, 'value', i)).join('') : '<div class="notice">해당 테마의 가성비 숙소가 없습니다.</div>'}
+            ${fVal.length ? fVal.map((h, i) => renderOvsCard(h, 'value', i)).join('') : '<div class="notice">등록된 가성비 숙소가 없습니다.</div>'}
           </div>
         `;
       }
@@ -9097,7 +9151,7 @@
             </div>
           </div>
           <div class="item-list" style="margin-bottom:14px;">
-            ${fUniq.length ? fUniq.map((h, i) => renderOvsCard(h, 'unique', i)).join('') : '<div class="notice">해당 테마의 이색·고평점 숙소가 없습니다.</div>'}
+            ${fUniq.length ? fUniq.map((h, i) => renderOvsCard(h, 'unique', i)).join('') : '<div class="notice">등록된 이색·고평점 숙소가 없습니다.</div>'}
           </div>
         `;
       }
@@ -9357,11 +9411,9 @@
     const allCombined = [...allLux, ...allVal, ...allUniq];
     const domThemeCounts = new Map();
     for (const st of allCombined) for (const t of inferStayThemesJs(st, true, key)) domThemeCounts.set(t, (domThemeCounts.get(t) || 0) + 1);
-    const curTheme = S.domStayTheme || 'all';
-    const matchTheme = (st) => curTheme === 'all' || inferStayThemesJs(st, true, key).includes(curTheme);
-    const luxList = allLux.filter(matchTheme);
-    const sorted = allVal.filter(matchTheme);
-    const uniqList = allUniq.filter(matchTheme);
+    const luxList = allLux;
+    const sorted = allVal;
+    const uniqList = allUniq;
     const filteredTotal = luxList.length + sorted.length + uniqList.length;
 
     const shortRange = `${fmtDateShort(d1).replace(/\([^)]*\)/, '')}~${fmtDateShort(d2).replace(/\([^)]*\)/, '')}`;
@@ -9423,7 +9475,6 @@
       `;
     };
 
-    const domThemeChips = STAY_THEMES.filter((t) => t.id === 'all' || (domThemeCounts.get(t.id) || 0) > 0);
     const tierBar = `
       <div class="notice" style="margin-bottom:8px;font-size:11px;">
         <strong>🗓️ ${fmtDateShort(d1)} ~ ${fmtDateShort(d2)} (${S.nights}박 ${S.nights + 1}일 · 성인 ${S.pax}명 · 총 ${allCombined.length}곳)</strong><br>
@@ -9436,10 +9487,9 @@
         <button class="chip coral ${S.domStayTier === 'value' ? 'active' : ''}" data-staytier="value" type="button">💰 가성비 (${sorted.length})</button>
         <button class="chip brand ${S.domStayTier === 'unique' ? 'active' : ''}" data-staytier="unique" type="button">✨ 이색 숙소 (${uniqList.length})</button>
       </div>
-      ${domThemeChips.length > 1 ? `<div class="stay-theme-strip">${domThemeChips.map((t) => `<button class="chip ${curTheme === t.id ? 'coral active' : ''}" data-domstaytheme="${t.id}" type="button">${t.lbl}${t.id === 'all' ? '' : ` (${domThemeCounts.get(t.id)})`}</button>`).join('')}</div>` : ''}
     `;
 
-    const isDomFiltered = S.domStayTier !== 'all' || curTheme !== 'all';
+    const isDomFiltered = S.domStayTier !== 'all';
     const domLiveSlot = `<div id="liveHotelSlot" data-d1="${d1}" data-d2="${d2}" data-pax="${S.pax}"></div>`;
     let html = tierBar + (!isDomFiltered ? domLiveSlot : '');
 
@@ -9458,11 +9508,11 @@
     }
 
     if (S.domStayTier === 'all' || S.domStayTier === 'value') {
-      const valShown = S.domStayTier === 'all' ? sorted.slice(0, 5) : sorted;
+      const valShown = S.domStayTier === 'all' ? sorted.slice(0, 12) : sorted;
       html += `
         <div class="sec-head" style="margin-top:6px;">
           <div>
-            <h3 style="margin:0;font-size:15px;font-weight:800;">💰 2. 가성비 숙소${S.domStayTier === 'all' && sorted.length > 5 ? ` (TOP 5 / 총 ${sorted.length})` : ''}</h3>
+            <h3 style="margin:0;font-size:15px;font-weight:800;">💰 2. 가성비 숙소${S.domStayTier === 'all' && sorted.length > 12 ? ` (TOP 12 / 총 ${sorted.length})` : ''}</h3>
             <p class="sec-sub">여기어때 직행 검증 (${esc(fmtShortMd((YEOGI_LIVE.meta?.collected_at || '').slice(0, 10)) || '오늘')}) · Xotelo (${esc(xotMd)}) · ${has9 ? '평점 9.0↑ 우선' : '고평점 우선'}</p>
           </div>
           ${S.domStayTier === 'value' ? `
@@ -9471,7 +9521,7 @@
               <button class="chip coral ${S.staySort === 'price' ? 'active' : ''}" data-staysort="price" type="button">최저가순</button>
               <button class="chip coral ${S.staySort === 'rating' ? 'active' : ''}" data-staysort="rating" type="button">평점순</button>
             </div>
-          ` : (sorted.length > 5 ? `<button class="sec-link" data-staytier="value" type="button">전체 ${sorted.length}곳 →</button>` : '')}
+          ` : (sorted.length > 12 ? `<button class="sec-link" data-staytier="value" type="button">전체 ${sorted.length}곳 →</button>` : '')}
         </div>
         <div class="item-list" style="margin-bottom:14px;">
           ${valShown.length ? valShown.map((st, idx) => {
@@ -9522,7 +9572,7 @@
                 </div>
               </div>
             `;
-          }).join('') : `<div class="notice">해당 테마의 가성비 숙소가 없습니다. <a href="${linkBooking(key, d1, d2)}" target="_blank" style="color:var(--brand);font-weight:700;">부킹닷컴 조회 ↗</a></div>`}
+          }).join('') : `<div class="notice">등록된 가성비 숙소가 없습니다. <a href="${linkBooking(key, d1, d2)}" target="_blank" style="color:var(--brand);font-weight:700;">부킹닷컴 조회 ↗</a></div>`}
         </div>
       `;
     }
@@ -9533,7 +9583,7 @@
           <h3 style="margin:0;font-size:15.5px;font-weight:800;">✨ 3. 이색 숙소 (한옥 · 글램핑 · 독채 · 테마)</h3>
         </div>
         <div class="item-list">
-          ${uniqList.length ? uniqList.map((st) => renderCuratedCard(st, 'unique')).join('') : `<div class="notice">${isDomFiltered ? '해당 테마의 이색 숙소가 없습니다.' : '등록된 이색 숙소가 없습니다.'}</div>`}
+          ${uniqList.length ? uniqList.map((st) => renderCuratedCard(st, 'unique')).join('') : `<div class="notice">등록된 이색 숙소가 없습니다.</div>`}
         </div>
       `;
     }
@@ -13138,7 +13188,7 @@
     if (WIZ.step === 'gate') {
       shell.innerHTML = `
         <div class="ob-gate-center">
-          <span class="ob-logo-pill">✈️ 여행 길잡이 <span class="badge brand" style="font-size:9.5px;">v5.7</span></span>
+          <span class="ob-logo-pill">✈️ 여행 길잡이 <span class="badge brand" style="font-size:9.5px;">v5.8</span></span>
           <h1 class="ob-h1">이번 여행,<br>어떻게 시작할까요?</h1>
           <p class="ob-sub">질문 5개만 톡톡 고르면 예산·일정·테마에 딱 맞는 <strong>AI PICK TOP 3</strong>와 <strong>TOP 5</strong>를 바로 조합해 드립니다.</p>
           <div class="ob-stack" style="margin-top:8px;">
