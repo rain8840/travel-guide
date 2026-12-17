@@ -83,6 +83,8 @@ def build():
     ttang_flights = json.loads(ttang_path.read_text(encoding="utf-8")) if ttang_path.exists() else {"meta": {}, "deals": []}
     serp_path = DATA_DIR / "serpapi_snapshot.json"
     serp_snap = json.loads(serp_path.read_text(encoding="utf-8")) if serp_path.exists() else {"meta": {}, "flights": {}, "hotels": {}, "places": {}, "events": {}, "explore": None}
+    yeogi_path = DATA_DIR / "yeogi_live.json"
+    yeogi_live = json.loads(yeogi_path.read_text(encoding="utf-8")) if yeogi_path.exists() else {"meta": {}, "by_id": {}}
 
     seed["climate"] = climate_raw["cities"]
     seed["climate_meta"] = climate_raw["meta"]
@@ -104,6 +106,7 @@ def build():
     seed["jeju_rental"] = jeju_rental
     seed["world_catalog"] = world_catalog
     seed["serpapi_snapshot"] = serp_snap
+    seed["yeogi_live"] = yeogi_live
 
     # Expand each domestic winter theme from 3 -> 5 regions (including wellness/healing spots)
     extra_regs = dom_curated.get("extra_regions", {})

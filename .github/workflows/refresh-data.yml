@@ -28,6 +28,7 @@ jobs:
         run: |
           python scripts/fetch_global_hotels.py
           python scripts/fetch_domestic_hotels.py
+          python scripts/fetch_yeogi_hotels.py
           python scripts/fetch_travel_extras.py
           python scripts/fetch_serpapi_auto.py
       - name: Rebuild static PWA bundle
@@ -36,7 +37,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data/overseas_hotels_live.json data/domestic_hotels_live.json data/travel_extras.json data/serpapi_snapshot.json dist/
+          git add data/overseas_hotels_live.json data/domestic_hotels_live.json data/domestic_curated_20261216.json data/yeogi_live.json data/travel_extras.json data/serpapi_snapshot.json dist/
           git diff --cached --quiet || (git commit -m "chore: daily refresh hotels, FX 30d & holidays" && git push)
       - name: Setup Pages
         uses: actions/configure-pages@v5

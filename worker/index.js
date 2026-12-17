@@ -26,8 +26,11 @@ const CACHE_TTL_SEC = 21600;       // 6 hours — flights, hotels, hotel-detail
 const EXPLORE_TTL_SEC = 43200;     // 12 hours — google_travel_explore & google_events
 const PLACES_TTL_SEC = 86400;      // 24 hours — google_maps places & reviews
 const EMPTY_CACHE_TTL_SEC = 10800; // 3 hours — valid empty results (e.g. seasonal no-flight routes)
+const XOTELO_TTL_SEC = 1800;       // 30 min — Xotelo free multi-OTA rates (0 SerpApi credits)
+const YEOGI_TTL_SEC = 900;         // 15 min — Yeogi direct detail page (0 SerpApi credits)
 const SERP_BASE = 'https://serpapi.com/search.json';
 const ENDPOINTS = ['flights', 'hotels', 'hotel-detail', 'explore', 'places', 'events', 'reviews'];
+const FREE_ENDPOINTS = ['xotelo', 'yeogi'];
 
 function isAllowedOrigin(origin) {
   if (!origin) return true;
@@ -219,11 +222,158 @@ export default {
       return jsonResp({
         ok: true,
         service: 'travel-guide-live-proxy',
-        version: '2.0',
+        version: '3.0',
         hasKey: Boolean(env && env.SERPAPI_KEY),
         cacheTtlSec: CACHE_TTL_SEC,
         endpoints: ENDPOINTS,
+        freeEndpoints: FREE_ENDPOINTS,
       }, 200, origin);
+    }
+
+    // Shared Cloudflare edge cache lookup (strip nocache so forced refresh updates shared entry)
+    const cache = typeof caches !== 'undefined' ? caches.default : null;
+    const isNoCache = url.searchParams.get('nocache') === '1';
+    const cacheUrl = new URL(url.toString());
+    cacheUrl.searchParams.delete('nocache');
+    const cacheKey = new Request(cacheUrl.toString(), { method: 'GET' });
+    if (cache && !isNoCache && path !== '/account') {
+      const hit = await cache.match(cacheKey);
+      if (hit) {
+        const cloned = new Response(hit.body, hit);
+        for (const [k, v] of Object.entries(corsHeaders(origin))) cloned.headers.set(k, v);
+        cloned.headers.set('X-TG-Cache', 'HIT');
+        return cloned;
+      }
+    }
+
+    // FREE (0 SerpApi credits): A. Xotelo (TripAdvisor) exact-date multi-OTA rates
+    if (path === '/xotelo') {
+      const key = String(url.searchParams.get('key') || '').trim();
+      const d1 = String(url.searchParams.get('d1') || '').trim();
+      const d2 = String(url.searchParams.get('d2') || '').trim();
+      if (!/^g\d+-d\d+$/.test(key) || !isIsoDate(d1) || !isIsoDate(d2) || d2 <= d1) {
+        return jsonResp({ ok: false, error: 'Invalid key/d1/d2 parameters' }, 400, origin);
+      }
+      const xUrl = `https://data.xotelo.com/api/rates?hotel_key=${encodeURIComponent(key)}&chk_in=${d1}&chk_out=${d2}&currency=USD`;
+      let xResp;
+      try {
+        xResp = await fetch(xUrl, { headers: { 'User-Agent': 'TravelGuideWorker/3.0' } });
+      } catch (err) {
+        return jsonResp({ ok: false, error: 'Xotelo upstream unreachable' }, 502, origin);
+      }
+      const xData = await xResp.json().catch(() => null);
+      if (!xResp.ok || !xData || xData.error) {
+        return jsonResp({ ok: true, source: 'Xotelo (TripAdvisor)', key, d1, d2, available: null, blocked: true, httpStatus: xResp.status, rates: [] }, 200, origin, { 'Cache-Control': 'public, max-age=180' });
+      }
+      const rawRates = Array.isArray(xData.result?.rates) ? xData.result.rates : [];
+      const rates = rawRates
+        .map((r) => ({
+          ota: String(r.name || r.code || '').trim(),
+          code: String(r.code || '').trim(),
+          usd: num(r.rate),
+          taxUsd: num(r.tax),
+        }))
+        .filter((r) => r.ota && r.usd > 0)
+        .sort((a, b) => a.usd - b.usd)
+        .slice(0, 8);
+      const payload = {
+        ok: true,
+        source: 'Xotelo (TripAdvisor · 세전 USD)',
+        at: new Date().toISOString(),
+        key, d1, d2,
+        currency: 'USD',
+        available: rates.length > 0,
+        rates,
+      };
+      return cacheAndReturn(payload, XOTELO_TTL_SEC, origin, cache, cacheKey, ctx);
+    }
+
+    // FREE (0 SerpApi credits): B. Yeogi-eottae direct detail page (robots.txt Allow: /)
+    // Strictly accesses /domestic-accommodations/<digits> only (never keyword search).
+    // Never bypasses CAPTCHA/WAF; returns blocked:true honestly if upstream declines.
+    if (path === '/yeogi') {
+      const aid = String(url.searchParams.get('id') || '').trim();
+      const d1 = String(url.searchParams.get('d1') || '').trim();
+      const d2 = String(url.searchParams.get('d2') || '').trim();
+      const pax = Math.min(6, Math.max(1, parseInt(url.searchParams.get('pax') || '2', 10) || 2));
+      if (!/^\d{1,8}$/.test(aid) || !isIsoDate(d1) || !isIsoDate(d2) || d2 <= d1) {
+        return jsonResp({ ok: false, error: 'Invalid id/d1/d2 parameters' }, 400, origin);
+      }
+      const yUrl = `https://www.yeogi.com/domestic-accommodations/${aid}?checkIn=${d1}&checkOut=${d2}&personal=${pax}`;
+      let yResp;
+      try {
+        yResp = await fetch(yUrl, {
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+            'Accept': 'text/html,application/xhtml+xml',
+            'Accept-Language': 'ko-KR,ko;q=0.9',
+          },
+        });
+      } catch (_) {
+        return jsonResp({ ok: true, blocked: true, available: null, httpStatus: 0, id: aid, d1, d2, url: yUrl }, 200, origin, { 'Cache-Control': 'public, max-age=180' });
+      }
+      if (yResp.status !== 200) {
+        return jsonResp({ ok: true, blocked: true, available: null, httpStatus: yResp.status, id: aid, d1, d2, url: yUrl }, 200, origin, { 'Cache-Control': 'public, max-age=300' });
+      }
+      const html = await yResp.text().catch(() => '');
+      const m = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+      if (!m) {
+        return jsonResp({ ok: true, blocked: true, available: null, httpStatus: 200, id: aid, d1, d2, url: yUrl }, 200, origin, { 'Cache-Control': 'public, max-age=300' });
+      }
+      let nd = null;
+      try { nd = JSON.parse(m[1]); } catch (_) {}
+      const ai = nd?.props?.pageProps?.accommodationInfo || {};
+      const meta = ai.meta || {};
+      const name = String(meta.name || '').trim();
+      if (!name) {
+        return jsonResp({ ok: true, blocked: true, available: null, httpStatus: 200, id: aid, d1, d2, url: yUrl }, 200, origin, { 'Cache-Control': 'public, max-age=300' });
+      }
+      const catMap = { 1: '모텔', 2: '호텔·리조트', 3: '펜션', 5: '게스트하우스', 6: '캠핑·글램핑' };
+      const grade = String(meta.grade || catMap[meta.category] || '').trim();
+      const dayUseRe = /숙박\s*불가|대실|데이\s*유즈|day\s*-?\s*use|당일\s*\d+\s*[-~]\s*\d+\s*시|시간\s*이용권/i;
+      const rooms = Array.isArray(ai.rooms) ? ai.rooms : [];
+      const avail = [];
+      for (const rm of rooms) {
+        const stay = rm && typeof rm.stay === 'object' ? rm.stay : null;
+        if (!stay || stay.soldOut || !stay.price) continue;
+        const rawRoomName = String(rm.name || stay.name || '').trim();
+        if (dayUseRe.test(rawRoomName)) continue;
+        const px = stay.price;
+        const sale = num(px.salePrice || px.strikePrice);
+        const disc = num(px.discountPrice);
+        const eff = (disc > 0 && (sale === 0 || disc <= sale)) ? disc : sale;
+        if (eff <= 0) continue;
+        const totSale = num(px.totalPrice || sale);
+        const totDisc = num(px.discountTotalPrice);
+        const effTot = (totDisc > 0 && (totSale === 0 || totDisc <= totSale)) ? totDisc : totSale;
+        const lbl = stay.label || {};
+        avail.push({
+          eff,
+          sale: sale || eff,
+          tot: effTot || eff,
+          totSale: totSale || effTot || eff,
+          room: String(rm.name || stay.name || '').trim().slice(0, 48),
+          remain: String(lbl.remain || '').trim().slice(0, 40),
+          cancel: String(lbl.cancel || '').trim().slice(0, 44),
+        });
+      }
+      avail.sort((a, b) => (a.eff - b.eff) || (a.sale - b.sale));
+      const payload = {
+        ok: true,
+        source: '여기어때 (직접 확인 · 세금포함)',
+        at: new Date().toISOString(),
+        id: aid, d1, d2, pax,
+        httpStatus: 200,
+        url: yUrl,
+        name, grade,
+        rate: Number(meta.review?.rate) || 0,
+        cnt: num(meta.review?.count),
+        totalRooms: rooms.length,
+        saleRooms: avail.length,
+        available: avail.length > 0,
+        cheapest: avail[0] || null,
+      };
+      return cacheAndReturn(payload, YEOGI_TTL_SEC, origin, cache, cacheKey, ctx);
     }
 
     if (!env || !env.SERPAPI_KEY) {
@@ -244,22 +394,6 @@ export default {
         left: Number(d.total_searches_left) || 0,
         nextReset: String(d.next_reset_at || '').slice(0, 10),
       }, 200, origin, { 'Cache-Control': 'public, max-age=60' });
-    }
-
-    // Shared Cloudflare edge cache lookup (strip nocache so forced refresh updates shared entry)
-    const cache = typeof caches !== 'undefined' ? caches.default : null;
-    const isNoCache = url.searchParams.get('nocache') === '1';
-    const cacheUrl = new URL(url.toString());
-    cacheUrl.searchParams.delete('nocache');
-    const cacheKey = new Request(cacheUrl.toString(), { method: 'GET' });
-    if (cache && !isNoCache) {
-      const hit = await cache.match(cacheKey);
-      if (hit) {
-        const cloned = new Response(hit.body, hit);
-        for (const [k, v] of Object.entries(corsHeaders(origin))) cloned.headers.set(k, v);
-        cloned.headers.set('X-TG-Cache', 'HIT');
-        return cloned;
-      }
     }
 
     // 1. Google Flights round-trip
