@@ -3730,7 +3730,7 @@ a { color: inherit; text-decoration: none; }
   function liveHotelKey({ q, d1, d2, pax }) {
     return `h|${getLiveProxyUrl()}|${String(q || '').trim().toLowerCase()}|${d1}|${d2}|${pax}`;
   }
-  async function liveFetchJson(url, timeoutMs = 15000) {
+  async function liveFetchJson(url, timeoutMs = 30000) {
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
     try {
@@ -3744,7 +3744,7 @@ a { color: inherit; text-decoration: none; }
       }
       return data;
     } catch (e) {
-      if (e && e.name === 'AbortError') throw new Error('응답 시간 초과 (15초)');
+      if (e && e.name === 'AbortError') throw new Error('응답 시간 초과 (30초)');
       throw e;
     } finally {
       if (timer) clearTimeout(timer);
@@ -4077,7 +4077,7 @@ a { color: inherit; text-decoration: none; }
       }
     } catch (err) {
       if (slotEl._lpReq !== reqId || !document.body.contains(slotEl)) return;
-      slotEl.innerHTML = `<div class="lp-box err"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><span>⚠️ 실시간 항공권 조회 실패: ${esc(err?.message || '연결 오류')}</span><span style="display:flex;gap:4px;"><button class="mini-btn" type="button" data-lp-fetch>재시도</button><button class="mini-btn" type="button" data-open-live-cfg>설정</button></span></div></div>`;
+      slotEl.innerHTML = `<div class="lp-box err"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><span style="min-width:0;">⚠️ 실시간 항공권 조회 실패: ${esc(err?.message || '연결 오류')}</span><span style="display:flex;gap:4px;flex:none;white-space:nowrap;"><button class="mini-btn" type="button" data-lp-fetch>재시도</button><button class="mini-btn" type="button" data-open-live-cfg>설정</button></span></div></div>`;
       bindLiveSlotCommon(slotEl);
       const fb = slotEl.querySelector('[data-lp-fetch]');
       if (fb) fb.onclick = () => hydrateLiveFlightsSlot(slotEl, ctx, true);
@@ -4147,7 +4147,7 @@ a { color: inherit; text-decoration: none; }
       applyLiveHotelsToCards(ctx.matchRoot || slotEl.parentElement, res, ctx);
     } catch (err) {
       if (slotEl._lpReq !== reqId || !document.body.contains(slotEl)) return;
-      slotEl.innerHTML = `<div class="lp-box err"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><span>⚠️ 실시간 숙소 조회 실패: ${esc(err?.message || '연결 오류')}</span><span style="display:flex;gap:4px;"><button class="mini-btn" type="button" data-lp-fetch>재시도</button><button class="mini-btn" type="button" data-open-live-cfg>설정</button></span></div></div>`;
+      slotEl.innerHTML = `<div class="lp-box err"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><span style="min-width:0;">⚠️ 실시간 숙소 조회 실패: ${esc(err?.message || '연결 오류')}</span><span style="display:flex;gap:4px;flex:none;white-space:nowrap;"><button class="mini-btn" type="button" data-lp-fetch>재시도</button><button class="mini-btn" type="button" data-open-live-cfg>설정</button></span></div></div>`;
       bindLiveSlotCommon(slotEl);
       const fb = slotEl.querySelector('[data-lp-fetch]');
       if (fb) fb.onclick = () => hydrateLiveHotelsSlot(slotEl, ctx, true);
