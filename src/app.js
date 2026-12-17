@@ -4479,6 +4479,11 @@
     },
     leaveMaxDays: Number(saved.leaveMaxDays) >= 0 && Number(saved.leaveMaxDays) <= 3 ? Number(saved.leaveMaxDays) : 1,
     leaveTarget: saved.leaveTarget || '',
+    hotelOptions: Array.isArray(saved.hotelOptions) ? saved.hotelOptions : [],
+    compMatch: (saved.compMatch && typeof saved.compMatch === 'object') ? saved.compMatch : {
+      a: { name: '나', wake: 4, walk: 4, budget: 2, focus: 4 },
+      b: { name: '동행자', wake: 2, walk: 2, budget: 4, focus: 2 },
+    },
     themeMode: saved.themeMode || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
     savedCities: Array.isArray(saved.savedCities) ? saved.savedCities : [], // [{type:'ovs'|'dom', id, name}]
     savedPlaces: Array.isArray(saved.savedPlaces) ? saved.savedPlaces : [], // [{id, kind, name, city, price, url}]
@@ -4550,6 +4555,8 @@
         tcoOpts: S.tcoOpts,
         leaveMaxDays: S.leaveMaxDays,
         leaveTarget: S.leaveTarget,
+        hotelOptions: S.hotelOptions,
+        compMatch: S.compMatch,
       }));
     } catch (_) {}
   }
@@ -4645,6 +4652,17 @@
   function checkShareHash() {
     try {
       const h = location.hash || '';
+      if (h.startsWith('#match=')) {
+        const b64 = decodeURIComponent(h.slice(7));
+        const json = decodeURIComponent(escape(atob(b64)));
+        const p = JSON.parse(json);
+        if (p && p.a) {
+          S.compMatch = { a: p.a, b: p.b || S.compMatch.b };
+          persist();
+          setTimeout(() => { if (typeof openCompMatchModal === 'function') openCompMatchModal(true); }, 350);
+        }
+        return;
+      }
       if (!h.startsWith('#share=')) return;
       const b64 = decodeURIComponent(h.slice(7));
       const json = decodeURIComponent(escape(atob(b64)));
@@ -7094,7 +7112,16 @@
     ` : `<div class="home-quick-row"><button class="wiz-home-cta" id="btnRedoWiz" type="button" style="flex:1;margin:0;"><span>🎯 맞춤 여행지 찾기</span><span>시작 →</span></button><button class="leave-home-cta" id="btnOpenLeaveScanner" type="button"><span>📅 연차·절약</span></button></div>`;
 
     const nowBanner = renderNowHomeBannerHtml();
-    return nowBanner + wizBar + scopeControls + (S.scope === 'ovs' ? renderExploreOverseas() : renderExploreDomestic());
+    const optEval = evaluateHotelOptions();
+    const arbHits = optEval.filter((x) => x.isArbitrage).length;
+    const proStrip = `
+      <div class="pro-tool-strip" aria-label="스마트 여행 도구">
+        <button type="button" class="pro-pill ${arbHits ? 'is-arb' : ''}" id="btnOpenQuantModal">📈 매수·콜옵션${arbHits ? ` <b>💰${arbHits}</b>` : (optEval.length ? ` <b>${optEval.length}</b>` : '')}</button>
+        <button type="button" class="pro-pill" id="btnOpenCompMatch">⚖️ 싸움방지</button>
+        <button type="button" class="pro-pill is-sos" id="btnOpenSosBox">🛡️ 3초 비상</button>
+      </div>
+    `;
+    return nowBanner + wizBar + proStrip + scopeControls + (S.scope === 'ovs' ? renderExploreOverseas() : renderExploreDomestic());
   }
 
   function renderExploreOverseas() {
@@ -8814,6 +8841,7 @@
               <div style="font-weight:800;">${st.total > 0 ? `${pax > 1 ? '1인 ' : ''}${fmtWon(pp(st.total))}` : '미수집'}</div>
               <div style="display:inline-flex;gap:6px;align-items:center;margin-top:1px;">
                 <button type="button" data-swapstay="${idx}" style="border:0;background:transparent;padding:0;font-size:10px;color:var(--ink-2);font-weight:800;cursor:pointer;text-decoration:underline;">🔄변경</button>
+                ${st.perNight > 0 ? `<button type="button" data-lock-plan-stay="${idx}" style="border:0;background:transparent;padding:0;font-size:10px;color:#10b981;font-weight:800;cursor:pointer;" title="무료취소 콜옵션으로 가격 추적">📌옵션</button>` : ''}
                 ${st.url ? `<a href="${esc(st.url)}" target="_blank" rel="noopener noreferrer" style="font-size:10px;color:var(--brand);font-weight:700;">예약↗</a>` : ''}
               </div>
             </div>
@@ -8901,6 +8929,8 @@
           <div style="display:flex;gap:5px;flex-wrap:wrap;">
             <button class="btn sm primary" id="btnAutoPlanFromTab" type="button">✨ 자동 생성</button>
             ${S.plan.items.length ? `<button class="btn sm soft" id="btnOpenNowMode" type="button">🧭 현장</button>` : ''}
+            <button class="btn sm" id="btnPlanCompMatch" type="button">⚖️ 매칭</button>
+            <button class="btn sm" id="btnPlanSosBox" type="button">🛡️ 비상</button>
             <button class="btn sm soft" id="btnDownloadPlan" type="button">📥 다운</button>
             <button class="btn sm" id="btnSharePlanInline" type="button">⤴ 공유</button>
             <button class="btn sm" id="btnQuickAddPlan" type="button">+ 추가</button>
@@ -9482,7 +9512,7 @@
       </div>
       <div class="card" style="display:flex;flex-direction:column;gap:8px;font-size:12px;line-height:1.5;color:var(--ink-2);">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v7.4</span></div>
+          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v7.5</span></div>
           <button class="mini-btn" id="btnForceReload" type="button">🔄 최신 버전 새로고침</button>
         </div>
         <div style="font-size:11.3px;color:var(--muted);">
@@ -10292,6 +10322,8 @@
         </div>
       </div>
 
+      ${renderQuantSignalCardHtml(code, chosenYm, chosenDate)}
+
       <!-- City-specific Verified-Seat Clearance Flights -->
       ${(() => {
         if (!pick.length) {
@@ -10632,6 +10664,8 @@
           <strong>🚇 현지 교통비 참고(1인):</strong> ${esc(cost.airport_note)} (약 ${fmtWon(cost.airport_rt_krw)}) · ${esc(cost.daily_note)} (약 ${fmtWon(cost.daily_krw)}/일) → <strong>${S.nights}박 ${S.nights + 1}일 총 약 ${fmtWon((cost.airport_rt_krw || 0) + (cost.daily_krw || 0) * (S.nights + 1))}</strong>
         </div>
       ` : ''}
+
+      ${renderLocationArbitrageHtml(code, S.nights, S.pax, d1)}
 
       ${hotelsHtml}
 
@@ -11591,6 +11625,24 @@
     });
 
     const body = $('#detailBody');
+    body.querySelectorAll('[data-open-quant]').forEach((b) => {
+      b.onclick = () => openQuantSignalModal(b.dataset.openQuant, 'signal');
+    });
+    body.querySelectorAll('[data-add-opt]').forEach((b) => {
+      b.onclick = () => {
+        const p = JSON.parse(b.dataset.addOpt);
+        S.hotelOptions.unshift({
+          ...p,
+          id: 'opt_' + Date.now(),
+          pax: S.pax,
+          freeCancelUntil: addDays(p.d1, -7),
+          savedAt: Date.now(),
+        });
+        persist();
+        renderMain();
+        showToast('📌 무료취소 콜옵션으로 등록했습니다! (홈→매수·콜옵션에서 추적)');
+      };
+    });
     body.querySelectorAll('[data-ovsstaytier]').forEach((btn) => {
       btn.onclick = () => {
         S.ovsStayTier = btn.dataset.ovsstaytier;
@@ -11863,6 +11915,44 @@
     if ($('#btnRedoWiz')) $('#btnRedoWiz').onclick = () => openOnboard('where');
     if ($('#btnOpenWizRes')) $('#btnOpenWizRes').onclick = () => openOnboard('result');
     if ($('#btnOpenLeaveScanner')) $('#btnOpenLeaveScanner').onclick = () => openLeaveScannerModal();
+    if ($('#btnOpenQuantModal')) $('#btnOpenQuantModal').onclick = () => openQuantSignalModal('', S.hotelOptions.length ? 'option' : 'signal');
+    if ($('#btnOpenCompMatch')) $('#btnOpenCompMatch').onclick = () => openCompMatchModal(false);
+    if ($('#btnPlanCompMatch')) $('#btnPlanCompMatch').onclick = () => openCompMatchModal(false);
+    if ($('#btnOpenSosBox')) $('#btnOpenSosBox').onclick = () => openSosBlackboxModal('flight');
+    if ($('#btnPlanSosBox')) {
+      $('#btnPlanSosBox').onclick = () => {
+        const cc = (S.plan?.meta?.tp === 'ovs' && OVS_INFO[S.plan.meta.id]?.cc) || 'JP';
+        openSosBlackboxModal('flight', cc);
+      };
+    }
+    main.querySelectorAll('[data-lock-plan-stay]').forEach((b) => {
+      b.onclick = () => {
+        const idx = Number(b.dataset.lockPlanStay) || 0;
+        const m = S.plan && S.plan.meta;
+        const st = m && m.stays && m.stays[idx];
+        if (!st || !m) return;
+        const d1 = m.date || S.date || defaultDatesForMonth(S.month).d1;
+        const n = Math.max(st.nights || m.nights || 1, 1);
+        S.hotelOptions.unshift({
+          id: 'opt_' + Date.now(),
+          tp: m.tp || 'ovs',
+          cityId: m.id || 'OSA',
+          hotelKey: st.key || '',
+          hotelName: st.name,
+          d1,
+          d2: addDays(d1, n),
+          nights: n,
+          pax: m.pax || S.pax,
+          bookedPerNight: st.perNight,
+          freeCancelUntil: addDays(d1, -7),
+          url: st.url || '',
+          savedAt: Date.now(),
+        });
+        persist();
+        openQuantSignalModal(m.tp === 'ovs' ? m.id : '', 'option');
+        showToast('📌 숙소를 무료취소 콜옵션으로 잠갔습니다!');
+      };
+    });
     if ($('#btnNowHomeOpen')) {
       $('#btnNowHomeOpen').onclick = () => {
         const now = getActiveTripNowInfo();
@@ -16897,6 +16987,7 @@
                 <button type="button" class="btn sm soft" data-now-taxi="${esc(nextIt.id)}">🚕 택시 카드</button>
                 ${nextIt.mapUrl ? `<a class="btn sm" href="${esc(nextIt.mapUrl)}" target="_blank" rel="noopener">🗺 길찾기</a>` : ''}
                 ${!isDom && ovsInfo && TICKET_GUIDE[ovsInfo.cc] ? `<button type="button" class="btn sm" data-now-ticket="${esc(ovsInfo.cc)}">🎫 발권</button>` : ''}
+                <button type="button" class="btn sm" data-now-sos="pharm">🛡️ 비상·약국</button>
               </div>
             </div>
           ` : `
@@ -16972,6 +17063,9 @@
       $('#modalBody').querySelectorAll('[data-now-ticket]').forEach((b) => {
         b.onclick = () => openTicketingGuideModal(b.dataset.nowTicket);
       });
+      $('#modalBody').querySelectorAll('[data-now-sos]').forEach((b) => {
+        b.onclick = () => openSosBlackboxModal(b.dataset.nowSos || 'pharm', ovsInfo ? ovsInfo.cc : 'JP');
+      });
       const amtInp = $('#nowPayAmt');
       const curSel = $('#nowPayCurr');
       const prevEl = $('#nowPayKrwPreview');
@@ -17008,6 +17102,1035 @@
     };
 
     openModal(`🧭 현장 모드 · ${plan.title || '내 여행'}`, renderNow());
+    bind();
+  }
+
+  /* =========================================================================
+     13.9 v7.5 QUANT, ARBITRAGE, PARETO & SOS BLACKBOX ENGINE
+          (A) Quant Buy/Hold/Lock Signal & Free-Cancel Call Option Arbitrage
+          (B) 1-Stop Location Arbitrage & Hourly-Value Radar
+          (C) Companion Fight-Prevention Matcher & Split-Together Pareto Plan
+          (D) 3-Second Offline SOS Blackbox (Claim Evaluator, PIR, Pharmacy)
+     ========================================================================= */
+
+  // --- (A) Quant Buy/Hold/Lock Signal & Free-Cancel 'Call Option' Tracker ---
+  function computeQuantBuySignal(code, ym = S.month, d1 = '') {
+    const city = CLIMATE[code];
+    if (!city) return null;
+    const curr = CITY_CURRENCY_MAP[code] || 'USD';
+    const fxSeries = EXTRAS.fx_30d && EXTRAS.fx_30d.series ? EXTRAS.fx_30d.series[curr] : null;
+    const fxPos = fxSeries && fxSeries.pos != null ? Number(fxSeries.pos) : null;
+    const fxInfo = fxSeries ? {
+      curr, unit: fxSeries.unit || 1, cur: fxSeries.cur, min: fxSeries.min, max: fxSeries.max, avg: fxSeries.avg, pos: fxPos,
+      lbl: fxPos <= 30 ? '저평가 (매수 유리)' : fxPos >= 70 ? '단기 고점 (분할/관망)' : '최근 30일 중립',
+      cls: fxPos <= 30 ? 'good' : fxPos >= 70 ? 'bad' : 'mid',
+    } : { curr, pos: null, lbl: '최근 30일 시계열 미지원', cls: 'mid' };
+
+    const targetD1 = d1 || S.date || defaultDatesForMonth(ym).d1;
+    const fs = getCityFareSummary(code, ym, targetD1);
+    const curFare = fs.picked || 0;
+    const allFares = [];
+    for (const m of MONTHS) {
+      for (const r of getMonthFares(code, m)) {
+        if (r[1] > 0) allFares.push(r[1]);
+      }
+    }
+    allFares.sort((a, b) => a - b);
+    let farePos = null;
+    let fareMed = 0;
+    let fareVsMedPct = 0;
+    if (curFare > 0 && allFares.length >= 3) {
+      fareMed = calcMedianPrice(allFares);
+      const below = allFares.filter((x) => x <= curFare).length;
+      farePos = Math.round((below / allFares.length) * 100);
+      fareVsMedPct = fareMed > 0 ? Math.round(((curFare - fareMed) / fareMed) * 100) : 0;
+    }
+    const fareInfo = curFare > 0 ? {
+      cur: curFare, med: fareMed, pos: farePos, vsPct: fareVsMedPct,
+      lbl: farePos != null ? (farePos <= 35 ? `하위 ${farePos}% (특가 구간)` : farePos >= 70 ? `상위 ${100 - farePos}% (과열)` : `중위권 (${fareVsMedPct >= 0 ? '+' : ''}${fareVsMedPct}%)`) : '수집 표본 부족',
+      cls: farePos != null ? (farePos <= 35 ? 'good' : farePos >= 70 ? 'bad' : 'mid') : 'mid',
+    } : { cur: 0, pos: null, lbl: '선택월 운임 미수집', cls: 'mid' };
+
+    const d2 = addDays(targetD1, S.nights);
+    const col = collectCityStayPrices(false, code, targetD1, d2, S.pax);
+    const curStayMed = col.isExactDate && col.exactPool.length ? calcMedianPrice(col.exactPool.map((x) => x._pn)) : 0;
+    const baseStayMed = col.fallbackPool.length ? calcMedianPrice(col.fallbackPool.map((x) => x._pn)) : 0;
+    const stayVsPct = (curStayMed > 0 && baseStayMed > 0) ? Math.round(((curStayMed - baseStayMed) / baseStayMed) * 100) : 0;
+    const stayInfo = {
+      cur: curStayMed || baseStayMed, base: baseStayMed, vsPct: stayVsPct, isExact: col.isExactDate,
+      lbl: col.isExactDate ? (stayVsPct <= -8 ? `표본 대비 ${stayVsPct}% 저렴` : stayVsPct >= 12 ? `표본 대비 +${stayVsPct}% 성수기` : '표본 대비 보합') : '참고 표본 기준',
+      cls: stayVsPct <= -8 ? 'good' : stayVsPct >= 12 ? 'bad' : 'mid',
+    };
+
+    const signals = [];
+    if (fxPos != null) signals.push(fxPos);
+    if (farePos != null) signals.push(farePos);
+    if (col.isExactDate && baseStayMed > 0) signals.push(Math.max(5, Math.min(95, 50 + stayVsPct * 2)));
+    const avgPos = signals.length ? Math.round(signals.reduce((a, b) => a + b, 0) / signals.length) : 50;
+
+    let action = 'HOLD';
+    let badgeCls = 'mid';
+    let headline = '🔵 분할 예약 · 옵션 확보 구간';
+    let advice = '환율·항공이 중위권입니다. 숙소는 무료취소로 먼저 잠그고 항공권은 1주 추이 확인을 권장합니다.';
+    if (avgPos <= 38) {
+      action = 'BUY';
+      badgeCls = 'good';
+      headline = '🟢 지금 선결제 유리 (매수 신호)';
+      advice = '수집된 최근 환율·운임 분포 기준 저평가 구간입니다. 항공권 발권 + 환전 분할매수가 유리합니다.';
+    } else if (avgPos >= 64) {
+      action = 'LOCK';
+      badgeCls = 'warn';
+      headline = '🟡 숙소만 ‘무료취소 콜옵션’ 락인 · 항공 관망';
+      advice = '단기 고점 구간입니다. 프리미엄 0원인 무료취소 숙소만 먼저 잡아두고(하락 시 재예약 차익), 항공·환전은 관망하세요.';
+    }
+    return { code, city, avgPos, action, badgeCls, headline, advice, fxInfo, fareInfo, stayInfo };
+  }
+
+  function renderQuantSignalCardHtml(code, ym = S.month, d1 = '') {
+    const q = computeQuantBuySignal(code, ym, d1);
+    if (!q) return '';
+    return `
+      <div class="quant-card is-${q.badgeCls}">
+        <div class="quant-hd">
+          <div>
+            <div class="quant-kicker">TRAVEL QUANT SIGNAL · 매수 타이밍 판독</div>
+            <div class="quant-headline">${esc(q.headline)}</div>
+          </div>
+          <button type="button" class="mini-btn" data-open-quant="${esc(code)}" style="flex:none;">📌 콜옵션·입지 ↗</button>
+        </div>
+        <div class="quant-grid">
+          <div class="quant-cell">
+            <small>💱 환율 (${esc(q.fxInfo.curr)})</small>
+            <strong class="is-${q.fxInfo.cls}">${q.fxInfo.pos != null ? `30일 ${q.fxInfo.pos}%` : '참고'}</strong>
+            <span>${esc(q.fxInfo.lbl)}</span>
+          </div>
+          <div class="quant-cell">
+            <small>✈ 항공 분포</small>
+            <strong class="is-${q.fareInfo.cls}">${q.fareInfo.cur > 0 ? fmtMan(q.fareInfo.cur) : '미수집'}</strong>
+            <span>${esc(q.fareInfo.lbl)}</span>
+          </div>
+          <div class="quant-cell">
+            <small>🏨 숙소 시세</small>
+            <strong class="is-${q.stayInfo.cls}">${q.stayInfo.cur > 0 ? fmtMan(q.stayInfo.cur) : '참고'}</strong>
+            <span>${esc(q.stayInfo.lbl)}</span>
+          </div>
+        </div>
+        <div class="quant-adv">${esc(q.advice)}</div>
+      </div>
+    `;
+  }
+
+  function getLatestMarketPriceForOption(opt) {
+    if (!opt || !opt.cityId) return { perNight: 0, src: '' };
+    const winKey = (opt.d1 && opt.d2) ? `${opt.d1}~${opt.d2}` : '';
+    const usdKrw = FX.rates.KRW || 1340.71;
+    if (opt.tp === 'ovs') {
+      // 1. Live verified stay cache
+      if (opt.hotelKey && opt.d1 && opt.d2) {
+        const vk = `xot:${opt.hotelKey}:${opt.d1}:${opt.d2}:${opt.pax || 2}`;
+        const hit = readVerifyCache(vk);
+        if (hit && hit.status === 'ok' && hit.krw > 0) return { perNight: hit.krw, src: '선택일 실시간 검증' };
+      }
+      // 2. Pre-collected samples_by_win
+      if (winKey && opt.hotelKey && OVS_HOTELS_SAMPLES[winKey] && Array.isArray(OVS_HOTELS_SAMPLES[winKey][opt.hotelKey])) {
+        const usd = Number(OVS_HOTELS_SAMPLES[winKey][opt.hotelKey][0]) || 0;
+        if (usd > 0) return { perNight: Math.round((usd * usdKrw) / 100) * 100, src: '선택일 사전 표본' };
+      }
+      // 3. OVS_HOTELS catalog exact hotel match
+      const list = OVS_HOTELS[opt.cityId] || [];
+      const low = String(opt.hotelName || '').toLowerCase();
+      const h = list.find((x) => (opt.hotelKey && x.key === opt.hotelKey) || String(x.name || '').toLowerCase() === low || (low.length >= 4 && String(x.name || '').toLowerCase().includes(low)));
+      if (h && h.min_usd > 0) return { perNight: Math.round((h.min_usd * usdKrw) / 100) * 100, src: `최근 수집(${(OVS_HOTELS_META.collected_at || '').slice(5, 10)})` };
+      // 4. Fallback city median for window
+      const col = collectCityStayPrices(false, opt.cityId, opt.d1, opt.d2, opt.pax || 2);
+      const pool = col.isExactDate ? col.exactPool : col.fallbackPool;
+      if (pool.length) return { perNight: calcMedianPrice(pool.map((x) => x._pn)), src: '도시 보통가 시세' };
+    } else {
+      const col = collectCityStayPrices(true, opt.cityId, opt.d1, opt.d2, opt.pax || 2);
+      const pool = col.isExactDate ? col.exactPool : col.fallbackPool;
+      const low = String(opt.hotelName || '').toLowerCase();
+      const hit = pool.find((x) => String(x.raw?.name || x.raw?.t || '').toLowerCase().includes(low.slice(0, 6)));
+      if (hit && hit._pn > 0) return { perNight: hit._pn, src: col.isExactDate ? '선택일 검증가' : '최근 수집가' };
+      if (pool.length) return { perNight: calcMedianPrice(pool.map((x) => x._pn)), src: '지역 보통가 시세' };
+    }
+    return { perNight: 0, src: '' };
+  }
+
+  function evaluateHotelOptions() {
+    const today = getTodayKstStr();
+    const list = Array.isArray(S.hotelOptions) ? S.hotelOptions : [];
+    return list.map((opt) => {
+      const nights = Math.max(Number(opt.nights) || 1, 1);
+      const mkt = getLatestMarketPriceForOption(opt);
+      const curPerNight = mkt.perNight || 0;
+      const curTotal = curPerNight * nights;
+      const bookedTotal = (Number(opt.bookedPerNight) || 0) * nights;
+      const diffPerNight = curPerNight > 0 ? (curPerNight - opt.bookedPerNight) : 0;
+      const diffTotal = curPerNight > 0 ? (curTotal - bookedTotal) : 0;
+      const pct = (curPerNight > 0 && opt.bookedPerNight > 0) ? Math.round((diffPerNight / opt.bookedPerNight) * 100) : 0;
+      const isArbitrage = curPerNight > 0 && (diffTotal <= -10000 || pct <= -5);
+      const isDefended = curPerNight > 0 && diffTotal >= 10000;
+      const dLeft = opt.freeCancelUntil ? Math.round((Date.parse(`${opt.freeCancelUntil}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000) : null;
+      return { ...opt, nights, curPerNight, curTotal, bookedTotal, diffPerNight, diffTotal, pct, src: mkt.src, isArbitrage, isDefended, dLeft };
+    });
+  }
+
+  function downloadOptionCancelIcs(opt) {
+    if (!opt || !opt.freeCancelUntil) { showToast('무료취소 마감일이 설정되지 않았습니다'); return; }
+    const dt = opt.freeCancelUntil.replace(/-/g, '');
+    const remDay = addDays(opt.freeCancelUntil, -1).replace(/-/g, '');
+    const ics = [
+      'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//TravelGuide//CallOption//KO',
+      'BEGIN:VEVENT',
+      `UID:tg-opt-${opt.id}@travel-guide`,
+      `DTSTART;VALUE=DATE:${remDay}`,
+      `DTEND;VALUE=DATE:${dt}`,
+      `SUMMARY:[무료취소 마감 D-1] ${opt.hotelName} 시세 재확인 (차익 체크)`,
+      `DESCRIPTION:예약가 ${fmtWon(opt.bookedPerNight)}/박 (${opt.d1}~${opt.d2}). 무료취소 마감일(${opt.freeCancelUntil}) 전 여행길잡이에서 하락 시 재예약 차익을 확인하세요.`,
+      'END:VEVENT', 'END:VCALENDAR',
+    ].join('\r\n');
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `free-cancel-${opt.cityId}-${opt.freeCancelUntil}.ics`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    showToast('📅 무료취소 마감 D-1 캘린더 알람을 저장했습니다!');
+  }
+
+  // --- (B) 1-Stop Location Arbitrage & Hourly-Value Radar ---
+  const PRIME_HUB_COORDS = {
+    TYO: { name: '신주쿠역 1열', altHint: '히가시신주쿠·니혼바시·우에노', lat: 35.6896, lng: 139.7006 },
+    OSA: { name: '난바역 1열', altHint: '혼마치·신사이바시 동측·텐노지', lat: 34.6660, lng: 135.5005 },
+    FUK: { name: '하카타·텐진 1열', altHint: '기온·나카스 외곽·야쿠인', lat: 33.5900, lng: 130.4100 },
+    SPK: { name: '오도리·스스키노 1열', altHint: '나카지마공원·삿포로역 북측', lat: 43.0580, lng: 141.3535 },
+    OKA: { name: '나하 국제거리 1열', altHint: '오모로마치·아사히바시', lat: 26.2155, lng: 127.6865 },
+    TPE: { name: '시먼딩·타이베이역 1열', altHint: '중산·다안·송산', lat: 25.0445, lng: 121.5120 },
+    DAD: { name: '미케비치 1열', altHint: '한강 서안·안트엉 외곽', lat: 16.0600, lng: 108.2468 },
+    BKK: { name: '시암·아속 1열', altHint: '온눗·프라카농·실롬', lat: 13.7435, lng: 100.5460 },
+    CEB: { name: '막탄 리조트 1열', altHint: '세부시티·IT파크·만다웨', lat: 10.2900, lng: 124.0000 },
+    HKG: { name: '침사추이 1열', altHint: '조던·야우마테이·노스포인트', lat: 22.2975, lng: 114.1722 },
+    SIN: { name: '마리나베이·오차드 1열', altHint: '부기스·라벤더·노베나', lat: 1.2870, lng: 103.8540 },
+    SHA: { name: '와이탄·난징동루 1열', altHint: '징안·인민광장 외곽·푸둥', lat: 31.2385, lng: 121.4860 },
+    TAO: { name: '5·4광장 1열', altHint: '시북구·구시가지·올림픽 외곽', lat: 36.0635, lng: 120.3825 },
+  };
+
+  function computeLocationArbitrage(code, nights = S.nights, pax = S.pax, d1 = '') {
+    const hub = PRIME_HUB_COORDS[code];
+    const hotels = OVS_HOTELS[code];
+    if (!hub || !Array.isArray(hotels) || hotels.length < 4) return null;
+    const usdKrw = FX.rates.KRW || 1340.71;
+    const targetD1 = d1 || S.date || defaultDatesForMonth(S.month).d1;
+    const targetD2 = addDays(targetD1, nights);
+    const winKey = `${targetD1}~${targetD2}`;
+    const sampleWin = OVS_HOTELS_SAMPLES[winKey] || null;
+
+    const enriched = hotels.map((h) => {
+      if (h.lat == null || h.lng == null) return null;
+      const distKm = haversineKm({ lat: Number(h.lat), lng: Number(h.lng) }, hub);
+      let pn = 0;
+      let exact = false;
+      if (sampleWin && h.key && Array.isArray(sampleWin[h.key])) {
+        pn = Math.round((Number(sampleWin[h.key][0]) * usdKrw) / 100) * 100;
+        exact = true;
+      } else if (h.min_usd > 0) {
+        pn = Math.round((Number(h.min_usd) * usdKrw) / 100) * 100;
+      }
+      if (!(pn > 0)) return null;
+      return { raw: h, distKm, pn, exact, rating: Number(h.rating) || 0, reviews: Number(h.reviews) || 0 };
+    }).filter(Boolean);
+
+    const primePool = enriched.filter((x) => x.distKm <= 1.5);
+    const altPool = enriched.filter((x) => x.distKm > 1.5 && x.distKm <= 6.5);
+    if (primePool.length < 2 || altPool.length < 1) return null;
+
+    const primeNight = calcMedianPrice(primePool.map((x) => x.pn));
+    const primeRating = Math.round((primePool.reduce((a, x) => a + x.rating, 0) / primePool.length) * 10) / 10;
+    const n = Math.max(Number(nights) || 1, 1);
+
+    const picks = altPool
+      .filter((x) => !MEDIAN_HOSTEL_RE.test(x.raw.name || '') && !MEDIAN_MOTEL_RE.test(x.raw.name || '') && x.rating >= Math.max(3.8, primeRating - 0.35) && x.pn >= primeNight * 0.42 && x.pn < primeNight * 0.90)
+      .map((x) => {
+        const savedPerNight = primeNight - x.pn;
+        const savedTotal = savedPerNight * n;
+        const extraOneWayMin = Math.max(3, Math.min(18, Math.round((x.distKm - 0.8) * 2.6)));
+        const extraDayMin = extraOneWayMin * 2;
+        const totalExtraMin = extraDayMin * n;
+        const hourlyWage = Math.round(savedTotal / (totalExtraMin / 60));
+        const per10Min = Math.round(savedTotal / (totalExtraMin / 10));
+        return { ...x, savedPerNight, savedTotal, extraOneWayMin, extraDayMin, totalExtraMin, hourlyWage, per10Min };
+      })
+      .sort((a, b) => b.savedTotal - a.savedTotal || b.rating - a.rating)
+      .slice(0, 3);
+
+    if (!picks.length) return null;
+    return { code, hub, n, pax, d1: targetD1, d2: targetD2, primeNight, primeRating, primeCnt: primePool.length, picks };
+  }
+
+  function renderLocationArbitrageHtml(code, nights = S.nights, pax = S.pax, d1 = '') {
+    const arb = computeLocationArbitrage(code, nights, pax, d1);
+    if (!arb) return '';
+    const top = arb.picks[0];
+    const cityNm = CLIMATE[code]?.name || code;
+    return `
+      <div class="arb-box">
+        <div class="arb-hd">
+          <div>
+            <div class="arb-kicker">LOCATION ARBITRAGE · 1정거장 입지 차익거래</div>
+            <div class="arb-title">📍 ${esc(arb.hub.name)} 보통 ${fmtWon(arb.primeNight)}/박 (★${arb.primeRating})</div>
+          </div>
+          <span class="badge good" style="font-size:10px;">시간당 ${fmtMan(top.hourlyWage)} 절약</span>
+        </div>
+        <div class="arb-lead">
+          1정거장 옆(<strong>${esc(arb.hub.altHint)}</strong> · 편도 +${top.extraOneWayMin}분)으로 옮기면 ${arb.n}박 기준 <strong style="color:#10b981;">-${fmtWon(top.savedTotal)}</strong> 절약!
+          <span>(1열 고집 시 이동 10분당 <b>${fmtWon(top.per10Min)}</b> 지불하는 셈)</span>
+        </div>
+        <div class="arb-list">
+          ${arb.picks.map((p) => `
+            <div class="arb-row">
+              <div style="min-width:0;flex:1;">
+                <div class="arb-nm">${esc(p.raw.name)}</div>
+                <div class="arb-sub">★${p.rating} (${p.reviews}) · 중심 ${p.distKm.toFixed(1)}km (전철 +${p.extraOneWayMin}분) · <strong>${fmtWon(p.pn)}/박</strong></div>
+              </div>
+              <div style="text-align:right;flex:none;">
+                <div style="font-size:11.5px;font-weight:900;color:#10b981;">-${fmtMan(p.savedTotal)} (${arb.n}박)</div>
+                <div style="display:inline-flex;gap:4px;margin-top:2px;">
+                  <button type="button" class="mini-btn" data-add-opt="${esc(JSON.stringify({ tp: 'ovs', cityId: code, hotelKey: p.raw.key || '', hotelName: p.raw.name, d1: arb.d1, d2: arb.d2, nights: arb.n, bookedPerNight: p.pn, url: linkBooking(p.raw.name, arb.d1, arb.d2, pax) }))}" style="font-size:9.5px;">📌 옵션</button>
+                  <a class="mini-btn" href="${linkBooking(p.raw.name, arb.d1, arb.d2, pax)}" target="_blank" rel="noopener" style="font-size:9.5px;text-decoration:none;">예약↗</a>
+                </div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  function openQuantSignalModal(presetCode = '', defaultTab = 'signal') {
+    let curCode = (presetCode && CLIMATE[presetCode]) ? presetCode : (S.plan?.meta?.tp === 'ovs' && CLIMATE[S.plan.meta.id] ? S.plan.meta.id : 'OSA');
+    let curTab = defaultTab; // signal | option
+
+    const renderBody = () => {
+      const optsEval = evaluateHotelOptions();
+      const arbCnt = optsEval.filter((x) => x.isArbitrage).length;
+      const planStay = S.plan?.meta?.stays?.[0] || null;
+      const planMeta = S.plan?.meta || null;
+
+      const tabsHtml = `
+        <div class="chip-strip" style="margin-bottom:10px;">
+          <button type="button" class="chip brand ${curTab === 'signal' ? 'active' : ''}" data-qtab="signal" style="font-size:11.5px;padding:5px 10px;">📈 매수신호 · 1정거장 입지</button>
+          <button type="button" class="chip brand ${curTab === 'option' ? 'active' : ''}" data-qtab="option" style="font-size:11.5px;padding:5px 10px;">📌 무료취소 콜옵션 (${optsEval.length}${arbCnt ? ` · 💰${arbCnt}` : ''})</button>
+        </div>
+      `;
+
+      if (curTab === 'signal') {
+        const d1 = S.date || defaultDatesForMonth(S.month).d1;
+        return tabsHtml + `
+          <div style="display:flex;gap:6px;align-items:center;margin-bottom:10px;">
+            <select class="select" id="qCitySel" style="flex:1;padding:7px 10px;font-size:12.5px;">
+              ${OVS_CODES.map((cd) => `<option value="${cd}" ${cd === curCode ? 'selected' : ''}>${CLIMATE[cd].flag} ${CLIMATE[cd].name} (${fmtMonthKo(S.month)})</option>`).join('')}
+            </select>
+            <button type="button" class="btn sm soft" id="btnQOpenCity">상세 보기</button>
+          </div>
+          ${renderQuantSignalCardHtml(curCode, S.month, d1)}
+          <div style="margin-top:10px;">${renderLocationArbitrageHtml(curCode, S.nights, S.pax, d1) || '<div class="notice">이 도시는 1열 대비 가격 편차 표본이 적어 입지 차익거래 후보가 없습니다.</div>'}</div>
+        `;
+      }
+
+      const defD1 = (planMeta && planMeta.date) || S.date || defaultDatesForMonth(S.month).d1;
+      const defN = (planMeta && planMeta.nights) || S.nights || 3;
+      const defCancel = addDays(defD1, -7);
+
+      return tabsHtml + `
+        <div class="notice" style="margin-bottom:10px;font-size:11px;">
+          <strong>💡 무료취소 콜옵션 전략:</strong> 무료취소 숙소는 <b>프리미엄 0원짜리 옵션</b>입니다. 잡은 가격을 등록해두면 매일 갱신되는 시세와 자동 대조해 <b>하락 시 재예약 차익</b>을 알려드립니다.
+        </div>
+        ${optsEval.length ? `
+          <div class="opt-list" style="margin-bottom:12px;">
+            ${optsEval.map((o) => `
+              <div class="opt-card ${o.isArbitrage ? 'is-arb' : (o.isDefended ? 'is-def' : '')}">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">
+                  <div style="min-width:0;">
+                    <div style="font-size:12.5px;font-weight:900;color:var(--ink);">${esc(o.hotelName)}</div>
+                    <div style="font-size:10.5px;color:var(--muted);">${esc(CLIMATE[o.cityId]?.name || o.cityId)} · ${fmtDateShort(o.d1)} (${o.nights}박) · 예약가 ${fmtWon(o.bookedPerNight)}/박</div>
+                  </div>
+                  <button type="button" class="mini-btn" data-del-opt="${esc(o.id)}" title="삭제">✕</button>
+                </div>
+                <div class="opt-verdict">
+                  ${o.isArbitrage
+                    ? `<span style="color:#10b981;font-weight:900;">💰 차익 발생! 현재 ${fmtWon(o.curPerNight)}/박 (${o.pct}%) → 취소 후 재예약 시 -${fmtWon(Math.abs(o.diffTotal))} 이익!</span>`
+                    : (o.isDefended
+                      ? `<span style="color:var(--brand);font-weight:800;">🛡️ 방어 성공! 현재 시세(${fmtWon(o.curPerNight)}/박)보다 ${fmtWon(o.diffTotal)} 싸게 선점 중</span>`
+                      : `<span style="color:var(--muted);">현재 시세 ${o.curPerNight > 0 ? `${fmtWon(o.curPerNight)}/박 (${esc(o.src)})` : '수집 대기'} · 보합권</span>`)}
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;">
+                  <span style="font-size:10px;color:var(--muted);">${o.freeCancelUntil ? `무료취소 마감 ${fmtDateShort(o.freeCancelUntil)}${o.dLeft != null ? ` (D${o.dLeft >= 0 ? '-' + o.dLeft : '+' + Math.abs(o.dLeft)})` : ''}` : '마감일 미설정'}</span>
+                  <div style="display:inline-flex;gap:4px;">
+                    ${o.freeCancelUntil ? `<button type="button" class="mini-btn" data-ics-opt="${esc(o.id)}">📅 D-1 알람</button>` : ''}
+                    ${o.url ? `<a class="mini-btn" href="${esc(o.url)}" target="_blank" rel="noopener" style="text-decoration:none;">재예약 확인↗</a>` : ''}
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
+
+        <form id="optAddForm" class="card" style="padding:10px;display:flex;flex-direction:column;gap:7px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="font-size:12px;">+ 무료취소 숙소 옵션 등록</strong>
+            ${planStay ? `<button type="button" class="mini-btn" id="btnFillOptFromPlan">내 일정 숙소 채우기</button>` : ''}
+          </div>
+          <div style="display:flex;gap:6px;">
+            <select class="select" name="city" style="width:110px;padding:6px 8px;font-size:12px;">
+              ${OVS_CODES.map((cd) => `<option value="ovs:${cd}" ${cd === curCode ? 'selected' : ''}>${CLIMATE[cd].flag} ${CLIMATE[cd].name}</option>`).join('')}
+              ${Object.keys(DOM_COORDS).slice(0, 10).map((dk) => `<option value="dom:${esc(dk)}">📍 ${esc(dk)}</option>`).join('')}
+            </select>
+            <input class="input" name="name" placeholder="숙소명 (예: Hotel Gracery)" required style="flex:1;padding:6px 8px;font-size:12px;">
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">
+            <input class="input" name="price" type="number" min="1000" step="1000" placeholder="1박 예약가(원)" required style="padding:6px 8px;font-size:11.5px;">
+            <input class="input" name="d1" type="date" value="${esc(defD1)}" required style="padding:6px 6px;font-size:11px;">
+            <input class="input" name="cancel" type="date" value="${esc(defCancel)}" title="무료취소 마감일" style="padding:6px 6px;font-size:11px;">
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <span style="font-size:10px;color:var(--muted);">체크인 · 무료취소 마감일 (${defN}박 기준)</span>
+            <button type="submit" class="btn sm primary">📌 옵션 잠그기</button>
+          </div>
+        </form>
+      `;
+    };
+
+    const bind = () => {
+      $('#modalBody').querySelectorAll('[data-qtab]').forEach((b) => {
+        b.onclick = () => { curTab = b.dataset.qtab; $('#modalBody').innerHTML = renderBody(); bind(); };
+      });
+      const sel = $('#qCitySel');
+      if (sel) sel.onchange = () => { curCode = sel.value; $('#modalBody').innerHTML = renderBody(); bind(); };
+      const openBtn = $('#btnQOpenCity');
+      if (openBtn) openBtn.onclick = () => { closeModal(); openDetail('ovs', curCode, 'stay'); };
+      $('#modalBody').querySelectorAll('[data-add-opt]').forEach((b) => {
+        b.onclick = () => {
+          const p = JSON.parse(b.dataset.addOpt);
+          S.hotelOptions.unshift({
+            ...p,
+            id: 'opt_' + Date.now(),
+            pax: S.pax,
+            freeCancelUntil: addDays(p.d1, -7),
+            savedAt: Date.now(),
+          });
+          persist();
+          curTab = 'option';
+          $('#modalBody').innerHTML = renderBody();
+          bind();
+          renderMain();
+          showToast('📌 무료취소 옵션으로 등록했습니다! 매일 시세와 자동 비교됩니다.');
+        };
+      });
+      $('#modalBody').querySelectorAll('[data-del-opt]').forEach((b) => {
+        b.onclick = () => {
+          S.hotelOptions = S.hotelOptions.filter((x) => x.id !== b.dataset.delOpt);
+          persist();
+          $('#modalBody').innerHTML = renderBody();
+          bind();
+          renderMain();
+        };
+      });
+      $('#modalBody').querySelectorAll('[data-ics-opt]').forEach((b) => {
+        b.onclick = () => {
+          const o = S.hotelOptions.find((x) => x.id === b.dataset.icsOpt);
+          if (o) downloadOptionCancelIcs(o);
+        };
+      });
+      const fillBtn = $('#btnFillOptFromPlan');
+      if (fillBtn) {
+        fillBtn.onclick = () => {
+          const st = S.plan?.meta?.stays?.[0];
+          const m = S.plan?.meta;
+          const f = $('#optAddForm');
+          if (!st || !m || !f) return;
+          const cVal = `${m.tp}:${m.id}`;
+          if (f.city.querySelector(`option[value="${cVal}"]`)) f.city.value = cVal;
+          f.name.value = st.name || '';
+          f.price.value = st.perNight || 150000;
+          if (m.date) {
+            f.d1.value = m.date;
+            f.cancel.value = addDays(m.date, -7);
+          }
+          showToast('내 일정의 숙소 정보를 채웠습니다');
+        };
+      }
+      const form = $('#optAddForm');
+      if (form) {
+        form.onsubmit = (e) => {
+          e.preventDefault();
+          const [tp, cityId] = form.city.value.split(':');
+          const d1 = form.d1.value;
+          const nights = S.nights || 3;
+          const d2 = addDays(d1, nights);
+          const name = form.name.value.trim();
+          const price = Number(form.price.value) || 0;
+          if (!name || price <= 0) return;
+          S.hotelOptions.unshift({
+            id: 'opt_' + Date.now(),
+            tp, cityId, hotelKey: '', hotelName: name, d1, d2, nights, pax: S.pax,
+            bookedPerNight: price,
+            freeCancelUntil: form.cancel.value || addDays(d1, -7),
+            url: tp === 'ovs' ? linkBooking(name, d1, d2, S.pax) : yeogiQ(name),
+            savedAt: Date.now(),
+          });
+          persist();
+          $('#modalBody').innerHTML = renderBody();
+          bind();
+          renderMain();
+          showToast('📌 무료취소 콜옵션을 등록했습니다!');
+        };
+      }
+    };
+
+    openModal('📈 매수 신호등 · 콜옵션 · 1정거장 입지', renderBody());
+    bind();
+  }
+
+  // --- (C) Companion Fight-Prevention 60s Matcher & Split-Together Pareto ---
+  function computeCompanionPareto(a, b) {
+    const axes = [
+      { k: 'wake', lbl: '기상 시간', low: '늦잠·10시+', high: '오픈런·7시', w: 1.35 },
+      { k: 'walk', lbl: '도보·체력', low: '택시·휴양', high: '2만보 강행군', w: 1.25 },
+      { k: 'budget', lbl: '지갑 눈높이', low: '초가성비', high: '호캉스·미식', w: 1.15 },
+      { k: 'focus', lbl: '여행 목적', low: '힐링·카페', high: '관광·쇼핑 풀코스', w: 1.0 },
+    ];
+    let wDiff = 0;
+    let maxW = 0;
+    let worst = axes[0];
+    let worstDiff = -1;
+    const diffs = axes.map((ax) => {
+      const d = Math.abs((Number(a[ax.k]) || 3) - (Number(b[ax.k]) || 3));
+      wDiff += d * ax.w;
+      maxW += 4 * ax.w;
+      if (d * ax.w > worstDiff) { worstDiff = d * ax.w; worst = { ...ax, diff: d }; }
+      return { ...ax, d, va: Number(a[ax.k]) || 3, vb: Number(b[ax.k]) || 3 };
+    });
+    const riskPct = Math.min(98, Math.max(8, Math.round((wDiff / maxW) * 100)));
+    const riskLvl = riskPct >= 62 ? { cls: 'bad', ico: '🔥', txt: '충돌 고위험 (24시간 동행 비추)' }
+      : riskPct >= 34 ? { cls: 'warn', ico: '⚠️', txt: '부분 충돌 주의 (전략적 분리 추천)' }
+      : { cls: 'good', ico: '💚', txt: '찰떡 궁합 (공동 동선 무리 없음)' };
+
+    const earlyPerson = a.wake >= b.wake ? a.name : b.name;
+    const latePerson = a.wake >= b.wake ? b.name : a.name;
+    const walkPerson = a.walk >= b.walk ? a.name : b.name;
+    const restPerson = a.walk >= b.walk ? b.name : a.name;
+    const luxPerson = a.budget >= b.budget ? a.name : b.name;
+    const savePerson = a.budget >= b.budget ? b.name : a.name;
+
+    const wakeGap = Math.abs(a.wake - b.wake);
+    const walkGap = Math.abs(a.walk - b.walk);
+    const budgetGap = Math.abs(a.budget - b.budget);
+
+    const blocks = [];
+    if (wakeGap >= 2) {
+      blocks.push({
+        time: '08:30 ~ 11:00', tag: '오전 전략 분리',
+        aTxt: `${earlyPerson}: 아침 시장·모닝 커피·한산한 산책 (1인 자유)`,
+        bTxt: `${latePerson}: 숙소 꿀잠·느긋한 조식·체력 비축`,
+      });
+    } else {
+      blocks.push({
+        time: '09:30 ~ 11:30', tag: '공동 출발',
+        aTxt: `${a.name} & ${b.name}: 함께 여유롭게 첫 명소 이동`,
+        bTxt: '',
+      });
+    }
+    blocks.push({
+      time: '11:30 ~ 17:30', tag: '핵심 공동 합류',
+      aTxt: `두 사람 모두 만족하는 시그니처 점심 + 대표 스팟 (${walkGap >= 2 ? '중간 이동은 택시로 타협!' : '도보·대중교통 함께 이동'})`,
+      bTxt: '',
+    });
+    if (walkGap >= 2 || Math.abs(a.focus - b.focus) >= 2) {
+      blocks.push({
+        time: '18:30 ~ 21:00', tag: '저녁 선택 분리 → 야식 합류',
+        aTxt: `${walkPerson}: 야시장·로컬 쇼핑·야경 스팟 추가 공략`,
+        bTxt: `${restPerson}: 스파·마사지·라운지 휴식 후 21시 숙소 근처 야식 합류`,
+      });
+    }
+
+    const budgetDeal = budgetGap >= 2
+      ? `숙소는 ${luxPerson} 취향(4성급↑)으로 업그레이드하되, 점심·간식은 ${savePerson} 취향(로컬 가성비)으로 맞춰 총예산은 중간값 유지 · 둘 다 핵심 만족!`
+      : `예산 눈높이가 비슷해(차이 ${budgetGap}칸) 공동 회비 1/N 정산이 가장 깔끔합니다.`;
+
+    const kakaoText = [
+      `⚖️ [${a.name} × ${b.name}] 여행 싸움 방지 합의서`,
+      `• 성향 충돌 지수: ${riskPct}% (${riskLvl.txt})`,
+      `• 최대 주의 포인트: ${worst.lbl} (차이 ${worst.diff}칸)`,
+      '',
+      '🧭 파레토 분리·합류 룰',
+      ...blocks.map((bl) => `• ${bl.time} [${bl.tag}]\n  - ${bl.aTxt}${bl.bTxt ? `\n  - ${bl.bTxt}` : ''}`),
+      '',
+      `💰 예산 합의: ${budgetDeal}`,
+    ].join('\n');
+
+    return { diffs, riskPct, riskLvl, worst, blocks, budgetDeal, kakaoText };
+  }
+
+  function applySplitTogetherToPlan(a, b, res) {
+    if (!S.plan || !Array.isArray(S.plan.items) || !S.plan.items.length) {
+      showToast('먼저 내 일정을 하나 만들어 두면 바로 반영할 수 있어요!');
+      return;
+    }
+    const targetDay = S.plan.days >= 2 ? 2 : 1;
+    if (!S.plan.splitTogetherBackup) {
+      S.plan.splitTogetherBackup = JSON.parse(JSON.stringify(S.plan.items));
+    }
+    // Remove previous split-together markers if re-applying
+    S.plan.items = S.plan.items.filter((x) => !x._splitTogether);
+    const added = res.blocks.filter((bl) => bl.bTxt).map((bl, idx) => ({
+      id: 'st_' + Date.now() + '_' + idx,
+      day: targetDay,
+      time: bl.time.slice(0, 5),
+      cat: 'act',
+      name: `⚖️ [${bl.tag}] ${a.name} / ${b.name} 따로 또 같이`,
+      note: `① ${bl.aTxt} | ② ${bl.bTxt}`,
+      cost: 0,
+      _splitTogether: true,
+    }));
+    if (!added.length) {
+      showToast('성향이 잘 맞아 별도 분리 없이 공동 일정으로 충분합니다! 💚');
+      return;
+    }
+    S.plan.items = S.plan.items.concat(added);
+    S.activePlanDay = targetDay;
+    syncActivePlanToSaved();
+    persist();
+    closeModal();
+    S.tab = 'plan';
+    S.planExpandedId = S.activePlanId || '__current__';
+    renderMain();
+    showToast(`⚖️ Day ${targetDay}에 전략적 분리·합류 ${added.length}건을 반영했습니다!`);
+  }
+
+  function openCompMatchModal(fromLink = false) {
+    const cm = S.compMatch || { a: { name: '나', wake: 4, walk: 4, budget: 2, focus: 4 }, b: { name: '동행자', wake: 2, walk: 2, budget: 4, focus: 2 } };
+    const a = { ...cm.a };
+    const b = { ...cm.b };
+    const axes = [
+      { k: 'wake', ico: '⏰', lbl: '기상', lo: '10시+ 늦잠', hi: '7시 오픈런' },
+      { k: 'walk', ico: '👟', lbl: '체력', lo: '택시·휴양', hi: '2만보 걷기' },
+      { k: 'budget', ico: '💳', lbl: '예산', lo: '가성비', hi: '호캉스·여유' },
+      { k: 'focus', ico: '🎯', lbl: '목적', lo: '힐링·카페', hi: '관광·쇼핑' },
+    ];
+
+    const renderBody = () => {
+      const res = computeCompanionPareto(a, b);
+      return `
+        <div class="cm-wrap">
+          ${fromLink ? `<div class="notice" style="margin-bottom:8px;border-color:#10b981;">🔗 <strong>${esc(a.name)}</strong>님이 보낸 매칭 링크입니다. 오른쪽(B)만 내 취향으로 조절해 보세요!</div>` : ''}
+          <div class="cm-risk-box is-${res.riskLvl.cls}">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <strong>${res.riskLvl.ico} 여행 싸움 위험도 ${res.riskPct}%</strong>
+              <span class="badge ${res.riskLvl.cls === 'good' ? 'good' : (res.riskLvl.cls === 'bad' ? 'bad' : '')}" style="font-size:10px;">${esc(res.riskLvl.txt)}</span>
+            </div>
+            <div class="cm-meter"><div style="width:${res.riskPct}%;"></div></div>
+            <div style="font-size:10.8px;margin-top:4px;color:var(--ink-2);">최대 충돌 지점: <strong>${esc(res.worst.lbl)}</strong> (${res.worst.diff}칸 차이)</div>
+          </div>
+
+          <div class="cm-grid">
+            <div class="cm-col">
+              <input class="input cm-nm" id="cmNameA" value="${esc(a.name)}" maxlength="10" aria-label="A 이름">
+              ${axes.map((ax) => `
+                <label class="cm-slider-row">
+                  <span>${ax.ico} ${ax.lbl} <b>${a[ax.k]}</b></span>
+                  <input type="range" min="1" max="5" step="1" value="${a[ax.k]}" data-cm-a="${ax.k}">
+                  <small>${ax.lo} ↔ ${ax.hi}</small>
+                </label>
+              `).join('')}
+            </div>
+            <div class="cm-col">
+              <input class="input cm-nm" id="cmNameB" value="${esc(b.name)}" maxlength="10" aria-label="B 이름">
+              ${axes.map((ax) => `
+                <label class="cm-slider-row">
+                  <span>${ax.ico} ${ax.lbl} <b>${b[ax.k]}</b></span>
+                  <input type="range" min="1" max="5" step="1" value="${b[ax.k]}" data-cm-b="${ax.k}">
+                  <small>${ax.lo} ↔ ${ax.hi}</small>
+                </label>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="cm-plan-box">
+            <div style="font-size:11.5px;font-weight:900;margin-bottom:6px;">🧭 파레토 최적 ‘분리·합류’ 솔루션</div>
+            ${res.blocks.map((bl) => `
+              <div class="cm-block">
+                <div class="cm-block-hd"><span>${esc(bl.time)}</span><span class="badge brand" style="font-size:9.5px;">${esc(bl.tag)}</span></div>
+                <div class="cm-block-line">• ${esc(bl.aTxt)}</div>
+                ${bl.bTxt ? `<div class="cm-block-line is-b">• ${esc(bl.bTxt)}</div>` : ''}
+              </div>
+            `).join('')}
+            <div style="font-size:10.8px;color:var(--ink-2);margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);">
+              <strong>💰 예산 타협안:</strong> ${esc(res.budgetDeal)}
+            </div>
+          </div>
+
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">
+            <button type="button" class="btn sm primary" id="btnCmApplyPlan" style="flex:1;">✨ 내 일정에 분리·합류 적용</button>
+            <button type="button" class="btn sm soft" id="btnCmCopyAgree">📋 합의서 복사</button>
+            <button type="button" class="btn sm" id="btnCmShareLink">🔗 상대방 링크</button>
+          </div>
+        </div>
+      `;
+    };
+
+    const saveAndRedraw = () => {
+      S.compMatch = { a: { ...a }, b: { ...b } };
+      persist();
+      $('#modalBody').innerHTML = renderBody();
+      bind();
+    };
+
+    const bind = () => {
+      const nA = $('#cmNameA');
+      const nB = $('#cmNameB');
+      if (nA) nA.onchange = () => { a.name = nA.value.trim() || '나'; saveAndRedraw(); };
+      if (nB) nB.onchange = () => { b.name = nB.value.trim() || '동행자'; saveAndRedraw(); };
+      $('#modalBody').querySelectorAll('[data-cm-a]').forEach((el) => {
+        el.oninput = () => { a[el.dataset.cmA] = Number(el.value); saveAndRedraw(); };
+      });
+      $('#modalBody').querySelectorAll('[data-cm-b]').forEach((el) => {
+        el.oninput = () => { b[el.dataset.cmB] = Number(el.value); saveAndRedraw(); };
+      });
+      const ap = $('#btnCmApplyPlan');
+      if (ap) ap.onclick = () => applySplitTogetherToPlan(a, b, computeCompanionPareto(a, b));
+      const cp = $('#btnCmCopyAgree');
+      if (cp) {
+        cp.onclick = () => {
+          const txt = computeCompanionPareto(a, b).kakaoText;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(txt).then(() => showToast('📋 카톡용 여행 합의서를 복사했습니다!')).catch(() => {});
+          }
+        };
+      }
+      const sh = $('#btnCmShareLink');
+      if (sh) {
+        sh.onclick = () => {
+          try {
+            const payload = JSON.stringify({ a });
+            const b64 = btoa(unescape(encodeURIComponent(payload)));
+            const url = `${location.origin}${location.pathname}#match=${encodeURIComponent(b64)}`;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(url).then(() => showToast('🔗 동행자 15초 입력 링크를 복사했습니다!')).catch(() => {});
+            }
+          } catch (_) {}
+        };
+      }
+    };
+
+    openModal('⚖️ 동행자 싸움 방지 · 60초 성향 매칭', renderBody());
+    bind();
+  }
+
+  // --- (D) 3-Second Offline SOS Blackbox (Claim Evaluator, PIR, Pharmacy) ---
+  function evaluateFlightClaim({ route = 'intl', delay = '4h', cause = 'airline' }) {
+    if (cause === 'weather') {
+      const euCare = route === 'eu' ? '단, EU261 대상 노선은 천재지변이어도 <strong>식사·음료·호텔 숙박·공항 이동편</strong> 무료 제공 의무가 있습니다.' : '불가항력(기상·관제)은 항공사 현금 배상 면제 대상입니다. 대신 <strong>여행자보험 ‘항공기 지연(통상 4시간↑)’ 특약</strong>으로 식사·숙박 실비 청구가 가능합니다.';
+      return {
+        eligible: false,
+        title: '기상·관제 등 불가항력 (항공사 현금 배상 면제 · 보험 청구 대상)',
+        amount: route === 'eu' ? 'EU261 식사·숙박 무료 + 여행자보험 실비' : '여행자보험 지연 특약 실비 청구',
+        basis: euCare,
+        steps: [
+          '항공사 카운터에서 [지연/결항 확인서 (Delay Certificate)] 반드시 수령',
+          '공항 내 식사·음료·숙박 영수증 원본/사진 보관 (여행자보험 청구용)',
+          '신용카드 자동부대 여행자보험 포함 여부 확인',
+        ],
+        eng: 'Could you please issue an official Flight Delay/Cancellation Certificate stating the exact cause and delayed duration for my travel insurance claim?',
+      };
+    }
+    if (route === 'dom') {
+      const map = {
+        '1h': { amt: '해당 구간 순수 운임의 10%', lbl: '국내선 1~2시간 지연' },
+        '2h': { amt: '해당 구간 순수 운임의 20%', lbl: '국내선 2~3시간 지연' },
+        '3h': { amt: '해당 구간 순수 운임의 30%', lbl: '국내선 3시간 이상 지연' },
+        '4h': { amt: '해당 구간 순수 운임의 30%', lbl: '국내선 3시간 이상 지연' },
+        cancel: { amt: '운임의 20~30% 배상 또는 전액 환급', lbl: '국내선 결항·오버부킹' },
+      };
+      const m = map[delay] || map['2h'];
+      return {
+        eligible: true,
+        title: `공정위 소비자분쟁해결기준 (${m.lbl})`,
+        amount: m.amt,
+        basis: '항공사 귀책(정비 불량·운항 사유 등) 시 유류할증료·공항세 제외 순수 운임 기준 권고 배상액입니다.',
+        steps: ['카운터에서 항공사 귀책 명시된 [지연·결항 확인서] 발급', '항공사 고객센터/웹사이트 보상 접수 (미이행 시 한국소비자원 1372)'],
+        eng: 'Please issue an official Delay/Cancellation Certificate confirming airline operational responsibility.',
+      };
+    }
+    if (route === 'eu') {
+      const ok = delay === '3h' || delay === '4h' || delay === 'cancel';
+      return {
+        eligible: ok,
+        title: ok ? 'EU261 법정 정액 보상 대상 (최강 규정)' : 'EU261 3시간 미만 지연 (현금 보상 미달 · 돌봄 권리 확인)',
+        amount: ok ? '€250 (≤1,500km) · €400 (≤3,500km) · €600 (한-유럽 등 3,500km↑)' : '2시간↑ 대기 시 식사·음료 바우처 요청 가능',
+        basis: 'EU/영국 출발 전 항공사 또는 EU 도착 EU 국적 항공사 적용. 특가 항공권 가격과 무관하게 거리별 유로 정액 배상 + 식사·호텔 무료 제공.',
+        steps: [
+          '최종 목적지 실제 도착 시각(기체 문 열린 시점) 기준 3시간↑ 지연 기록',
+          '카운터에 EU261 서면 권리 안내서 + 식사/호텔 바우처 즉시 요청',
+          '대행 수수료(25~35%) 아끼려면 항공사 공식 EU261 클레임 폼으로 직접 청구',
+        ],
+        eng: 'Under EC Regulation 261/2004, this flight is delayed over 3 hours / cancelled due to airline reasons. Please provide meal/hotel vouchers and a written Delay Certificate for my €600 compensation claim.',
+      };
+    }
+    // International (non-EU)
+    const imap = {
+      '1h': { ok: false, amt: '2시간 미만 (배상 기준 미달)', lbl: '국제선 2시간 미만' },
+      '2h': { ok: true, amt: '해당 구간 순수 운임의 10%', lbl: '국제선 2~4시간 지연' },
+      '3h': { ok: true, amt: '해당 구간 순수 운임의 10%', lbl: '국제선 2~4시간 지연' },
+      '4h': { ok: true, amt: '운임의 20% (12h↑ 30%) + 몬트리올 실손', lbl: '국제선 4~12시간 지연' },
+      cancel: { ok: true, amt: 'USD $200 ~ $600 정액 또는 전액 환급', lbl: '국제선 결항·오버부킹' },
+    };
+    const im = imap[delay] || imap['4h'];
+    return {
+      eligible: im.ok,
+      title: `공정위 국제선 기준 + 몬트리올 협약 (${im.lbl})`,
+      amount: im.amt,
+      basis: '항공사 귀책 시 공정위 기준 배상 + 몬트리올 협약상 지연으로 발생한 추가 숙박·교통·식비 영수증 실손 배상 청구 가능.',
+      steps: [
+        '게이트/카운터에서 [지연·결항 확인서] + 식사/숙박 바우처 즉시 요청',
+        '추가 지출(호텔·택시·식사) 상세 영수증 전부 보관',
+        '귀국 후 항공사 공식 보상 페이지 청구 (필요 시 여행자보험 중복 확인)',
+      ],
+      eng: 'My flight is delayed/cancelled due to airline operational reasons. Please issue an official Delay Certificate with the reason, and provide meal/hotel vouchers under the Montreal Convention.',
+    };
+  }
+
+  const PHARMACY_SYMS = [
+    { k: 'stomach', ico: '🤢', lbl: '배탈·설사', otc: '로페라미드(Loperamide) · 지사제/소화제 (일본: 정로환·스트파 / 공통: Imodium)' },
+    { k: 'fever', ico: '🤒', lbl: '발열·몸살·감기', otc: '아세트아미노펜(Acetaminophen) · 종합감기약 (일본: 파브론·루루 / 공통: Tylenol·Panadol)' },
+    { k: 'headache', ico: '🤕', lbl: '두통·진통', otc: '이부프로펜(Ibuprofen) · 아세트아미노펜 (일본: 이브 EVE·버퍼린 / 공통: Advil)' },
+    { k: 'allergy', ico: '🤧', lbl: '알레르기·두드러기', otc: '세티리진·로라타딘(Cetirizine / Loratadine) 항히스타민제 (공통: Zyrtec·Claritin)' },
+    { k: 'motion', ico: '🚗', lbl: '멀미', otc: '디멘히드리네이트(Dimenhydrinate) (일본: 아네론 / 공통: Dramamine)' },
+    { k: 'wound', ico: '🩹', lbl: '상처·소독·밴드', otc: '소독약(Povidone-iodine) · 방수 습윤밴드 (공통: Hydrocolloid Bandage)' },
+  ];
+  const PHARMACY_TEXT = {
+    JP: {
+      lang: '일본어',
+      stomach: 'お腹が痛くて下痢をしています。胃腸薬か下痢止めをください。',
+      fever: '熱と寒気があり、風邪のようです。総合感冒薬か解熱剤をください。',
+      headache: '頭が痛いです。鎮痛剤をください。',
+      allergy: 'アレルギー（じんましん・鼻炎）の薬をください。',
+      motion: '乗り物酔いの薬をください。',
+      wound: 'けがをしました。消毒液と防水絆創膏をください。',
+      noAllergy: '薬のアレルギーはありません。',
+      noDrowsy: '眠くなりにくい薬をお願いします。',
+      notPreg: '妊娠していません。',
+    },
+    TW: {
+      lang: '대만 번체',
+      stomach: '我肚子痛且拉肚子，請給我腸胃藥或止瀉藥。',
+      fever: '我發燒且感冒了，請給我退燒藥或綜合感冒藥。',
+      headache: '我頭痛，請給我止痛藥。',
+      allergy: '我有過敏症狀，請給我抗過敏藥。',
+      motion: '請給我暈車（暈船）藥。',
+      wound: '我受傷了，請給我消毒藥水和防水OK繃。',
+      noAllergy: '我沒有藥物過敏。',
+      noDrowsy: '請給我不會想睡的藥。',
+      notPreg: '我沒有懷孕。',
+    },
+    VN: {
+      lang: '베트남어',
+      stomach: 'Tôi bị đau bụng và tiêu chảy. Xin cho tôi thuốc đau bụng.',
+      fever: 'Tôi bị sốt và cảm cúm. Xin cho tôi thuốc hạ sốt.',
+      headache: 'Tôi bị đau đầu. Xin cho tôi thuốc giảm đau.',
+      allergy: 'Tôi bị dị ứng. Xin cho tôi thuốc chống dị ứng.',
+      motion: 'Xin cho tôi thuốc chống say tàu xe.',
+      wound: 'Tôi bị thương. Xin cho tôi thuốc sát trùng và băng cá nhân.',
+      noAllergy: 'Tôi không bị dị ứng thuốc.',
+      noDrowsy: 'Xin cho loại không gây buồn ngủ.',
+      notPreg: 'Tôi không mang thai.',
+    },
+    TH: {
+      lang: '태국어',
+      stomach: 'ฉันปวดท้องและท้องเสีย ขอยาแก้ท้องเสียหน่อยครับ/ค่ะ',
+      fever: 'ฉันเป็นไข้และเป็นหวัด ขอยาลดไข้หน่อยครับ/ค่ะ',
+      headache: 'ฉันปวดหัว ขอยาแก้ปวดหน่อยครับ/ค่ะ',
+      allergy: 'ฉันมีอาการแพ้ ขอยาแก้แพ้หน่อยครับ/ค่ะ',
+      motion: 'ขอยาแก้เมารถ/เมาเรือหน่อยครับ/ค่ะ',
+      wound: 'ฉันมีแผล ขอยาฆ่าเชื้อและพลาสเตอร์กันน้ำครับ/ค่ะ',
+      noAllergy: 'ไม่แพ้ยาครับ/ค่ะ',
+      noDrowsy: 'ขอชนิดไม่ง่วงนะครับ/คะ',
+      notPreg: 'ไม่ได้ตั้งครรภ์ค่ะ',
+    },
+    CN: {
+      lang: '중국어 간체',
+      stomach: '我肚子疼而且拉肚子，请给我肠胃药或止泻药。',
+      fever: '我发烧感冒了，请给我退烧药或感冒药。',
+      headache: '我头痛，请给我止痛药。',
+      allergy: '我过敏了，请给我抗过敏药。',
+      motion: '请给我晕车药。',
+      wound: '我受伤了，请给我消毒液和防水创可贴。',
+      noAllergy: '我没有药物过敏。',
+      noDrowsy: '请给我不嗜睡的药。',
+      notPreg: '我没有怀孕。',
+    },
+    EN: {
+      lang: '영어 (홍콩·싱가포르·필리핀·글로벌)',
+      stomach: 'I have a stomachache and diarrhea. Please recommend OTC medicine.',
+      fever: 'I have a fever and cold symptoms. Please recommend fever/cold medicine.',
+      headache: 'I have a headache. Please recommend pain relief medicine.',
+      allergy: 'I have allergy / hives symptoms. Please recommend an antihistamine.',
+      motion: 'Please recommend motion sickness medicine.',
+      wound: 'I have a minor cut/wound. Please give me antiseptic and waterproof bandages.',
+      noAllergy: 'I have NO known drug allergies.',
+      noDrowsy: 'Non-drowsy formula preferred, please.',
+      notPreg: 'Not pregnant.',
+    },
+  };
+
+  function openSosBlackboxModal(defaultTab = 'flight', ccOverride = '') {
+    let tab = defaultTab; // flight | bag | pharm
+    let route = 'intl';
+    let delay = '4h';
+    let cause = 'airline';
+    const planCc = ccOverride || (S.plan?.meta?.tp === 'ovs' && OVS_INFO[S.plan.meta.id]?.cc) || 'JP';
+    let pCc = PHARMACY_TEXT[planCc] ? planCc : 'EN';
+    let pSym = 'stomach';
+    const pFlags = { noAllergy: true, noDrowsy: true, notPreg: false };
+
+    const renderBody = () => {
+      const tabBar = `
+        <div class="chip-strip" style="margin-bottom:10px;">
+          <button type="button" class="chip brand ${tab === 'flight' ? 'active' : ''}" data-sostab="flight" style="font-size:11px;padding:5px 9px;">✈️ 지연·결항 보상</button>
+          <button type="button" class="chip brand ${tab === 'bag' ? 'active' : ''}" data-sostab="bag" style="font-size:11px;padding:5px 9px;">🧳 수하물 PIR</button>
+          <button type="button" class="chip brand ${tab === 'pharm' ? 'active' : ''}" data-sostab="pharm" style="font-size:11px;padding:5px 9px;">💊 약국 증상 카드</button>
+        </div>
+      `;
+
+      if (tab === 'flight') {
+        const res = evaluateFlightClaim({ route, delay, cause });
+        return tabBar + `
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div>
+              <div class="sos-lbl">1. 노선 구분</div>
+              <div class="chip-strip">
+                <button type="button" class="chip ${route === 'dom' ? 'brand active' : ''}" data-sos-route="dom" style="font-size:11px;padding:4px 9px;">국내선</button>
+                <button type="button" class="chip ${route === 'intl' ? 'brand active' : ''}" data-sos-route="intl" style="font-size:11px;padding:4px 9px;">국제선 (아시아·미주)</button>
+                <button type="button" class="chip ${route === 'eu' ? 'brand active' : ''}" data-sos-route="eu" style="font-size:11px;padding:4px 9px;">유럽 (EU261)</button>
+              </div>
+            </div>
+            <div>
+              <div class="sos-lbl">2. 지연 시간 / 결항</div>
+              <div class="chip-strip">
+                ${[['1h', '1~2h'], ['2h', '2~3h'], ['3h', '3~4h'], ['4h', '4~12h'], ['cancel', '12h+·결항']].map(([k, l]) => `<button type="button" class="chip ${delay === k ? 'brand active' : ''}" data-sos-delay="${k}" style="font-size:11px;padding:4px 8px;">${l}</button>`).join('')}
+              </div>
+            </div>
+            <div>
+              <div class="sos-lbl">3. 지연·결항 사유</div>
+              <div class="chip-strip">
+                <button type="button" class="chip ${cause === 'airline' ? 'brand active' : ''}" data-sos-cause="airline" style="font-size:11px;padding:4px 9px;">항공사 귀책 (정비·운항·오버부킹)</button>
+                <button type="button" class="chip ${cause === 'weather' ? 'brand active' : ''}" data-sos-cause="weather" style="font-size:11px;padding:4px 9px;">기상·천재지변·관제</button>
+              </div>
+            </div>
+            <div class="sos-result ${res.eligible ? 'is-ok' : 'is-warn'}">
+              <div style="font-size:11px;font-weight:800;opacity:.85;">${esc(res.title)}</div>
+              <div style="font-size:15px;font-weight:900;margin:4px 0;color:${res.eligible ? '#10b981' : '#f59e0b'};">${esc(res.amount)}</div>
+              <div style="font-size:11px;line-height:1.45;color:var(--ink-2);">${res.basis}</div>
+              <ul class="sos-steps">${res.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>
+              <div class="sos-eng-box">
+                <div style="font-size:10px;font-weight:800;color:var(--muted);margin-bottom:3px;">🗣️ 카운터 제시 영문 문구</div>
+                <div style="font-size:11.5px;font-weight:700;line-height:1.4;">“${esc(res.eng)}”</div>
+                <button type="button" class="mini-btn" id="btnCopySosEng" style="margin-top:6px;">📋 영문 문구 복사</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (tab === 'bag') {
+        const pirEng = 'My checked baggage is missing / damaged. Please file a Property Irregularity Report (PIR) immediately and give me the reference number and copy.';
+        return tabBar + `
+          <div class="sos-pir-alert">
+            <div style="font-size:15px;font-weight:900;">🚨 절대 세관(입국장) 밖으로 나가지 마세요!</div>
+            <div style="font-size:11.5px;margin-top:3px;opacity:.92;">세관을 통과한 뒤 신고하면 항공사가 공항 외부 파손으로 간주해 보상을 거부하는 경우가 많습니다.</div>
+          </div>
+          <ol class="sos-pir-steps">
+            <li><strong>수하물 수취대(Baggage Claim) 옆 항공사 사무소</strong>로 즉시 이동</li>
+            <li><strong>수하물 태그(Baggage Tag) + 탑승권 + 여권</strong> 제시 후 <strong>PIR(수하물 사고 보고서) 접수번호</strong> 수령</li>
+            <li>파손 부위는 <strong>현장 조명 아래 사진·영상</strong> 촬영 (지연 시 긴급 생필품 영수증 보관 → 몬트리올 협약 실손 청구)</li>
+          </ol>
+          <div class="sos-eng-box" style="margin-top:10px;">
+            <div style="font-size:10px;font-weight:800;color:var(--muted);margin-bottom:3px;">🗣️ 수하물 데스크 바로 보여주기</div>
+            <div style="font-size:13px;font-weight:800;line-height:1.45;">“${pirEng}”</div>
+            <button type="button" class="mini-btn" id="btnCopyPirEng" style="margin-top:6px;">📋 PIR 요청 영문 복사</button>
+          </div>
+          <div class="notice" style="margin-top:10px;font-size:11px;">
+            <strong>🛂 여권 분실 · 긴급 영사 도움 (24시간):</strong> 외교부 영사콜센터 <strong>+82-2-3210-0404</strong> (여권 사본·증명사진 2매 준비 시 긴급여권 당일~익일 발급)
+          </div>
+        `;
+      }
+
+      const pt = PHARMACY_TEXT[pCc] || PHARMACY_TEXT.EN;
+      const symObj = PHARMACY_SYMS.find((x) => x.k === pSym) || PHARMACY_SYMS[0];
+      const extraLines = [];
+      if (pFlags.noAllergy) extraLines.push(pt.noAllergy);
+      if (pFlags.noDrowsy) extraLines.push(pt.noDrowsy);
+      if (pFlags.notPreg) extraLines.push(pt.notPreg);
+
+      return tabBar + `
+        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;">
+          ${[['JP', '🇯🇵 일본'], ['TW', '🇹🇼 대만'], ['VN', '🇻🇳 베트남'], ['TH', '🇹🇭 태국'], ['CN', '🇨🇳 중국'], ['EN', '🌐 영어']].map(([k, l]) => `<button type="button" class="chip ${pCc === k ? 'brand active' : ''}" data-pcc="${k}" style="font-size:10.5px;padding:4px 8px;">${l}</button>`).join('')}
+        </div>
+        <div class="sos-sym-grid">
+          ${PHARMACY_SYMS.map((s) => `<button type="button" class="sos-sym-btn ${pSym === s.k ? 'active' : ''}" data-psym="${s.k}"><span>${s.ico}</span><small>${s.lbl}</small></button>`).join('')}
+        </div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;margin:8px 0;">
+          <button type="button" class="tco-toggle ${pFlags.noAllergy ? 'on' : ''}" data-pflag="noAllergy">${pFlags.noAllergy ? '✓ ' : ''}알레르기 없음</button>
+          <button type="button" class="tco-toggle ${pFlags.noDrowsy ? 'on' : ''}" data-pflag="noDrowsy">${pFlags.noDrowsy ? '✓ ' : ''}졸리지 않은 약</button>
+          <button type="button" class="tco-toggle ${pFlags.notPreg ? 'on' : ''}" data-pflag="notPreg">${pFlags.notPreg ? '✓ ' : ''}임신 중 아님</button>
+        </div>
+        <div class="taxi-screen" style="border-color:#10b981;padding:16px 12px;">
+          <div class="taxi-lang-badge" style="background:rgba(16,185,129,.22);color:#a7f3d0;">💊 약사님께 화면을 보여주세요 (${esc(pt.lang)} · 오프라인)</div>
+          <div class="taxi-dest" style="font-size:21px;margin:10px 0;">${esc(pt[pSym])}</div>
+          ${extraLines.length ? `<div style="font-size:13px;font-weight:700;color:#fde68a;line-height:1.45;margin-top:6px;">${extraLines.map((x) => `• ${esc(x)}`).join('<br>')}</div>` : ''}
+          <div class="taxi-read" style="color:rgba(255,255,255,.78);">참고 성분·일반약: ${esc(symObj.otc)}<br><small>※ 반드시 현지 약사 상담·복용량 확인 후 복용하세요.</small></div>
+        </div>
+      `;
+    };
+
+    const bind = () => {
+      $('#modalBody').querySelectorAll('[data-sostab]').forEach((b) => {
+        b.onclick = () => { tab = b.dataset.sostab; $('#modalBody').innerHTML = renderBody(); bind(); };
+      });
+      $('#modalBody').querySelectorAll('[data-sos-route]').forEach((b) => {
+        b.onclick = () => { route = b.dataset.sosRoute; $('#modalBody').innerHTML = renderBody(); bind(); };
+      });
+      $('#modalBody').querySelectorAll('[data-sos-delay]').forEach((b) => {
+        b.onclick = () => { delay = b.dataset.sosDelay; $('#modalBody').innerHTML = renderBody(); bind(); };
+      });
+      $('#modalBody').querySelectorAll('[data-sos-cause]').forEach((b) => {
+        b.onclick = () => { cause = b.dataset.sosCause; $('#modalBody').innerHTML = renderBody(); bind(); };
+      });
+      $('#modalBody').querySelectorAll('[data-pcc]').forEach((b) => {
+        b.onclick = () => { pCc = b.dataset.pcc; $('#modalBody').innerHTML = renderBody(); bind(); };
+      });
+      $('#modalBody').querySelectorAll('[data-psym]').forEach((b) => {
+        b.onclick = () => { pSym = b.dataset.psym; $('#modalBody').innerHTML = renderBody(); bind(); };
+      });
+      $('#modalBody').querySelectorAll('[data-pflag]').forEach((b) => {
+        b.onclick = () => { pFlags[b.dataset.pflag] = !pFlags[b.dataset.pflag]; $('#modalBody').innerHTML = renderBody(); bind(); };
+      });
+      const cp1 = $('#btnCopySosEng');
+      if (cp1) {
+        cp1.onclick = () => {
+          const eng = evaluateFlightClaim({ route, delay, cause }).eng;
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(eng).then(() => showToast('영문 문구를 복사했습니다')).catch(() => {});
+        };
+      }
+      const cp2 = $('#btnCopyPirEng');
+      if (cp2) {
+        cp2.onclick = () => {
+          const pir = 'My checked baggage is missing / damaged. Please file a Property Irregularity Report (PIR) immediately and give me the reference number and copy.';
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(pir).then(() => showToast('PIR 요청 문구를 복사했습니다')).catch(() => {});
+        };
+      }
+    };
+
+    openModal('🛡️ 3초 돌발 리스크 블랙박스 (오프라인)', renderBody());
     bind();
   }
 
@@ -17066,7 +18189,7 @@
   renderFxTicker();
   renderAll();
   fetchLiveFx();
-  if (!(location.hash || '').startsWith('#share=')) {
+  if (!(location.hash || '').startsWith('#share=') && !(location.hash || '').startsWith('#match=')) {
     try {
       if (sessionStorage.getItem('tg_ob_done') !== '1') openOnboard('gate');
     } catch (_) { openOnboard('gate'); }
