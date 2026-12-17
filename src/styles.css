@@ -4103,3 +4103,426 @@ a { color: inherit; text-decoration: none; }
   text-overflow: ellipsis;
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ===== v7.4 Differentiator UI (TCO Receipt, Leave Scanner, Rain Plan B, Route Health, Live Now & Taxi Card) ===== */
+.home-quick-row {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+  margin-bottom: 10px;
+}
+.leave-home-cta {
+  appearance: none;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 11px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, #10b981 42%, var(--line));
+  background: color-mix(in srgb, #10b981 10%, var(--surface));
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.leave-home-cta:hover { background: color-mix(in srgb, #10b981 18%, var(--surface)); }
+
+/* Live Now Home Banner */
+.now-home-banner {
+  margin-bottom: 10px;
+  padding: 11px 12px;
+  border-radius: 15px;
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #0f766e 100%);
+  color: #fff;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.26);
+}
+.now-hb-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.now-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 900;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.25);
+  border: 1px solid rgba(52, 211, 153, 0.55);
+  color: #a7f3d0;
+}
+.now-live-pill i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #34d399;
+  display: inline-block;
+}
+.now-hb-mid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* All-in TCO True Receipt */
+.tco-wrap { margin-top: 10px; }
+.tco-trigger {
+  appearance: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px dashed var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 11.2px;
+  cursor: pointer;
+  text-align: left;
+}
+.tco-box {
+  margin-top: 8px;
+  padding: 11px 11px 10px;
+  border-radius: 12px;
+  border: 1.5px dashed var(--line-strong);
+  background: var(--surface);
+}
+.tco-hd {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed var(--line);
+}
+.tco-kicker {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.tco-title {
+  font-size: 12.5px;
+  color: var(--ink-2);
+  margin-top: 2px;
+}
+.tco-title strong {
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--brand);
+}
+.tco-save-pill {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.16);
+  color: #059669;
+  white-space: nowrap;
+}
+:root[data-theme="dark"] .tco-save-pill { color: #34d399; }
+.tco-add-pill {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+  white-space: nowrap;
+}
+:root[data-theme="dark"] .tco-add-pill { color: #fbbf24; }
+.tco-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 8px 0;
+}
+.tco-toggle {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  border-radius: 999px;
+  padding: 4px 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tco-toggle.on {
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.15);
+  color: #059669;
+  font-weight: 800;
+}
+:root[data-theme="dark"] .tco-toggle.on { color: #34d399; }
+.tco-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tco-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.2px;
+  padding: 4px 0;
+  border-bottom: 1px dotted var(--line);
+}
+.tco-row:last-child { border-bottom: 0; }
+.tco-row.is-saved { opacity: 0.72; }
+.tco-row-nm { font-weight: 700; color: var(--ink); }
+.tco-row-sub { font-size: 9.8px; color: var(--muted); margin-top: 1px; }
+.tco-row-amt { font-weight: 800; white-space: nowrap; color: var(--ink); font-size: 11.5px; }
+.tco-row.is-saved .tco-row-amt s { color: var(--muted); font-weight: 500; margin-right: 3px; }
+.tco-row.is-saved .tco-row-amt b { color: #10b981; }
+.tco-tag {
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 800;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--surface-pill);
+  color: var(--muted);
+  margin-left: 3px;
+}
+.tco-foot {
+  margin-top: 6px;
+  font-size: 9.5px;
+  color: var(--muted);
+  line-height: 1.38;
+}
+
+/* Rain Plan B Banner */
+.rain-b-banner {
+  margin-top: 7px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.8px;
+}
+.rain-b-banner.is-alert {
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.14), rgba(14, 165, 233, 0.16));
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: var(--ink);
+}
+.rain-b-banner.is-active {
+  background: linear-gradient(135deg, #0369a1, #2563eb);
+  color: #fff;
+}
+
+/* Route Health Bar */
+.route-health-bar {
+  margin-top: 7px;
+  margin-bottom: 4px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.route-health-bar.is-hard {
+  border-color: rgba(244, 63, 94, 0.42);
+  background: color-mix(in srgb, #f43f5e 6%, var(--surface-2));
+}
+.rh-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+  flex: 1;
+}
+.rh-badge {
+  font-size: 10.5px;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+.rh-txt {
+  font-size: 11px;
+  color: var(--ink-2);
+  line-height: 1.35;
+}
+
+/* Leave Leverage Scanner Modal */
+.leave-sec-hd {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+.leave-sec-hd span { font-size: 10.5px; color: var(--muted); }
+.leave-list { display: flex; flex-direction: column; gap: 7px; }
+.leave-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.leave-card.is-gem {
+  border-color: rgba(16, 185, 129, 0.5);
+  background: color-mix(in srgb, #10b981 7%, var(--surface-2));
+}
+.leave-card.is-warn {
+  border-color: rgba(245, 158, 11, 0.45);
+}
+.leave-matrix {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.lv-mat-cell {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  border-radius: 10px;
+  padding: 7px 6px;
+  text-align: center;
+  cursor: pointer;
+  color: var(--ink);
+}
+.lv-mat-cell.is-base { border-color: var(--brand); background: var(--brand-soft); }
+.lv-mat-cell.is-save { border-color: rgba(16, 185, 129, 0.55); background: color-mix(in srgb, #10b981 8%, var(--surface-2)); }
+.lv-mat-lbl { font-size: 10px; font-weight: 800; color: var(--ink-2); }
+.lv-mat-dt { font-size: 9.5px; color: var(--muted); margin-top: 1px; }
+.lv-mat-px { font-size: 12.5px; font-weight: 900; margin-top: 3px; }
+.lv-mat-diff { font-size: 10px; font-weight: 800; margin-top: 1px; color: var(--muted); }
+.lv-mat-diff.down { color: #10b981; }
+.lv-mat-diff.up { color: #f43f5e; }
+
+/* Taxi Driver Fullscreen-style Card */
+.taxi-screen {
+  padding: 20px 14px;
+  border-radius: 16px;
+  background: #0f172a;
+  color: #fff;
+  text-align: center;
+  border: 2px solid #f59e0b;
+}
+.taxi-lang-badge {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.22);
+  color: #fde68a;
+  margin-bottom: 10px;
+}
+.taxi-phrase {
+  font-size: 18px;
+  font-weight: 800;
+  color: #fbbf24;
+  line-height: 1.35;
+}
+.taxi-dest {
+  font-size: 25px;
+  font-weight: 900;
+  line-height: 1.25;
+  margin: 12px 0 8px;
+  word-break: keep-all;
+  color: #fff;
+}
+.taxi-sub-kr {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.8);
+  margin-top: 6px;
+}
+.taxi-read {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.65);
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.2);
+}
+
+/* Live Now Companion Modal */
+.now-meta-strip {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 10.8px;
+  font-weight: 700;
+  color: var(--muted);
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: var(--surface-2);
+}
+.now-next-card {
+  padding: 12px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--brand-soft), var(--surface-2));
+  border: 1.5px solid color-mix(in srgb, var(--brand) 40%, var(--line));
+}
+.now-next-card.is-done { text-align: center; padding: 18px; }
+.now-next-kicker { font-size: 10.5px; font-weight: 900; color: var(--brand); }
+.now-next-title { font-size: 16px; font-weight: 900; color: var(--ink); margin-top: 3px; line-height: 1.25; }
+.now-next-note { font-size: 11.5px; color: var(--muted); margin-top: 3px; line-height: 1.4; }
+.now-next-tr {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 11.2px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.now-next-acts {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.now-quick-pay {
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.now-list {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.now-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.now-row.is-done { opacity: 0.55; text-decoration: line-through; }
