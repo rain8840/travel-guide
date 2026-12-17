@@ -2515,6 +2515,111 @@ a { color: inherit; text-decoration: none; }
 .sec-fold-body > .sec-head:first-child { margin-top: 6px; }
 .sec-fold-body > .value-panel { margin: 6px 0 0; border-radius: 13px; }
 .sec-fold-body > .fest-banner { margin-top: 6px; }
+/* Witty Spotlight Hero Fold-Banners (Weather TOP 3 & Popular 13 Cities) */
+.sec-fold.is-hero { border: 0; box-shadow: 0 7px 20px rgba(15, 23, 42, 0.16); }
+.sec-fold.is-hero .sec-fold-btn {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding: 12px 14px;
+  color: #fff;
+}
+.sec-fold.is-hero.hero-weather .sec-fold-btn {
+  background: linear-gradient(135deg, #065f46 0%, #0d9488 52%, #0284c7 100%);
+}
+.sec-fold.is-hero.hero-all .sec-fold-btn {
+  background: linear-gradient(135deg, #312e81 0%, #6d28d9 54%, #be185d 100%);
+}
+.sec-fold.is-hero .sec-fold-btn::after {
+  content: '';
+  position: absolute;
+  inset: -45% -18% auto auto;
+  width: 170px;
+  height: 170px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.sec-fold.is-hero.hero-weather .sec-fold-btn::after {
+  background: radial-gradient(circle, rgba(253, 224, 71, 0.36), transparent 70%);
+}
+.sec-fold.is-hero.hero-all .sec-fold-btn::after {
+  background: radial-gradient(circle, rgba(244, 114, 182, 0.32), transparent 70%);
+}
+.sfh-wm {
+  position: absolute;
+  right: 10px;
+  bottom: -8px;
+  font-size: 44px;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  color: rgba(255, 255, 255, 0.09);
+  pointer-events: none;
+  line-height: 1;
+}
+.sfh-top {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sfh-kicker {
+  font-size: 9.8px;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  color: #fde68a;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sfh-right { display: flex; align-items: center; gap: 6px; flex: none; }
+.sfh-pill {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  backdrop-filter: blur(4px);
+  white-space: nowrap;
+}
+.sfh-chev { font-size: 10.5px; color: rgba(255, 255, 255, 0.85); transition: transform 0.18s; }
+.sec-fold.is-hero.open .sfh-chev { transform: rotate(180deg); color: #fff; }
+.sfh-title {
+  position: relative;
+  z-index: 1;
+  font-size: 15.5px;
+  font-weight: 900;
+  line-height: 1.24;
+  letter-spacing: -0.02em;
+  color: #fff;
+  word-break: keep-all;
+}
+.sfh-wit {
+  position: relative;
+  z-index: 1;
+  font-size: 11.4px;
+  font-weight: 600;
+  line-height: 1.36;
+  color: rgba(255, 255, 255, 0.94);
+  word-break: keep-all;
+}
+.sfh-sub {
+  position: relative;
+  z-index: 1;
+  font-size: 10.4px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.82);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .quick-trip-bar {
   display: flex;
   flex-direction: column;
@@ -3871,7 +3976,7 @@ a { color: inherit; text-decoration: none; }
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>
             </span>
             <span class="brand-name">여행 길잡이</span>
-            <span style="font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:999px;background:var(--brand-soft);color:var(--brand);">v6.2</span>
+            <span style="font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:999px;background:var(--brand-soft);color:var(--brand);">v6.3</span>
           </button>
           <div class="brand-actions">
             <button class="icon-btn" id="btnSavedQuick" type="button" title="찜한 여행지" aria-label="찜한 여행지">
@@ -9229,6 +9334,23 @@ a { color: inherit; text-decoration: none; }
     };
   }
 
+  function fmtRecBudgetBadge(bun, checking = false) {
+    if (!bun || !bun.hasFlight || !bun.totalWithFoodPerPax) return '';
+    if (checking && !bun.isExactDate) return `⏳ ${bun.winMd} 확인 중…`;
+    if (bun.allSoldOut) return `매진 다수 · 참고 ${fmtMan(bun.totalWithFoodPerPax)}원`;
+    if (bun.isExactDate) return `💰 ${bun.nights}박 1인 약 ${fmtMan(bun.totalWithFoodPerPax)}원 (${bun.winMd})`;
+    return `💰 ${bun.nights}박 1인 참고 ${fmtMan(bun.totalWithFoodPerPax)}원 (${bun.sampleWinMd || '표본'})`;
+  }
+
+  function getOvsWeatherBanner(moNum) {
+    if (moNum === 12) return { ico: '☀️', title: '12월, 롱패딩 벗어던질 TOP 3', wit: '“한국은 영하인데 여긴 반팔! 연말 눈치게임 이기는 햇살 맛집”' };
+    if (moNum === 1) return { ico: '☀️', title: '1월, 추위 피해 도망갈 TOP 3', wit: '“새해 첫 사치는 따뜻한 바람. 지금 제일 잘나가는 피한지 3곳”' };
+    if (moNum === 2) return { ico: '☀️', title: '2월, 봄을 먼저 훔쳐올 TOP 3', wit: '“꽃샘추위? 그런 거 모릅니다. 겨울 끝자락 햇살 충전 코스”' };
+    if (moNum >= 3 && moNum <= 5) return { ico: '🌤️', title: `${moNum}월, 걷기만 해도 화보 TOP 3`, wit: '“우산은 두고 선글라스만. 1년 중 제일 쾌적한 갓벽 날씨”' };
+    if (moNum >= 6 && moNum <= 8) return { ico: '🌊', title: `${moNum}월, 장마 피해 떠날 TOP 3`, wit: '“습도 탈출! 파란 하늘 보장하는 여름 햇살 라인업”' };
+    return { ico: '🍂', title: `${moNum}월, 바람이 다 해주는 TOP 3`, wit: '“덥지도 춥지도 않은 황금 기온. 지금 안 가면 손해인 3곳”' };
+  }
+
   function fmtNo1Budget(tp, id, bun, checking = false) {
     const isDom = tp === 'dom';
     const tot = isDom ? bun.totalAllInPerPax : bun.totalWithFoodPerPax;
@@ -9299,6 +9421,10 @@ a { color: inherit; text-decoration: none; }
         const f = fmtSimpleDomBudget(bun, checking);
         if (pEl) { pEl.textContent = f.priceText; pEl.className = role === 'card' ? `price-main ${f.priceCls}` : (f.priceCls === 'coral' ? '' : f.priceCls); }
         if (sEl) sEl.textContent = f.subText;
+      } else if (role === 'rec') {
+        const txt = fmtRecBudgetBadge(bun, checking);
+        el.textContent = txt;
+        el.style.display = txt ? '' : 'none';
       }
     }
   }
@@ -10475,8 +10601,28 @@ a { color: inherit; text-decoration: none; }
     };
   }
 
-  function foldBanner(key, { color = '#2563eb', icon = '✨', title = '', sub = '', pill = '', body = '' }) {
+  function foldBanner(key, { color = '#2563eb', icon = '✨', title = '', sub = '', pill = '', body = '', hero = null }) {
     const isOpen = !!(S.openFolds && S.openFolds[key]);
+    if (hero) {
+      return `
+        <section class="sec-fold is-hero ${esc(hero.cls || '')} ${isOpen ? 'open' : ''}">
+          <button class="sec-fold-btn" type="button" data-fold="${esc(key)}" aria-expanded="${isOpen ? 'true' : 'false'}">
+            ${hero.wm ? `<span class="sfh-wm" aria-hidden="true">${esc(hero.wm)}</span>` : ''}
+            <div class="sfh-top">
+              <span class="sfh-kicker">${esc(hero.kicker || '')}</span>
+              <span class="sfh-right">
+                ${pill ? `<span class="sfh-pill">${esc(pill)}</span>` : ''}
+                <span class="sfh-chev">▼</span>
+              </span>
+            </div>
+            <div class="sfh-title">${esc(title)}</div>
+            ${hero.wit ? `<div class="sfh-wit">${esc(hero.wit)}</div>` : ''}
+            ${sub ? `<div class="sfh-sub" data-fold-sub="${esc(key)}">${esc(sub)}</div>` : ''}
+          </button>
+          ${isOpen ? `<div class="sec-fold-body">${body}</div>` : ''}
+        </section>
+      `;
+    }
     return `
       <section class="sec-fold ${isOpen ? 'open' : ''}" style="--fold-c:${esc(color)};">
         <button class="sec-fold-btn" type="button" data-fold="${esc(key)}" aria-expanded="${isOpen ? 'true' : 'false'}">
@@ -10687,11 +10833,8 @@ a { color: inherit; text-decoration: none; }
     }
 
     const recSection = `
-      <div class="sec-head">
-        <div>
-          <h2 class="sec-title">☀ ${fmtMonthKo(S.month)} 날씨 좋은 추천 나라 TOP 3</h2>
-          <p class="sec-sub">평년 최고 18~34℃ · 강수량 150mm 이하 도시 중 왕복 운임 낮은 순</p>
-        </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin:6px 2px 8px;flex-wrap:wrap;">
+        <span class="sec-sub" style="margin:0;font-size:11px;">평년 최고 <strong>18~34℃</strong> · 강수량 150mm 이하 · 왕복 운임 낮은 순</span>
       </div>
       ${recs.length ? `
         <div class="h-scroll">
@@ -10725,7 +10868,8 @@ a { color: inherit; text-decoration: none; }
                     <span class="badge good">☀ 여행 최적</span>
                     ${(() => {
                       const rb = bundleByCode.get(r.code);
-                      return (rb && rb.totalWithFoodPerPax) ? `<span class="badge brand">💰 ${S.nights}박 1인 약 ${fmtMan(rb.totalWithFoodPerPax)}원 (식비보통)</span>` : '';
+                      const txt = fmtRecBudgetBadge(rb, false);
+                      return txt ? `<span class="badge brand" data-budget-city="ovs:${r.code}" data-budget-role="rec">${esc(txt)}</span>` : '';
                     })()}
                     <span class="badge">${esc((r.climate.tip.split('·')[1] || r.climate.tip).trim())}</span>
                   </div>
@@ -10747,10 +10891,11 @@ a { color: inherit; text-decoration: none; }
       </div>
     `;
 
+    const minFareCity = cities.filter((x) => x.fare && x.fare.picked > 0).sort((a, b) => a.fare.picked - b.fare.picked)[0] || null;
     const allCitiesSection = `
-      <div style="margin-top:14px;">
+      <div style="margin-top:10px;">
         <button class="btn full" id="btnToggleMoreOvs" type="button" style="justify-content:space-between;padding:0 14px;">
-          <span>🌏 해외 ${cities.length}개 도시 전체 (${S.ovsShowAll ? '접기' : '정렬·비교 보기'})</span>
+          <span>🌏 ${cities.length}개 도시 한눈에 비교 (${S.ovsShowAll ? '접기' : (minFareCity ? `${fmtMonthKo(S.month)} 최저 ${fmtMan(minFareCity.fare.picked)}~` : '정렬·비교 보기')})</span>
           <span>${S.ovsShowAll ? '▲' : '▼'}</span>
         </button>
         ${S.ovsShowAll ? `
@@ -10846,20 +10991,34 @@ a { color: inherit; text-decoration: none; }
       pill: `TOP ${Math.min(5, rankedBundles.length)}`,
       body: valueSection.replace(/<div class="value-inputs">[\s\S]*?<\/div>\s*/,''),
     });
+    const ovsMoNumForBanner = Number(S.month.split('-')[1]) || 12;
+    const wxBan = getOvsWeatherBanner(ovsMoNumForBanner);
+    const idealCnt = cities.filter((x) => x.climate && x.climate.ideal).length;
+    const popSub = POPULAR_COUNTRIES.map((p) => `${p.flag}${p.country}${p.rank === 1 ? ' 38.7%' : ''}`).join(' · ');
     const recFold = foldBanner('ovsRec', {
-      color: '#10b981',
-      icon: '☀️',
-      title: `${fmtMonthKo(S.month)} 날씨 좋은 추천 TOP 3`,
-      sub: recs.length ? recs.map((r, i) => `${i + 1}위 ${r.city.name}`).join(' · ') + ' (18~34℃)' : '조건별 추천 나라',
-      pill: `${recs.length}곳`,
+      title: `${wxBan.ico} ${wxBan.title}`,
+      sub: recs.length
+        ? recs.map((r, i) => `${i + 1}위 ${r.city.name} ${r.climate.tmax}°`).join(' · ')
+        : `${fmtMonthKo(S.month)} 조건에 맞는 운임 수집 도시 없음`,
+      pill: recs.length ? `TOP ${recs.length}` : '0곳',
+      hero: {
+        cls: 'hero-weather',
+        wm: 'SUN',
+        kicker: `☀ WEATHER PICK · ${fmtMonthKo(S.month)} · 쾌적 ${idealCnt}/${cities.length}`,
+        wit: wxBan.wit,
+      },
       body: recSection,
     });
     const allFold = foldBanner('ovsAll', {
-      color: '#8b5cf6',
-      icon: '🌏',
-      title: `인기 국가 · 해외 ${cities.length}개 도시 전체`,
-      sub: '🇯🇵 일본 38.7% · 🇨🇳 중국 · 🇻🇳 베트남 외 정렬·비교',
+      title: `🌏 한국인 여권이 향하는 곳 · ${cities.length}도시`,
+      sub: popSub + (minFareCity ? ` · 최저 ${minFareCity.city.name} ${fmtMan(minFareCity.fare.picked)}~` : ''),
       pill: `${cities.length}도시`,
+      hero: {
+        cls: 'hero-all',
+        wm: 'WORLD',
+        kicker: `🏆 HOT RANK · ${cities.length} CITIES · ${fmtMonthKo(S.month)}`,
+        wit: `“남들 가는 데엔 다 이유가 있다 · 인기 순위부터 ${fmtMonthKo(S.month)} 최저가까지”`,
+      },
       body: popSection + allCitiesSection,
     });
     const OVS_SEASONS_LIST = [
@@ -12836,7 +12995,7 @@ a { color: inherit; text-decoration: none; }
         <h2 class="sec-title">📊 데이터 출처 및 수집 시각</h2>
       </div>
       <div class="notice">
-        <div><strong>앱 버전:</strong> v6.2 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
+        <div><strong>앱 버전:</strong> v6.3 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
         <div style="margin-top:4px;"><strong>원칙:</strong> 검증·수집된 가격과 공시 통계만 표시하며, 미수집 항목은 추정·보간하지 않고 '가격 미확인'으로 표기합니다.</div>
         <div style="margin-top:6px;">
           • <strong>데이터 수집 시각:</strong> ${esc(D.meta?.at || '확인 불가')} ${liveApplied ? '(live.js 최신 자동갱신 적용됨)' : '(내장 검증 데이터 기준)'}<br>
@@ -18120,7 +18279,7 @@ a { color: inherit; text-decoration: none; }
     if (WIZ.step === 'gate') {
       shell.innerHTML = `
         <div class="ob-gate-center">
-          <span class="ob-logo-pill">✈️ 여행 길잡이 <span class="badge brand" style="font-size:9.5px;">v6.2</span></span>
+          <span class="ob-logo-pill">✈️ 여행 길잡이 <span class="badge brand" style="font-size:9.5px;">v6.3</span></span>
           <h1 class="ob-h1">이번 여행,<br>어떻게 시작할까요?</h1>
           <p class="ob-sub">질문 5개만 톡톡 고르면 일정·가용 예산·테마에 딱 맞는 <strong>AI PICK TOP 3</strong>와 <strong>TOP 5</strong>를 바로 조합해 드립니다.</p>
           <div class="ob-stack" style="margin-top:8px;">

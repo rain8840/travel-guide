@@ -2497,6 +2497,111 @@ a { color: inherit; text-decoration: none; }
 .sec-fold-body > .sec-head:first-child { margin-top: 6px; }
 .sec-fold-body > .value-panel { margin: 6px 0 0; border-radius: 13px; }
 .sec-fold-body > .fest-banner { margin-top: 6px; }
+/* Witty Spotlight Hero Fold-Banners (Weather TOP 3 & Popular 13 Cities) */
+.sec-fold.is-hero { border: 0; box-shadow: 0 7px 20px rgba(15, 23, 42, 0.16); }
+.sec-fold.is-hero .sec-fold-btn {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding: 12px 14px;
+  color: #fff;
+}
+.sec-fold.is-hero.hero-weather .sec-fold-btn {
+  background: linear-gradient(135deg, #065f46 0%, #0d9488 52%, #0284c7 100%);
+}
+.sec-fold.is-hero.hero-all .sec-fold-btn {
+  background: linear-gradient(135deg, #312e81 0%, #6d28d9 54%, #be185d 100%);
+}
+.sec-fold.is-hero .sec-fold-btn::after {
+  content: '';
+  position: absolute;
+  inset: -45% -18% auto auto;
+  width: 170px;
+  height: 170px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.sec-fold.is-hero.hero-weather .sec-fold-btn::after {
+  background: radial-gradient(circle, rgba(253, 224, 71, 0.36), transparent 70%);
+}
+.sec-fold.is-hero.hero-all .sec-fold-btn::after {
+  background: radial-gradient(circle, rgba(244, 114, 182, 0.32), transparent 70%);
+}
+.sfh-wm {
+  position: absolute;
+  right: 10px;
+  bottom: -8px;
+  font-size: 44px;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  color: rgba(255, 255, 255, 0.09);
+  pointer-events: none;
+  line-height: 1;
+}
+.sfh-top {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sfh-kicker {
+  font-size: 9.8px;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  color: #fde68a;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sfh-right { display: flex; align-items: center; gap: 6px; flex: none; }
+.sfh-pill {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  backdrop-filter: blur(4px);
+  white-space: nowrap;
+}
+.sfh-chev { font-size: 10.5px; color: rgba(255, 255, 255, 0.85); transition: transform 0.18s; }
+.sec-fold.is-hero.open .sfh-chev { transform: rotate(180deg); color: #fff; }
+.sfh-title {
+  position: relative;
+  z-index: 1;
+  font-size: 15.5px;
+  font-weight: 900;
+  line-height: 1.24;
+  letter-spacing: -0.02em;
+  color: #fff;
+  word-break: keep-all;
+}
+.sfh-wit {
+  position: relative;
+  z-index: 1;
+  font-size: 11.4px;
+  font-weight: 600;
+  line-height: 1.36;
+  color: rgba(255, 255, 255, 0.94);
+  word-break: keep-all;
+}
+.sfh-sub {
+  position: relative;
+  z-index: 1;
+  font-size: 10.4px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.82);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .quick-trip-bar {
   display: flex;
   flex-direction: column;
