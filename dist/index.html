@@ -3848,7 +3848,7 @@ a { color: inherit; text-decoration: none; }
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>
             </span>
             <span class="brand-name">여행 길잡이</span>
-            <span style="font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:999px;background:var(--brand-soft);color:var(--brand);">v5.8</span>
+            <span style="font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:999px;background:var(--brand-soft);color:var(--brand);">v5.9</span>
           </button>
           <div class="brand-actions">
             <button class="icon-btn" id="btnSavedQuick" type="button" title="찜한 여행지" aria-label="찜한 여행지">
@@ -8708,7 +8708,15 @@ a { color: inherit; text-decoration: none; }
     return p ? p.rank : null;
   }
 
-  // Real-time Best-Value Cost Estimator per Overseas City (Flight + Hotel + Airport/City Transit)
+  function calcMedianPrice(arr) {
+    const s = (Array.isArray(arr) ? arr : []).map(Number).filter((v) => Number.isFinite(v) && v > 0).sort((a, b) => a - b);
+    if (!s.length) return 0;
+    const mid = Math.floor(s.length / 2);
+    const raw = (s.length % 2 === 1) ? s[mid] : ((s[mid - 1] + s[mid]) / 2);
+    return Math.round(raw / 100) * 100;
+  }
+
+  // Real-time Best-Value Cost Estimator per Overseas City (Flight + Median Stay + Airport/City Transit + Normal Food)
   function getCityValueBundle(code, ym, nights = S.nights, pax = S.pax) {
     const city = CLIMATE[code];
     const climate = getCityClimate(code, ym);
@@ -8718,18 +8726,28 @@ a { color: inherit; text-decoration: none; }
     const usdKrw = FX.rates.KRW || 1340.71;
 
     let roomPerNight = 0;
+    let minPerNight = 0;
+    let stayCount = 0;
     let stayType = 'est';
     let stayLabel = cost.stay_label || '참고 시세(추정)';
     let stayHotel = null;
 
-    if (hotels.length) {
-      const val = hotels.find((h) => h.tier === 'value') || hotels[0];
-      stayHotel = val;
-      roomPerNight = Math.round((val.min_usd * usdKrw) / 100) * 100;
+    const pricedHotels = hotels
+      .map((h) => ({ h, p: h.min_usd ? Math.round((h.min_usd * usdKrw) / 100) * 100 : 0 }))
+      .filter((x) => x.p > 0)
+      .sort((a, b) => a.p - b.p);
+    if (pricedHotels.length) {
+      const prices = pricedHotels.map((x) => x.p);
+      roomPerNight = calcMedianPrice(prices);
+      minPerNight = prices[0];
+      stayCount = prices.length;
+      stayHotel = pricedHotels.reduce((best, cur) => (Math.abs(cur.p - roomPerNight) < Math.abs(best.p - roomPerNight) ? cur : best), pricedHotels[0]).h;
       stayType = 'collected';
-      stayLabel = `${val.best_ota} 수집`;
+      stayLabel = `보통 ${fmtMan(roomPerNight)}×${nights}박 (${stayCount}곳 중앙값)`;
     } else if (cost.stay_krw) {
       roomPerNight = cost.stay_krw;
+      minPerNight = cost.stay_krw;
+      stayCount = 0;
       stayType = cost.stay_type || 'est';
       stayLabel = cost.stay_label || '3성급 참고(추정)';
     }
@@ -8756,7 +8774,7 @@ a { color: inherit; text-decoration: none; }
       code, city, climate, fare, cost, stayHotel,
       nights, days, pax, rooms,
       flightPerPax, hasFlight,
-      roomPerNight, stayPerPax, stayTotalAll, stayType, stayLabel,
+      roomPerNight, minPerNight, stayCount, stayPerPax, stayTotalAll, stayType, stayLabel,
       airportRt, dailyT, transitPerPax,
       foodPerPaxDay, foodPerPax,
       totalPerPax, totalAll, totalWithFoodPerPax, totalWithFoodAll,
@@ -9831,7 +9849,8 @@ a { color: inherit; text-decoration: none; }
                       <span style="color:#34d399;font-weight:700;">🏨${fmtMan(b.stayPerPax)}</span>
                       <span style="color:#a78bfa;font-weight:700;">🚇${fmtMan(b.transitPerPax)}</span>
                       <span style="color:#f59e0b;font-weight:700;">🍽${fmtMan(b.foodPerPax)}</span>
-                      ${b.pax > 1 ? `<span style="opacity:.75;">· ${b.pax}명 ${fmtMan(b.totalWithFoodAll)}</span>` : ''}
+                      ${b.roomPerNight > 0 ? `<span style="opacity:.78;">· 1박 ${fmtMan(b.roomPerNight)}×${b.nights}박</span>` : ''}
+                      ${b.pax > 1 ? `<span style="opacity:.75;">(${b.pax}명 ${fmtMan(b.totalWithFoodAll)})</span>` : ''}
                     </div>
                     <button class="mini-btn" data-load-bundle="${b.code}" type="button">예산+</button>
                   </div>
@@ -9847,7 +9866,7 @@ a { color: inherit; text-decoration: none; }
         ` : `<div style="font-size:12px;color:#e2e8f0;padding:8px 0;">조건에 맞는 운임 수집 도시가 없습니다. '날씨좋은곳만'을 해제해 보세요.</div>`}
 
         <div class="value-foot-note">
-          1인 기준 · 항공(수집) + 숙소(OTA최저×${S.nights}박÷${S.pax}명) + 교통(대략) + 🍽식비·보통(추정, ${S.nights + 1}일)
+          1인 기준 · 항공(수집) + 숙소(보통가·중앙값×${S.nights}박÷${S.pax}명) + 교통(대략) + 🍽식비·보통(추정, ${S.nights + 1}일)
           ${missingFareBundles.length ? ` · ${missingFareBundles.map((x) => x.city.name).join('·')} 운임미수집 제외` : ''}
         </div>
       </section>
@@ -10201,16 +10220,18 @@ a { color: inherit; text-decoration: none; }
                   const bun = getCityValueBundle(it.c, S.month, S.nights, S.pax);
                   const noFltTot = bun.stayPerPax + bun.transitPerPax + bun.foodPerPax;
                   const tot = bun.hasFlight ? bun.totalWithFoodPerPax : (noFltTot > 0 ? noFltTot : null);
-                  const brk = bun.hasFlight
-                    ? `✈${fmtMan(bun.flightPerPax)} · 🏨${fmtMan(bun.stayPerPax)}${bun.transitPerPax ? ` · 🚇${fmtMan(bun.transitPerPax)}` : ''} · 🍽${fmtMan(bun.foodPerPax)}`
-                    : `🏨${fmtMan(bun.stayPerPax)}${bun.transitPerPax ? ` · 🚇${fmtMan(bun.transitPerPax)}` : ''} · 🍽${fmtMan(bun.foodPerPax)} · 항공별도`;
+                  const stayTag = bun.roomPerNight > 0 ? `🏨${fmtMan(bun.stayPerPax)}(${fmtMan(bun.roomPerNight)}×${S.nights}박)` : `🏨${fmtMan(bun.stayPerPax)}`;
+                  const brkParts = bun.hasFlight
+                    ? [`✈${fmtMan(bun.flightPerPax)}`, stayTag, bun.transitPerPax ? `🚇${fmtMan(bun.transitPerPax)}` : '', `🍽${fmtMan(bun.foodPerPax)}`]
+                    : [stayTag, bun.transitPerPax ? `🚇${fmtMan(bun.transitPerPax)}` : '', `🍽${fmtMan(bun.foodPerPax)}`, '항공별도'];
+                  const brkHtml = brkParts.filter(Boolean).map((t) => `<span style="white-space:nowrap;">${esc(t)}</span>`).join(' · ');
                   return `
                     <button class="theme-reg-btn t-${tid}" type="button" data-open-ovs="${it.c}">
                       <span class="theme-reg-num">${idx + 1}</span>
                       <div style="min-width:0;">
                         <div style="font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ct.flag} ${esc(it.t)}</div>
                         <div style="font-size:10.8px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(it.w)}</div>
-                        ${tot ? `<div class="theme-reg-break">${esc(brk)}</div>` : ''}
+                        ${tot ? `<div class="theme-reg-break">${brkHtml}</div>` : ''}
                       </div>
                       <div style="text-align:right;flex:none;">
                         <div style="font-size:12.5px;font-weight:900;color:var(--brand);white-space:nowrap;">${tot ? `약 ${fmtWon(tot)}` : '상세'}</div>
@@ -10224,7 +10245,7 @@ a { color: inherit; text-decoration: none; }
           `;
         }).join('')}
       </div>
-      <p class="sec-sub" style="margin-top:8px;font-size:10.5px;">※ ${S.nights}박 ${S.nights + 1}일 · 성인 ${S.pax}명 기준 <strong>1인 예상 총 경비</strong> = 항공(왕복 캐시) + 숙소(가성비×${S.nights}박÷${S.pax}명) + 공항·시내 교통(${S.nights + 1}일) + 식비·보통(추정, ${S.nights + 1}일). 실제 예약 시 변동 가능.</p>
+      <p class="sec-sub" style="margin-top:8px;font-size:10.5px;">※ ${S.nights}박 ${S.nights + 1}일 · 성인 ${S.pax}명 기준 <strong>1인 예상 총 경비</strong> = 항공(왕복 캐시) + 숙소(보통가·중앙값×${S.nights}박${Math.ceil(S.pax / 2) > 1 ? `×${Math.ceil(S.pax / 2)}실` : ''}÷${S.pax}명) + 공항·시내 교통(${S.nights + 1}일) + 식비·보통(추정, ${S.nights + 1}일). 실제 예약 시 변동 가능.</p>
     `;
     const ovsThemeFold = foldBanner('ovsTheme', {
       color: '#0ea5e9',
@@ -10289,13 +10310,18 @@ a { color: inherit; text-decoration: none; }
       priced.push({ ...x, _pn: pn, _rt: rt, _exact: Boolean(yExactP) });
     }
     if (!priced.length) return { key, hasStay: false };
-    const good = priced.filter((x) => x._rt >= 8.5);
-    const pool = good.length ? good : priced;
+    const good = priced.filter((x) => x._rt >= 7.5 || x._rt === 0);
+    const pool = good.length >= 3 ? good : priced;
     pool.sort((a, b) => a._pn - b._pn || b._rt - a._rt);
-    const best = pool[0];
+    const prices = pool.map((x) => x._pn);
+    const perNight = calcMedianPrice(prices);
+    const minPerNight = prices[0];
+    const stayCount = prices.length;
+    const best = pool.reduce((cur, x) => (Math.abs(x._pn - perNight) < Math.abs(cur._pn - perNight) ? x : cur), pool[0]);
+    const stayLabel = `보통 ${fmtMan(perNight)}×${nights}박 (${stayCount}곳 중앙값)`;
     const rooms = Math.max(1, Math.ceil(pax / 2));
     const days = nights + 1;
-    const totalAll = best._pn * nights * rooms;
+    const totalAll = perNight * nights * rooms;
     const perPax = Math.round(totalAll / pax);
     const foodPerPaxDay = getFoodPerPaxDay('dom', key, 'normal');
     const foodPerPax = foodPerPaxDay * days;
@@ -10314,7 +10340,7 @@ a { color: inherit; text-decoration: none; }
     const totalAllInAll = totalAll + foodPerPax * pax + rentalTotal;
     const fests = getDomesticFestivals(key, S.month).filter((f) => FEST_2050_SET.has(f.t));
     return {
-      key, hasStay: true, best, perNight: best._pn, rooms, totalAll, perPax, nights, days, pax,
+      key, hasStay: true, best, perNight, minPerNight, stayCount, stayLabel, rooms, totalAll, perPax, nights, days, pax,
       foodPerPaxDay, foodPerPax, rentalTotal, rentalPerPax,
       totalWithFoodPerPax, totalWithFoodAll, totalAllInPerPax, totalAllInAll,
       festCount: fests.length, isGoodRating: good.length > 0,
@@ -10441,7 +10467,7 @@ a { color: inherit; text-decoration: none; }
                       <span>🏨${fmtMan(b.perPax)}</span>
                       <span style="color:#f59e0b;font-weight:700;">🍽${fmtMan(b.foodPerPax)}</span>
                       ${b.rentalPerPax ? `<span style="color:#38bdf8;font-weight:700;">🚗${fmtMan(b.rentalPerPax)}</span>` : ''}
-                      <span>· ${esc(b.best.name)}</span>
+                      <span>· 보통 ${fmtMan(b.perNight)}×${b.nights}박 (${b.stayCount}곳)</span>
                       ${b.pax > 1 ? `<span style="opacity:.75;">(${b.pax}명 ${fmtMan(b.totalAllInAll)})</span>` : ''}
                     </div>
                     <button class="mini-btn" data-load-dombundle="${esc(b.key)}" type="button">예산+</button>
@@ -10458,7 +10484,7 @@ a { color: inherit; text-decoration: none; }
         ` : `<div style="font-size:12px;color:#e2e8f0;padding:8px 0;">조건에 맞는 지역이 없습니다. '축제있는곳만'을 해제해 보세요.</div>`}
 
         <div class="value-foot-note">
-          1인 기준 · 숙소(최저×${S.nights}박÷${S.pax}명) + 🍽식비·보통(추정, 5.5만×${S.nights + 1}일) + 🚗제주 렌터카 소형 1/${S.pax} · 왕복 교통(제주 항공) 별도
+          1인 기준 · 숙소(보통가·중앙값×${S.nights}박÷${S.pax}명) + 🍽식비·보통(추정, 5.5만×${S.nights + 1}일) + 🚗제주 렌터카 소형 1/${S.pax} · 왕복 교통(제주 항공) 별도
           ${domMissing.length ? ` · ${domMissing.map((x) => x.key).join('·')} 수집가 미등록 제외` : ` · 전국 ${domRanked.length}개 지역 전원 반영`}
         </div>
       </section>
@@ -10522,8 +10548,8 @@ a { color: inherit; text-decoration: none; }
               ${regs.map((reg, rIdx) => {
                 const bun = getDomValueBundle(reg.r, S.nights, S.pax);
                 const lineTxt = (!isWinter || reg.r === '제주') ? (reg.why || WIT[reg.r] || '') : (WIT[reg.r] || reg.why || '');
-                const brk = bun.hasStay
-                  ? `🏨${fmtMan(bun.perPax)} · 🍽${fmtMan(bun.foodPerPax)}${bun.rentalPerPax ? ` · 🚗${fmtMan(bun.rentalPerPax)}` : ''} · ${reg.r === '제주' ? '항공별도' : '교통별도'}`
+                const brkHtml = bun.hasStay
+                  ? [`🏨${fmtMan(bun.perPax)}(${fmtMan(bun.perNight)}×${S.nights}박)`, `🍽${fmtMan(bun.foodPerPax)}`, bun.rentalPerPax ? `🚗${fmtMan(bun.rentalPerPax)}` : '', reg.r === '제주' ? '항공별도' : '교통별도'].filter(Boolean).map((t) => `<span style="white-space:nowrap;">${esc(t)}</span>`).join(' · ')
                   : '';
                 return `
                   <button class="theme-reg-btn t-${esc(tid)}" type="button" data-open-dom="${esc(reg.r)}">
@@ -10531,7 +10557,7 @@ a { color: inherit; text-decoration: none; }
                     <div style="min-width:0;">
                       <div style="font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(reg.title)}</div>
                       <div style="font-size:10.8px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(lineTxt)}</div>
-                      ${brk ? `<div class="theme-reg-break">${esc(brk)}</div>` : ''}
+                      ${brkHtml ? `<div class="theme-reg-break">${brkHtml}</div>` : ''}
                     </div>
                     <div style="text-align:right;flex:none;">
                       <div style="font-size:12.5px;font-weight:900;color:var(--coral);white-space:nowrap;">${bun.hasStay ? `약 ${fmtWon(bun.totalAllInPerPax)}` : '상세'}</div>
@@ -10545,7 +10571,7 @@ a { color: inherit; text-decoration: none; }
         `;
         }).join('')}
       </div>
-      <p class="sec-sub" style="margin-top:8px;font-size:10.5px;">※ ${S.nights}박 ${S.nights + 1}일 · 성인 ${S.pax}명 기준 <strong>1인 예상 총 경비</strong> = 숙소(최저×${S.nights}박÷${S.pax}명) + 식비·보통(추정, ${S.nights + 1}일) + 제주 렌터카 소형 1/${S.pax}. 출발지별 왕복 교통(제주 항공)은 별도.${!isWinter ? ` (${esc((DOM_SEASONS.meta && DOM_SEASONS.meta.note) || '예년 시즌 기준')})` : ''}</p>
+      <p class="sec-sub" style="margin-top:8px;font-size:10.5px;">※ ${S.nights}박 ${S.nights + 1}일 · 성인 ${S.pax}명 기준 <strong>1인 예상 총 경비</strong> = 숙소(보통가·중앙값×${S.nights}박${Math.ceil(S.pax / 2) > 1 ? `×${Math.ceil(S.pax / 2)}실` : ''}÷${S.pax}명) + 식비·보통(추정, ${S.nights + 1}일) + 제주 렌터카 소형 1/${S.pax}. 출발지별 왕복 교통(제주 항공)은 별도.${!isWinter ? ` (${esc((DOM_SEASONS.meta && DOM_SEASONS.meta.note) || '예년 시즌 기준')})` : ''}</p>
     `;
 
     const allDom = getAllDomesticKeys();
@@ -11862,7 +11888,7 @@ a { color: inherit; text-decoration: none; }
     const b = S.budget;
     const perPaxFlight = Number(b.flightPerPax) || 0;
     const stayTot = Number(b.stayTotal) || 0;
-    const foodTot = (Number(b.foodPerDay) || 0) * S.nights * S.pax;
+    const foodTot = (Number(b.foodPerDay) || 0) * (S.nights + 1) * S.pax;
     const transTot = Number(b.transportTotal) || 0;
     const etcTot = Number(b.etcTotal) || 0;
     const grandTotal = perPaxFlight * S.pax + stayTot + foodTot + transTot + etcTot;
@@ -11920,7 +11946,7 @@ a { color: inherit; text-decoration: none; }
             <input class="input budget-inp" data-bfield="stayTotal" type="number" min="0" step="10000" value="${stayTot}">
           </div>
           <div class="field">
-            <label>식비 1인/1일 (직접 입력)</label>
+            <label>식비 1인/1일 (×${S.nights + 1}일 · 직접 입력)</label>
             <input class="input budget-inp" data-bfield="foodPerDay" type="number" min="0" step="5000" value="${Number(b.foodPerDay) || 0}">
           </div>
           <div class="field">
@@ -12021,7 +12047,7 @@ a { color: inherit; text-decoration: none; }
         <h2 class="sec-title">📊 데이터 출처 및 수집 시각</h2>
       </div>
       <div class="notice">
-        <div><strong>앱 버전:</strong> v5.8 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
+        <div><strong>앱 버전:</strong> v5.9 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
         <div style="margin-top:4px;"><strong>원칙:</strong> 검증·수집된 가격과 공시 통계만 표시하며, 미수집 항목은 추정·보간하지 않고 '가격 미확인'으로 표기합니다.</div>
         <div style="margin-top:6px;">
           • <strong>데이터 수집 시각:</strong> ${esc(D.meta?.at || '확인 불가')} ${liveApplied ? '(live.js 최신 자동갱신 적용됨)' : '(내장 검증 데이터 기준)'}<br>
@@ -14484,12 +14510,14 @@ a { color: inherit; text-decoration: none; }
         S.budget.flightPerPax = 0;
         S.budget.flightSource = '국내 직접입력';
         S.budget.stayTotal = bun.totalAll;
-        S.budget.staySource = `여기어때 최저(${bun.best.name})`;
+        S.budget.staySource = bun.stayLabel;
+        S.budget.foodPerDay = bun.foodPerPaxDay;
+        S.budget.transportTotal = bun.rentalTotal || 0;
         S.tab = 'tools';
         S.toolsSub = 'budget';
         persist();
         renderAll();
-        showToast(`${k} ${S.nights}박 ${S.nights + 1}일 숙소 견적을 예산 계산기에 담았습니다`);
+        showToast(`${k} ${S.nights}박 ${S.nights + 1}일 보통가 견적을 예산 계산기에 담았습니다`);
       };
     });
     main.querySelectorAll('[data-load-bundle]').forEach((b) => {
@@ -14857,25 +14885,21 @@ a { color: inherit; text-decoration: none; }
         S.budget.cityKey = val;
         const [tp, key] = val.split(':');
         if (tp === 'ovs') {
-          const fs = getCityFareSummary(key, S.month);
-          S.budget.flightPerPax = fs.picked || 0;
-          S.budget.flightSource = fs.picked ? '과거 캐시 참고' : '실시간 조회';
-          const jp = (D.jp && D.jp[key] && D.jp[key].L) || [];
-          const jpMin = jp.length ? Math.min(...jp.map((x) => x.price_per_night || 9e9)) : 0;
-          if (jpMin && jpMin < 9e9) {
-            S.budget.stayTotal = jpMin * S.nights;
-            S.budget.staySource = '라쿠텐 최저×박수';
-          } else {
-            S.budget.stayTotal = 0;
-            S.budget.staySource = '미수집';
-          }
+          const bun = getCityValueBundle(key, S.month, S.nights, S.pax);
+          S.budget.flightPerPax = bun.flightPerPax || 0;
+          S.budget.flightSource = bun.hasFlight ? '과거 캐시 참고' : '실시간 조회';
+          S.budget.stayTotal = bun.stayTotalAll || 0;
+          S.budget.staySource = bun.stayTotalAll ? bun.stayLabel : '미수집';
+          S.budget.transportTotal = (bun.transitPerPax || 0) * S.pax;
+          S.budget.foodPerDay = bun.foodPerPaxDay || 0;
         } else {
+          const bun = getDomValueBundle(key, S.nights, S.pax);
           S.budget.flightPerPax = 0;
           S.budget.flightSource = '국내 직접입력';
-          const st = getDomesticStays(key);
-          const minP = st.length ? Math.min(...st.map((x) => x.price || 9e9)) : 0;
-          S.budget.stayTotal = (minP && minP < 9e9) ? minP * S.nights : 0;
-          S.budget.staySource = minP ? '여기어때 최저×박수' : '미수집';
+          S.budget.stayTotal = bun.hasStay ? bun.totalAll : 0;
+          S.budget.staySource = bun.hasStay ? bun.stayLabel : '미수집';
+          S.budget.transportTotal = bun.hasStay ? (bun.rentalTotal || 0) : 0;
+          S.budget.foodPerDay = bun.hasStay ? bun.foodPerPaxDay : getFoodPerPaxDay('dom', key, 'normal');
         }
         persist();
         renderMain();
@@ -17146,7 +17170,7 @@ a { color: inherit; text-decoration: none; }
     if (WIZ.step === 'gate') {
       shell.innerHTML = `
         <div class="ob-gate-center">
-          <span class="ob-logo-pill">✈️ 여행 길잡이 <span class="badge brand" style="font-size:9.5px;">v5.8</span></span>
+          <span class="ob-logo-pill">✈️ 여행 길잡이 <span class="badge brand" style="font-size:9.5px;">v5.9</span></span>
           <h1 class="ob-h1">이번 여행,<br>어떻게 시작할까요?</h1>
           <p class="ob-sub">질문 5개만 톡톡 고르면 예산·일정·테마에 딱 맞는 <strong>AI PICK TOP 3</strong>와 <strong>TOP 5</strong>를 바로 조합해 드립니다.</p>
           <div class="ob-stack" style="margin-top:8px;">
