@@ -180,13 +180,19 @@ def main():
     d2_def = (today + timedelta(days=6)).isoformat()
     win_def = f"{d1_def}~{d2_def}"
 
-    # Next Saturday 1-night window (so weekend pricing is visible & never confused with weekday!)
+    # Next 3 Saturday 1-night windows (so upcoming weekends open in 0ms & never mix with weekday!)
     days_to_sat = (5 - today.weekday()) % 7
     if days_to_sat == 0:
         days_to_sat = 7
-    d1_sat = (today + timedelta(days=days_to_sat)).isoformat()
-    d2_sat = (today + timedelta(days=days_to_sat + 1)).isoformat()
-    win_sat = f"{d1_sat}~{d2_sat}"
+    windows = [(win_def, d1_def, d2_def)]
+    weekend_wins = []
+    for wk in range(3):
+        ds = today + timedelta(days=days_to_sat + 7 * wk)
+        de = ds + timedelta(days=1)
+        wk_win = f"{ds.isoformat()}~{de.isoformat()}"
+        weekend_wins.append(wk_win)
+        windows.append((wk_win, ds.isoformat(), de.isoformat()))
+    win_sat = weekend_wins[0]
 
     cur = json.loads(CUR_PATH.read_text(encoding="utf-8"))
     seed = json.loads(SEED_PATH.read_text(encoding="utf-8"))
@@ -212,24 +218,28 @@ def main():
                     if aid not in targets:
                         targets[aid] = (reg, s.get("name", ""), "seed")
 
-    print(f"Verifying {len(targets)} direct Yeogi-eottae pages for {win_def} & {win_sat}...")
+    print(f"Verifying {len(targets)} direct Yeogi-eottae pages for {', '.join(w[0] for w in windows)}...")
     results = {}
     blocked_cnt = 0
 
     def work(item):
         aid, (reg, exp_name, src) = item
-        r_def = parse_yeogi_page(aid, d1_def, d2_def, 2)
-        if not r_def.get("ok"):
-            return aid, reg, exp_name, src, r_def, None
-        time.sleep(0.25)
-        r_sat = parse_yeogi_page(aid, d1_sat, d2_sat, 2)
-        return aid, reg, exp_name, src, r_def, r_sat
+        r_map = {}
+        for idx, (wkey, d1, d2) in enumerate(windows):
+            if idx > 0:
+                time.sleep(0.25)
+            rr = parse_yeogi_page(aid, d1, d2, 2)
+            r_map[wkey] = rr
+            if idx == 0 and not rr.get("ok"):
+                break
+        return aid, reg, exp_name, src, r_map
 
     with ThreadPoolExecutor(max_workers=4) as ex:
         futs = [ex.submit(work, it) for it in targets.items()]
         done = 0
         for fut in as_completed(futs):
-            aid, reg, exp_name, src, r_def, r_sat = fut.result()
+            aid, reg, exp_name, src, r_map = fut.result()
+            r_def = r_map.get(win_def) or {}
             done += 1
             if not r_def.get("ok"):
                 if r_def.get("http") in (403, 429, 503):
@@ -243,10 +253,11 @@ def main():
                 "cnt": r_def["cnt"],
                 "samples": {},
             }
-            for win, rr in ((win_def, r_def), (win_sat, r_sat)):
+            for wkey, _, _ in windows:
+                rr = r_map.get(wkey)
                 if rr and rr.get("ok"):
                     ch = rr.get("cheapest")
-                    entry["samples"][win] = {
+                    entry["samples"][wkey] = {
                         "av": rr["available"],
                         "sr": rr["saleRooms"],
                         "tr": rr["totalRooms"],
@@ -294,6 +305,7 @@ def main():
             "source": "여기어때 직접 상세페이지 (robots.txt Allow · 세금포함 · 숙박전용/대실제외)",
             "default_win": win_def,
             "weekend_win": win_sat,
+            "weekend_wins": weekend_wins,
             "verified_count": len(results),
             "total_targets": len(targets),
             "blocked_count": blocked_cnt,

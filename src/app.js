@@ -175,12 +175,15 @@
   const LIVE_FREE_EPS_LS = 'tg_live_free_eps_v1';
   const LIVE_FREE_TTL_MS = 15 * 60 * 1000;
   const VERIFY_STAY_LS = 'tg_verify_stay_v1';
-  const VERIFY_STAY_TTL_MS = 15 * 60 * 1000;
-  const VERIFY_STAY_MAX = 400;
+  const VERIFY_STAY_TTL_MS = 20 * 60 * 1000;
+  const VERIFY_STAY_MAX = 600;
   const verifyStayMem = new Map();
   const verifyStayInflight = new Map();
   let _verifyStayStoreRaw = null;
   let _verifyStayStoreObj = {};
+  let _verifyFlushTimer = null;
+  let _verifyDirty = false;
+  let _xotBundleCache = null;
   const cityMedianDone = new Map();
   const cityMedianInflight = new Map();
   let _homeBudgetGen = 0;
@@ -296,18 +299,28 @@
     const cached = getWorkerHealthCached();
     const hasCachedFree = Array.isArray(cached?.freeEndpoints) && cached.freeEndpoints.length > 0;
     const ttl = hasCachedFree ? LIVE_FREE_TTL_MS : 30 * 1000;
-    if (!force && cached && Date.now() - (cached.ts || 0) < ttl) {
+    const isFresh = Boolean(cached && Date.now() - (cached.ts || 0) < ttl);
+    if (!force && isFresh) {
       return Array.isArray(cached.freeEndpoints) ? cached.freeEndpoints : [];
     }
-    if (freeEpsInflight && !force) return freeEpsInflight;
-    freeEpsInflight = liveFetchJson(`${base}/health`, 6000)
-      .then((health) => {
-        saveWorkerHealthCache(base, health);
-        return Array.isArray(health?.freeEndpoints) ? health.freeEndpoints.map(String) : [];
-      })
-      .catch(() => (Array.isArray(cached?.freeEndpoints) ? cached.freeEndpoints : []))
-      .finally(() => { freeEpsInflight = null; });
-    return freeEpsInflight;
+    const startRefresh = () => {
+      if (freeEpsInflight && !force) return freeEpsInflight;
+      freeEpsInflight = liveFetchJson(`${base}/health`, 6000)
+        .then((health) => {
+          saveWorkerHealthCache(base, health);
+          return Array.isArray(health?.freeEndpoints) ? health.freeEndpoints.map(String) : [];
+        })
+        .catch(() => (Array.isArray(cached?.freeEndpoints) ? cached.freeEndpoints : []))
+        .finally(() => { freeEpsInflight = null; });
+      return freeEpsInflight;
+    };
+    const isDefaultProxy = base === normProxyUrl(DEFAULT_LIVE_PROXY);
+    if (!force && isDefaultProxy) {
+      // Stale-while-revalidate for known v3.0 default Worker: avoid 0.5s serial /health stall before first stay fetch
+      startRefresh();
+      return hasCachedFree ? cached.freeEndpoints : ['xotelo', 'yeogi'];
+    }
+    return startRefresh();
   }
   function bumpLiveDaily() {
     const d = getLiveDaily();
@@ -1254,12 +1267,12 @@
     }
     return null;
   }
-  function setVerifyStayCached(key, data) {
-    const entry = { ts: Date.now(), data };
-    verifyStayMem.set(key, entry);
+  function flushVerifyStayStore() {
+    if (_verifyFlushTimer) { clearTimeout(_verifyFlushTimer); _verifyFlushTimer = null; }
+    if (!_verifyDirty) return;
+    _verifyDirty = false;
     try {
-      const st = { ...readVerifyStayStore() };
-      st[key] = entry;
+      const st = _verifyStayStoreObj || {};
       const ks = Object.keys(st);
       if (ks.length > VERIFY_STAY_MAX) {
         ks.sort((a, b) => (st[a]?.ts || 0) - (st[b]?.ts || 0));
@@ -1268,8 +1281,19 @@
       const raw = JSON.stringify(st);
       localStorage.setItem(VERIFY_STAY_LS, raw);
       _verifyStayStoreRaw = raw;
-      _verifyStayStoreObj = st;
     } catch (_) {}
+  }
+  if (typeof window !== 'undefined') {
+    window.addEventListener('pagehide', flushVerifyStayStore);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushVerifyStayStore(); });
+  }
+  function setVerifyStayCached(key, data) {
+    const entry = { ts: Date.now(), data };
+    verifyStayMem.set(key, entry);
+    if (!_verifyDirty) _verifyStayStoreObj = { ...readVerifyStayStore() };
+    _verifyStayStoreObj[key] = entry;
+    _verifyDirty = true;
+    if (!_verifyFlushTimer) _verifyFlushTimer = setTimeout(flushVerifyStayStore, 250);
   }
   async function fetchFreeYeogi(id, d1, d2, pax) {
     const base = getLiveProxyUrl();
@@ -1281,27 +1305,127 @@
       return { ok: true, blocked: true, available: null, httpStatus: 0 };
     }
   }
-  async function fetchFreeXotelo(key, d1, d2) {
+  async function fetchFreeXotelo(key, d1, d2, timeoutMs = 12000) {
     const base = getLiveProxyUrl();
     if (!base || !/^g\d+-d\d+$/.test(String(key || ''))) return null;
     try {
-      return await liveFetchJson(`${base}/xotelo?key=${encodeURIComponent(key)}&d1=${d1}&d2=${d2}`, 12000);
+      return await liveFetchJson(`${base}/xotelo?key=${encodeURIComponent(key)}&d1=${d1}&d2=${d2}`, timeoutMs);
     } catch (_) {
       return { ok: true, blocked: true, available: null, httpStatus: 0, rates: [] };
     }
   }
-  async function verifyOneStaySpan({ yeogiId = '', hotelKey = '', d1, d2, pax = 2, freeEps = [], allowBundled = true, fastYeogiFirst = false }) {
+  function getXoteloBundledSample(hkey, d1, d2) {
+    if (!hkey || !d1 || !d2) return null;
+    if (!_xotBundleCache) {
+      const domMap = new Map();
+      const domMeta = DOM_LIVE.meta || {};
+      const domWin = (domMeta.chk_in && domMeta.chk_out) ? `${domMeta.chk_in}~${domMeta.chk_out}` : '';
+      const domDate = String(domMeta.collected_at || '').slice(0, 10);
+      for (const [k, rec] of Object.entries(DOM_LIVE.by_key || {})) {
+        if (rec && (Array.isArray(rec.otas) || rec.min_usd > 0)) domMap.set(k, rec);
+      }
+      for (const lst of Object.values(DOM_LIVE.themed_extra || {})) {
+        for (const h of (Array.isArray(lst) ? lst : [])) {
+          if (h && h.key && h.min_usd > 0 && !domMap.has(h.key)) {
+            domMap.set(h.key, { min_usd: h.min_usd, best_ota: h.ota || 'OTA', otas: [{ ota: h.ota || 'OTA', usd: h.min_usd }] });
+          }
+        }
+      }
+      const ovsMap = new Map();
+      const ovsMeta = OVS_HOTELS_META || {};
+      const ovsWin = (ovsMeta.chk_in && ovsMeta.chk_out) ? `${ovsMeta.chk_in}~${ovsMeta.chk_out}` : '';
+      const ovsDate = String(ovsMeta.collected_at || '').slice(0, 10);
+      for (const lst of Object.values(OVS_HOTELS || {})) {
+        for (const h of (Array.isArray(lst) ? lst : [])) {
+          if (h && h.key && (Array.isArray(h.otas) || h.min_usd > 0) && !ovsMap.has(h.key)) {
+            ovsMap.set(h.key, h);
+          }
+        }
+      }
+      _xotBundleCache = { domMap, domWin, domDate, ovsMap, ovsWin, ovsDate };
+    }
+    const today = getTodayKstStr();
+    const win = `${d1}~${d2}`;
+    let rec = null;
+    if (_xotBundleCache.domWin === win && _xotBundleCache.domDate === today) rec = _xotBundleCache.domMap.get(hkey) || null;
+    if (!rec && _xotBundleCache.ovsWin === win && _xotBundleCache.ovsDate === today) rec = _xotBundleCache.ovsMap.get(hkey) || null;
+    if (!rec) return null;
+    const rawOtas = Array.isArray(rec.otas) && rec.otas.length ? rec.otas : (rec.min_usd > 0 ? [{ ota: rec.best_ota || 'OTA', usd: rec.min_usd }] : []);
+    const rates = rawOtas.filter((r) => r && r.ota && Number(r.usd) > 0).map((r) => ({ ota: r.ota, code: r.code || '', usd: Number(r.usd), taxUsd: Number(r.taxUsd) || 0 }));
+    if (!rates.length) return null;
+    return { ok: true, fromBundle: true, key: hkey, d1, d2, available: true, rates };
+  }
+  function composeVerifyResult(yRes, xRes, { d1, d2, nights, pax, usdKrw, partial = false }) {
+    const otas = [];
+    if (yRes && !yRes.blocked && yRes.available === true && yRes.cheapest?.eff > 0) {
+      otas.push({
+        ota: '여기어때',
+        krw: Number(yRes.cheapest.eff),
+        saleKrw: Number(yRes.cheapest.sale) || Number(yRes.cheapest.eff),
+        totKrw: Number(yRes.cheapest.tot) || Number(yRes.cheapest.eff) * nights,
+        taxIncl: true,
+        direct: true,
+        url: safeHttpUrl(yRes.url),
+        room: yRes.cheapest.room || '',
+        remain: yRes.cheapest.remain || '',
+        cancel: yRes.cheapest.cancel || '',
+      });
+    }
+    if (xRes && !xRes.blocked && Array.isArray(xRes.rates)) {
+      for (const r of xRes.rates) {
+        const usd = Number(r.usd) || 0;
+        const krw = usd > 0 ? Math.round((usd * usdKrw) / 100) * 100 : 0;
+        if (r.ota && krw > 0) {
+          otas.push({
+            ota: String(r.ota),
+            code: String(r.code || ''),
+            krw,
+            usd,
+            taxUsd: Number(r.taxUsd) || 0,
+            totKrw: krw * nights,
+            taxIncl: false,
+            direct: false,
+            url: '',
+          });
+        }
+      }
+    }
+    otas.sort((a, b) => a.krw - b.krw);
+    const states = [];
+    if (yRes && !yRes.blocked && typeof yRes.available === 'boolean') states.push(yRes.available);
+    if (xRes && !xRes.blocked && typeof xRes.available === 'boolean') states.push(xRes.available);
+    let available = null;
+    if (states.some((v) => v === true)) available = true;
+    else if (states.length > 0 && states.every((v) => v === false)) available = false;
+    const blocked = Boolean(available === null && ((yRes && yRes.blocked) || (xRes && xRes.blocked)));
+    return {
+      ok: true,
+      at: new Date().toISOString(),
+      d1, d2, nights, pax,
+      available,
+      blocked,
+      partial,
+      httpStatus: (yRes?.blocked ? yRes.httpStatus : (xRes?.blocked ? xRes.httpStatus : 200)),
+      yeogi: yRes,
+      xotelo: xRes,
+      otas,
+      best: otas[0] || null,
+    };
+  }
+  async function verifyOneStaySpan({ yeogiId = '', hotelKey = '', d1, d2, pax = 2, freeEps = [], allowBundled = true, fastYeogiFirst = false, onPartial = null, xotTimeoutMs = 12000 }) {
     const base = getLiveProxyUrl();
     const yid = /^\d{1,8}$/.test(String(yeogiId || '')) ? String(yeogiId) : '';
     const hkey = /^g\d+-d\d+$/.test(String(hotelKey || '')) ? String(hotelKey) : '';
     const p = Math.max(1, Math.min(6, Number(pax) || 2));
     const fullCk = `${base}|${yid}|${hkey}|${d1}|${d2}|${p}`;
-    const ck = (fastYeogiFirst && yid && hkey) ? `${fullCk}|fy` : fullCk;
+    const fyCk = (yid && hkey) ? `${fullCk}|fy` : '';
+    const ck = (fastYeogiFirst && fyCk) ? fyCk : fullCk;
     const cachedFull = getVerifyStayCached(fullCk);
     if (cachedFull) return cachedFull;
-    if (ck !== fullCk) {
-      const cachedFast = getVerifyStayCached(ck);
-      if (cachedFast) return cachedFast;
+    const cachedFast = fyCk ? getVerifyStayCached(fyCk) : null;
+    if (ck !== fullCk && cachedFast) return cachedFast;
+    if (ck === fullCk && cachedFast && cachedFast.available === true && typeof onPartial === 'function') {
+      try { onPartial({ ...cachedFast, partial: true }); } catch (_) {}
     }
     if (verifyStayInflight.has(fullCk)) return verifyStayInflight.get(fullCk);
     if (verifyStayInflight.has(ck)) return verifyStayInflight.get(ck);
@@ -1313,8 +1437,8 @@
       const canY = Boolean(yid && freeEps.includes('yeogi'));
       const canX = Boolean(hkey && freeEps.includes('xotelo'));
 
-      let yRes = null;
-      if (allowBundled && yid && !isCustomProxy) {
+      let yRes = (cachedFast && cachedFast.yeogi && !cachedFast.yeogi.blocked) ? cachedFast.yeogi : null;
+      if (!yRes && allowBundled && yid && !isCustomProxy) {
         const ys = getYeogiSample(yid, d1, d2, p);
         if (ys.exact && ys.collectedDate === getTodayKstStr()) {
           yRes = {
@@ -1336,77 +1460,43 @@
         }
       }
       let xRes = null;
+      if (allowBundled && hkey && !isCustomProxy) {
+        xRes = getXoteloBundledSample(hkey, d1, d2);
+      }
+
+      const emitYeogiPartial = (yr) => {
+        if (!yr || yr.blocked || !canX || xRes || fastYeogiFirst) return;
+        if (yr.available === true && yr.cheapest?.eff > 0) {
+          const pOut = composeVerifyResult(yr, null, { d1, d2, nights, pax: p, usdKrw, partial: true });
+          if (fyCk) setVerifyStayCached(fyCk, { ...pOut, partial: false });
+          if (typeof onPartial === 'function') { try { onPartial(pOut); } catch (_) {} }
+        } else if (yr.available === false && typeof onPartial === 'function') {
+          try { onPartial({ ok: true, available: null, checkingOtherOta: true, partial: true }); } catch (_) {}
+        }
+      };
+
       if (fastYeogiFirst && canY) {
         if (!yRes) yRes = await fetchFreeYeogi(yid, d1, d2, p);
-        if (canX && !(yRes && !yRes.blocked && yRes.available === true)) {
-          xRes = await fetchFreeXotelo(hkey, d1, d2);
+        if (canX && !xRes && !(yRes && !yRes.blocked && yRes.available === true)) {
+          xRes = await fetchFreeXotelo(hkey, d1, d2, xotTimeoutMs);
         }
       } else {
-        const [liveY, liveX] = await Promise.all([
-          (!yRes && canY) ? fetchFreeYeogi(yid, d1, d2, p) : Promise.resolve(null),
-          canX ? fetchFreeXotelo(hkey, d1, d2) : Promise.resolve(null),
-        ]);
+        if (yRes && !cachedFast && canX && !xRes) emitYeogiPartial(yRes);
+        let xDone = Boolean(xRes);
+        const yProm = (!yRes && canY)
+          ? fetchFreeYeogi(yid, d1, d2, p).then((yr) => { if (!xDone) emitYeogiPartial(yr); return yr; })
+          : Promise.resolve(null);
+        const xProm = (!xRes && canX)
+          ? fetchFreeXotelo(hkey, d1, d2, xotTimeoutMs).then((xr) => { xDone = true; return xr; })
+          : Promise.resolve(null);
+        const [liveY, liveX] = await Promise.all([yProm, xProm]);
         if (liveY) yRes = liveY;
-        xRes = liveX;
+        if (liveX) xRes = liveX;
       }
 
-      const otas = [];
-      if (yRes && !yRes.blocked && yRes.available === true && yRes.cheapest?.eff > 0) {
-        otas.push({
-          ota: '여기어때',
-          krw: Number(yRes.cheapest.eff),
-          saleKrw: Number(yRes.cheapest.sale) || Number(yRes.cheapest.eff),
-          totKrw: Number(yRes.cheapest.tot) || Number(yRes.cheapest.eff) * nights,
-          taxIncl: true,
-          direct: true,
-          url: safeHttpUrl(yRes.url),
-          room: yRes.cheapest.room || '',
-          remain: yRes.cheapest.remain || '',
-          cancel: yRes.cheapest.cancel || '',
-        });
-      }
-      if (xRes && !xRes.blocked && Array.isArray(xRes.rates)) {
-        for (const r of xRes.rates) {
-          const usd = Number(r.usd) || 0;
-          const krw = usd > 0 ? Math.round((usd * usdKrw) / 100) * 100 : 0;
-          if (r.ota && krw > 0) {
-            otas.push({
-              ota: String(r.ota),
-              code: String(r.code || ''),
-              krw,
-              usd,
-              taxUsd: Number(r.taxUsd) || 0,
-              totKrw: krw * nights,
-              taxIncl: false,
-              direct: false,
-              url: '',
-            });
-          }
-        }
-      }
-      otas.sort((a, b) => a.krw - b.krw);
-
-      const states = [];
-      if (yRes && !yRes.blocked && typeof yRes.available === 'boolean') states.push(yRes.available);
-      if (xRes && !xRes.blocked && typeof xRes.available === 'boolean') states.push(xRes.available);
-      let available = null;
-      if (states.some((v) => v === true)) available = true;
-      else if (states.length > 0 && states.every((v) => v === false)) available = false;
-
-      const blocked = Boolean(available === null && ((yRes && yRes.blocked) || (xRes && xRes.blocked)));
-      const out = {
-        ok: true,
-        at: new Date().toISOString(),
-        d1, d2, nights, pax: p,
-        available,
-        blocked,
-        httpStatus: (yRes?.blocked ? yRes.httpStatus : (xRes?.blocked ? xRes.httpStatus : 200)),
-        yeogi: yRes,
-        xotelo: xRes,
-        otas,
-        best: otas[0] || null,
-      };
-      if (!blocked || states.length > 0) setVerifyStayCached(ck, out);
+      const out = composeVerifyResult(yRes, xRes, { d1, d2, nights, pax: p, usdKrw, partial: false });
+      const hasState = (yRes && !yRes.blocked && typeof yRes.available === 'boolean') || (xRes && !xRes.blocked && typeof xRes.available === 'boolean');
+      if (!out.blocked || hasState) setVerifyStayCached(ck, out);
       return out;
     })().finally(() => { verifyStayInflight.delete(ck); });
 
@@ -1819,7 +1909,8 @@
           ? `<span class="v-strike">쿠폰전 ${fmtKrw(best.saleKrw)}</span>`
           : '';
         priceEl.className = 'place-price lp-last-px is-live';
-        priceEl.innerHTML = `<strong><span class="lp-live-tag">✓ 예약가능</span>${best.taxIncl ? '' : '약 '}${fmtKrw(best.krw)}</strong><span>1박 · ${showTax}${nights > 1 ? ` · 총 ${fmtKrw(best.totKrw)}` : ''} · ${esc(best.ota)}</span>${strike}`;
+        const cmpNote = res.partial ? ' · 타 OTA 비교 중' : '';
+        priceEl.innerHTML = `<strong><span class="lp-live-tag">✓ 예약가능</span>${best.taxIncl ? '' : '약 '}${fmtKrw(best.krw)}</strong><span>1박 · ${showTax}${nights > 1 ? ` · 총 ${fmtKrw(best.totKrw)}` : ''} · ${esc(best.ota)}${cmpNote}</span>${strike}`;
       }
       card.setAttribute('data-v-exact', '1');
       if (metaSlot) {
@@ -1983,6 +2074,20 @@
       }
     };
 
+    const splitQueue = [];
+    let splitInFlight = 0;
+    const enqueueSplit = (fn) => {
+      splitQueue.push(fn);
+      const pumpSplit = () => {
+        while (splitInFlight < 2 && splitQueue.length > 0 && isAlive()) {
+          const job = splitQueue.shift();
+          splitInFlight++;
+          Promise.resolve().then(job).catch(() => {}).finally(() => { splitInFlight--; pumpSplit(); });
+        }
+      };
+      pumpSplit();
+    };
+
     const processEntry = async (entry) => {
       if (!isAlive()) return;
       const { card, item } = entry;
@@ -1992,6 +2097,11 @@
         hotelKey: item.hotelKey,
         d1, d2, pax, freeEps,
         allowBundled: true,
+        onPartial: (pRes) => {
+          if (!isAlive() || !pRes) return;
+          if (pRes.checkingOtherOta) markPriceState(card, '⏳ 타 OTA 확인 중…', true);
+          else if (pRes.available === true) applyVerifiedResultToCard(card, item, pRes, d1, d2, pax);
+        },
       });
       if (!isAlive()) return;
       applyVerifiedResultToCard(card, item, res, d1, d2, pax);
@@ -2020,13 +2130,13 @@
         if (splitSlot) {
           splitSlot.innerHTML = `<div class="split-stay-box is-hint">🔍 ${nights}박 전 일정 매진 — 되는 날짜와 남은 일정 추천 숙소 확인 중…</div>`;
         }
-        // Run split lookup asynchronously so other cards finish verifying without waiting
-        resolveSplitStay(item, d1, d2, pax, siblings, freeEps, isAlive, paintSplit).then(paintSplit);
+        // Throttle split lookups (max 2) so remaining cards never starve behind sold-out multi-night scans
+        enqueueSplit(() => resolveSplitStay(item, d1, d2, pax, siblings, freeEps, isAlive, paintSplit).then(paintSplit));
       }
     };
 
     const pump = () => {
-      while (inFlight < 5 && queue.length > 0 && isAlive()) {
+      while (inFlight < 8 && queue.length > 0 && isAlive()) {
         const next = queue.shift();
         inFlight++;
         renderBanner();
@@ -5021,7 +5131,9 @@
     return chosen;
   }
 
-  async function hydrateCityMedian(isDom, id, d1, d2, pax, freeEps, onUpdate) {
+  async function hydrateCityMedian(isDom, id, d1, d2, pax, freeEps, opts = null) {
+    const onProgress = typeof opts === 'function' ? opts : opts?.onProgress;
+    const isAlive = (opts && typeof opts.isAlive === 'function') ? opts.isAlive : () => true;
     const base = getLiveProxyUrl();
     const p = Math.max(1, Math.min(6, Number(pax) || 2));
     const doneKey = `${base}|${isDom ? 'dom' : 'ovs'}|${id}|${d1}|${d2}|${p}`;
@@ -5032,24 +5144,48 @@
     const task = (async () => {
       const picks1 = pickMedianSampleStays(isDom, id, d1, d2, p, freeEps, 7, false);
       let anyOk = false;
+      let aborted = false;
+      let lastNotifiedCnt = collectCityStayPrices(isDom, id, d1, d2, p).exactPool.length;
+      const notifyIfReady = () => {
+        if (typeof onProgress !== 'function' || !isAlive()) return;
+        const curCnt = collectCityStayPrices(isDom, id, d1, d2, p).exactPool.length;
+        if (curCnt >= 3 && curCnt > lastNotifiedCnt) {
+          lastNotifiedCnt = curCnt;
+          try { onProgress(); } catch (_) {}
+        }
+      };
       if (picks1.length) {
-        const res1 = await runPool(picks1, 4, (st) => verifyOneStaySpan({
-          yeogiId: st.yid, hotelKey: st.hkey, d1, d2, pax: p, freeEps, allowBundled: true, fastYeogiFirst: true,
-        }));
-        if (res1.some((r) => r && typeof r.available === 'boolean')) anyOk = true;
+        await runPool(picks1, 5, async (st) => {
+          if (!isAlive()) { aborted = true; return null; }
+          const r = await verifyOneStaySpan({
+            yeogiId: st.yid, hotelKey: st.hkey, d1, d2, pax: p, freeEps,
+            allowBundled: true, fastYeogiFirst: true, xotTimeoutMs: 12000,
+          });
+          if (r && typeof r.available === 'boolean') anyOk = true;
+          notifyIfReady();
+          return r;
+        });
       }
-      const after1 = collectCityStayPrices(isDom, id, d1, d2, p);
-      if (after1.exactPool.length < 3 && after1.uncheckedVerifiable > 0) {
-        const picks2 = pickMedianSampleStays(isDom, id, d1, d2, p, freeEps, 4, true);
-        if (picks2.length) {
-          const res2 = await runPool(picks2, 4, (st) => verifyOneStaySpan({
-            yeogiId: st.yid, hotelKey: st.hkey, d1, d2, pax: p, freeEps, allowBundled: true, fastYeogiFirst: true,
-          }));
-          if (res2.some((r) => r && typeof r.available === 'boolean')) anyOk = true;
+      if (!aborted && isAlive()) {
+        const after1 = collectCityStayPrices(isDom, id, d1, d2, p);
+        if (after1.exactPool.length < 3 && after1.uncheckedVerifiable > 0) {
+          const picks2 = pickMedianSampleStays(isDom, id, d1, d2, p, freeEps, 4, true);
+          if (picks2.length) {
+            await runPool(picks2, 5, async (st) => {
+              if (!isAlive()) { aborted = true; return null; }
+              const r = await verifyOneStaySpan({
+                yeogiId: st.yid, hotelKey: st.hkey, d1, d2, pax: p, freeEps,
+                allowBundled: true, fastYeogiFirst: true, xotTimeoutMs: 12000,
+              });
+              if (r && typeof r.available === 'boolean') anyOk = true;
+              notifyIfReady();
+              return r;
+            });
+          }
         }
       }
-      if (anyOk || !picks1.length) cityMedianDone.set(doneKey, Date.now());
-      if (typeof onUpdate === 'function') onUpdate();
+      if (!aborted && (anyOk || !picks1.length)) cityMedianDone.set(doneKey, Date.now());
+      if (typeof onProgress === 'function' && isAlive()) { try { onProgress(); } catch (_) {} }
     })().finally(() => { cityMedianInflight.delete(doneKey); });
 
     cityMedianInflight.set(doneKey, task);
@@ -5249,9 +5385,10 @@
   }
 
   async function hydrateHomeBudgets(mainEl) {
-    if (!mainEl || S.tab !== 'explore') return;
+    if (!mainEl || S.tab !== 'explore' || S.detail) return;
     const gen = ++_homeBudgetGen;
-    const isAlive = () => gen === _homeBudgetGen && S.tab === 'explore' && document.body.contains(mainEl);
+    const isAlive = () => gen === _homeBudgetGen && S.tab === 'explore' && !S.detail && document.body.contains(mainEl);
+    const base = getLiveProxyUrl();
     const win = getSelectedTripWindow();
     const seen = new Set();
     const targets = [];
@@ -5267,14 +5404,14 @@
       const bun = isDom ? getDomValueBundle(id, win.nights, win.pax) : getCityValueBundle(id, win.ym, win.nights, win.pax);
       if (bun.needsLiveMedian) {
         seen.add(spec);
-        targets.push({ tp, id, isDom, hasExact: bun.isExactDate });
+        targets.push({ tp, id, isDom, hasExact: bun.isExactDate, doneKey: `${base}|${tp}|${id}|${win.d1}|${win.d2}|${win.pax}`, anyOk: false, aborted: false, lastCnt: bun.isExactDate ? bun.stayCount : 0 });
       }
     }
     if (!targets.length) return;
     for (const t of targets) {
       if (!t.hasExact) patchBudgetCityDom(mainEl, t.tp, t.id, true);
     }
-    await new Promise((r) => setTimeout(r, 150));
+    await new Promise((r) => setTimeout(r, 100));
     if (!isAlive()) return;
     const freeEps = await ensureWorkerFreeEndpoints();
     if (!isAlive()) return;
@@ -5282,12 +5419,66 @@
       for (const t of targets) patchBudgetCityDom(mainEl, t.tp, t.id, false);
       return;
     }
-    await runPool(targets, 2, async (t) => {
-      if (!isAlive()) return;
-      await hydrateCityMedian(t.isDom, t.id, win.d1, win.d2, win.pax, freeEps);
-      if (isAlive()) patchBudgetCityDom(mainEl, t.tp, t.id, false);
-    });
-    if (isAlive()) patchBudgetFoldSubs(mainEl);
+
+    // Two-wave breadth-first hydration: Wave 1 fetches 3 core stratified stays (low/mid/high) for ALL visible cities
+    // so every card displays an exact-date median in 1 round-trip; Wave 2 refines each city to the full 7-stay sample.
+    const wave1 = [];
+    const wave2 = [];
+    for (const t of targets) {
+      const picks = pickMedianSampleStays(t.isDom, t.id, win.d1, win.d2, win.pax, freeEps, 7, false);
+      t.totalPicks = picks.length;
+      if (!picks.length) {
+        cityMedianDone.set(t.doneKey, Date.now());
+        patchBudgetCityDom(mainEl, t.tp, t.id, false);
+        continue;
+      }
+      const core = pickStratified(picks, Math.min(3, picks.length));
+      const coreSet = new Set(core);
+      for (const st of core) wave1.push({ t, st });
+      for (const st of picks) if (!coreSet.has(st)) wave2.push({ t, st });
+    }
+
+    const execJob = async ({ t, st }) => {
+      if (!isAlive()) { t.aborted = true; return; }
+      const r = await verifyOneStaySpan({
+        yeogiId: st.yid, hotelKey: st.hkey, d1: win.d1, d2: win.d2, pax: win.pax,
+        freeEps, allowBundled: true, fastYeogiFirst: true, xotTimeoutMs: 12000,
+      });
+      if (r && typeof r.available === 'boolean') t.anyOk = true;
+      if (!isAlive()) { t.aborted = true; return; }
+      const curCnt = collectCityStayPrices(t.isDom, t.id, win.d1, win.d2, win.pax).exactPool.length;
+      if (curCnt >= 3 && curCnt > t.lastCnt) {
+        t.lastCnt = curCnt;
+        patchBudgetCityDom(mainEl, t.tp, t.id, false);
+        patchBudgetFoldSubs(mainEl);
+      }
+    };
+
+    // Single flat breadth-first queue ([...wave1, ...wave2]) so fast slots never idle waiting on 1 slow hotel.
+    // Cap Xotelo concurrency at 9 (tested sweet spot; >=15 triggers upstream queuing on data.xotelo.com).
+    const allJobs = [...wave1, ...wave2];
+    const hasXot = allJobs.some(({ t, st }) => !t.isDom || !st.yid);
+    if (allJobs.length) await runPool(allJobs, hasXot ? 9 : 12, execJob);
+    if (!isAlive()) return;
+
+    // Top-up pass ONLY for cities still below 3 available stays (e.g. peak holiday sold-out)
+    const topUps = [];
+    for (const t of targets) {
+      if (t.aborted) continue;
+      const after = collectCityStayPrices(t.isDom, t.id, win.d1, win.d2, win.pax);
+      if (after.exactPool.length < 3 && after.uncheckedVerifiable > 0) {
+        const extra = pickMedianSampleStays(t.isDom, t.id, win.d1, win.d2, win.pax, freeEps, 4, true);
+        for (const st of extra) topUps.push({ t, st });
+      }
+    }
+    if (topUps.length) await runPool(topUps, 8, execJob);
+    if (!isAlive()) return;
+
+    for (const t of targets) {
+      if (!t.aborted && (t.anyOk || !t.totalPicks)) cityMedianDone.set(t.doneKey, Date.now());
+      patchBudgetCityDom(mainEl, t.tp, t.id, false);
+    }
+    patchBudgetFoldSubs(mainEl);
   }
 
   async function loadBundleToBudget(tp, key, { openTab = false, triggerBtn = null } = {}) {
@@ -6866,7 +7057,7 @@
           `;
         }).join('')}
       </div>
-      <p class="sec-sub" style="margin-top:8px;font-size:10.5px;">※ <strong>${esc(fmtWinMd(qbStart, qbEnd))}</strong> · ${S.nights}박 ${S.nights + 1}일 · 성인 ${S.pax}명 기준 <strong>1인 예상 총 경비</strong> = 항공(왕복 월 캐시·선택일 우선) + 숙소(선택일 중앙값×${S.nights}박${Math.ceil(S.pax / 2) > 1 ? `×${Math.ceil(S.pax / 2)}실` : ''}÷${S.pax}명, 2인실 기준) + 공항·시내 교통(${S.nights + 1}일) + 식비·보통(추정, ${S.nights + 1}일). 수집일과 다른 날짜는 화면에 보이는 도시만 최대 7곳 표본 실시간 조회(SerpApi 0회 차감 · 15분 캐시).</p>
+      <p class="sec-sub" style="margin-top:8px;font-size:10.5px;">※ <strong>${esc(fmtWinMd(qbStart, qbEnd))}</strong> · ${S.nights}박 ${S.nights + 1}일 · 성인 ${S.pax}명 기준 <strong>1인 예상 총 경비</strong> = 항공(왕복 월 캐시·선택일 우선) + 숙소(선택일 중앙값×${S.nights}박${Math.ceil(S.pax / 2) > 1 ? `×${Math.ceil(S.pax / 2)}실` : ''}÷${S.pax}명, 2인실 기준) + 공항·시내 교통(${S.nights + 1}일) + 식비·보통(추정, ${S.nights + 1}일). 수집일과 다른 날짜는 화면에 보이는 도시만 최대 7곳 표본 실시간 조회(SerpApi 0회 차감 · 20분 캐시).</p>
     `;
     const ovsThemeFold = foldBanner('ovsTheme', {
       color: '#0ea5e9',
@@ -7180,7 +7371,7 @@
         `;
         }).join('')}
       </div>
-      <p class="sec-sub" style="margin-top:8px;font-size:10.5px;">※ <strong>${esc(valWinMd)}</strong> · ${S.nights}박 ${S.nights + 1}일 · 성인 ${S.pax}명 기준 <strong>1인 예상 총 경비</strong> = 숙소(선택일 중앙값×${S.nights}박${Math.ceil(S.pax / 2) > 1 ? `×${Math.ceil(S.pax / 2)}실` : ''}÷${S.pax}명 · 호스텔·게스트하우스 제외, 모텔은 일반 숙소 3곳↑ 시 제외) + 식비·보통(추정, ${S.nights + 1}일) + 제주 렌터카 소형 1/${S.pax}. 왕복 교통(제주 항공) 별도. 다른 날짜·3인 이상은 화면에 보이는 지역만 최대 7곳 표본 실시간 조회(SerpApi 0회 차감 · 15분 캐시).${!isWinter ? ` (${esc((DOM_SEASONS.meta && DOM_SEASONS.meta.note) || '예년 시즌 기준')})` : ''}</p>
+      <p class="sec-sub" style="margin-top:8px;font-size:10.5px;">※ <strong>${esc(valWinMd)}</strong> · ${S.nights}박 ${S.nights + 1}일 · 성인 ${S.pax}명 기준 <strong>1인 예상 총 경비</strong> = 숙소(선택일 중앙값×${S.nights}박${Math.ceil(S.pax / 2) > 1 ? `×${Math.ceil(S.pax / 2)}실` : ''}÷${S.pax}명 · 호스텔·게스트하우스 제외, 모텔은 일반 숙소 3곳↑ 시 제외) + 식비·보통(추정, ${S.nights + 1}일) + 제주 렌터카 소형 1/${S.pax}. 왕복 교통(제주 항공) 별도. 다른 날짜·3인 이상은 화면에 보이는 지역만 최대 7곳 표본 실시간 조회(SerpApi 0회 차감 · 20분 캐시).${!isWinter ? ` (${esc((DOM_SEASONS.meta && DOM_SEASONS.meta.note) || '예년 시즌 기준')})` : ''}</p>
     `;
 
     const allDom = getAllDomesticKeys();
@@ -8662,7 +8853,7 @@
         <h2 class="sec-title">📊 데이터 출처 및 수집 시각</h2>
       </div>
       <div class="notice">
-        <div><strong>앱 버전:</strong> v6.0 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
+        <div><strong>앱 버전:</strong> v6.1 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
         <div style="margin-top:4px;"><strong>원칙:</strong> 검증·수집된 가격과 공시 통계만 표시하며, 미수집 항목은 추정·보간하지 않고 '가격 미확인'으로 표기합니다.</div>
         <div style="margin-top:6px;">
           • <strong>데이터 수집 시각:</strong> ${esc(D.meta?.at || '확인 불가')} ${liveApplied ? '(live.js 최신 자동갱신 적용됨)' : '(내장 검증 데이터 기준)'}<br>
@@ -8696,6 +8887,7 @@
   let _detailSeq = 0;
   let _pendingBacks = 0;
   function openDetail(type, id, subtab, opts = {}) {
+    _homeBudgetGen++; // Pause background home-screen median hydration while detail overlay is open
     S.ovsFoodCat = '전체';
     S.ovsSpotCat = '전체';
     S.ovsStayTier = 'all';
@@ -8747,6 +8939,7 @@
       const mv = $('#mainView');
       patchBudgetCityDom(mv, closedType, closedId, false);
       patchBudgetFoldSubs(mv);
+      hydrateHomeBudgets(mv);
     }
     if (!fromPop && history.state && history.state.detail && history.state.detail.seq === closedSeq) {
       _pendingBacks++;
@@ -13747,7 +13940,7 @@
     if (WIZ.step === 'gate') {
       shell.innerHTML = `
         <div class="ob-gate-center">
-          <span class="ob-logo-pill">✈️ 여행 길잡이 <span class="badge brand" style="font-size:9.5px;">v6.0</span></span>
+          <span class="ob-logo-pill">✈️ 여행 길잡이 <span class="badge brand" style="font-size:9.5px;">v6.1</span></span>
           <h1 class="ob-h1">이번 여행,<br>어떻게 시작할까요?</h1>
           <p class="ob-sub">질문 5개만 톡톡 고르면 예산·일정·테마에 딱 맞는 <strong>AI PICK TOP 3</strong>와 <strong>TOP 5</strong>를 바로 조합해 드립니다.</p>
           <div class="ob-stack" style="margin-top:8px;">
