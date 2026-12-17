@@ -35,9 +35,48 @@ CITIES = {
 }
 
 EXCLUDE_RE = re.compile(
-    r"hostel|guesthouse|guest house|capsule|dorm|apartment|b&b|homestay|minshuku|cabin|pod|motel|backpacker",
+    r"hostel|guesthouse|guest house|capsule|dorm|b&b|homestay|minshuku|cabin|pod|motel|backpacker",
     re.I,
 )
+
+LUX_BRAND_RE = re.compile(
+    r"intercontinental|imperial hotel|autograph|vignette|ritz|four seasons|park hyatt|grand hyatt|"
+    r"mandarin|conrad|waldorf|st\.?\s*regis|peninsula|shangri-la|palais de chine|centara grand|"
+    r"chatrium|the grand hotel|banyan tree|aman|bulgari|hoshinoya|okura|new otani|capella|raffles|"
+    r"marina bay sands|fullerton|kempinski|fairmont|sofitel|jw marriott|edition|andaz|w hotel|w taipei|w singapore|"
+    r"w osaka|w hong kong|rosewood|kimpton|regent|westin|hilton|pullman|sheraton|ana intercontinental|palace hotel|"
+    r"bellustar|cerulean tower|swissotel|halekulani|busena|ritz-carlton",
+    re.I,
+)
+
+THEME_RULES = [
+    ("relax", re.compile(r"onsen|ryokan|spa|hot spring|wellness|bath|thermal|retreat|jozankei|beitou|wulai|dormy inn|onyado|super hotel premier|solaria|mitsui garden|candeo|hakone|arashiyama", re.I)),
+    ("ocean", re.compile(r"beach|ocean|sea|bay|marina|island|coast|seaside|lagoon|harbour|harbor|waterfront|sentosa|my khe|non nuoc|mactan|nago|onna|chatan|odaiba|tsim sha tsui|victoria|oceanfront|resort|bayfront|seaview", re.I)),
+    ("family", re.compile(r"universal|disney|resort|apart|suite|residence|family|kids|villa|club|mimaru|monday apart|fraser|oakwood|ascott|somerset|citadines|intercontinental|hilton|marriott|hyatt|sheraton|westin|holiday inn", re.I)),
+    ("unique", re.compile(r"boutique|ryokan|design|lively|art|heritage|historic|moxy|aloft|indigo|andaz|edition|trunk|hoshinoya|muji|knot|sequence|cross|kanra|palais|loft|maison|curio|tribute|voco|yotel|groove|lyf|atelier|hundred stay|candeo|koko|muzik|lifestyle", re.I)),
+    ("city", re.compile(r"station|central|center|downtown|shinjuku|shibuya|ginza|nihonbashi|asakusa|ueno|ikebukuro|roppongi|shinagawa|namba|umeda|shinsaibashi|honmachi|hakata|tenjin|susukino|odori|sapporo|ximen|xinyi|taipei main|zhongshan|da'an|siam|sukhumvit|silom|asok|pratunam|riverside|orchard|bugis|clarke|bund|nanjing|pudong|lujiazui|causeway|mong kok|wan chai|may fourth|midtown|plaza|city|express", re.I)),
+]
+
+RESORT_CITIES = {"OKA", "DAD", "CEB"}
+ONSEN_CITIES = {"SPK", "FUK", "TPE"}
+
+
+def infer_themes(code: str, name: str, atype: str, url: str, mentions: list, min_usd: float, p_low: float, p_high: float) -> list:
+    blob = " ".join([name or "", atype or "", (url or "").replace("-", " ").replace("_", " "), " ".join(mentions or [])])
+    out = []
+    if LUX_BRAND_RE.search(name or "") or (p_high > 0 and min_usd >= p_high):
+        out.append("luxury")
+    if p_low > 0 and min_usd <= p_low:
+        out.append("value")
+    for tid, rx in THEME_RULES:
+        if rx.search(blob) and tid not in out:
+            out.append(tid)
+    if code in RESORT_CITIES and ("resort" in blob.lower() or "beach" in blob.lower() or "ocean" not in out and not any(t in out for t in ("city",))):
+        if "ocean" not in out:
+            out.append("ocean")
+    if not any(t in out for t in ("relax", "ocean", "family", "unique", "city")):
+        out.append("ocean" if code in RESORT_CITIES else "city")
+    return out[:4]
 
 
 def fetch_json(url: str, timeout: int = 12):
@@ -82,10 +121,10 @@ def get_rates_for_hotel(hotel_key: str, chk_in: str, chk_out: str):
 
 def collect_city(code: str, name: str, loc_key: str, chk_in: str, chk_out: str, usd_krw: float):
     raw_hotels = {}
-    for sort_mode, limit in (("best_value", 12), ("popularity", 8)):
-        url = f"https://data.xotelo.com/api/list?location_key={loc_key}&offset=0&limit={limit}&sort={sort_mode}"
+    for sort_mode, limit, offset in (("best_value", 30, 0), ("popularity", 30, 0)):
+        url = f"https://data.xotelo.com/api/list?location_key={loc_key}&offset={offset}&limit={limit}&sort={sort_mode}"
         try:
-            d = fetch_json(url, timeout=12)
+            d = fetch_json(url, timeout=14)
             for h in (d.get("result") or {}).get("list") or []:
                 hk = h.get("key")
                 hname = h.get("name") or ""
@@ -97,8 +136,9 @@ def collect_city(code: str, name: str, loc_key: str, chk_in: str, chk_out: str, 
                 rev = h.get("review_summary") or {}
                 rating = float(rev.get("rating") or 0)
                 cnt = int(rev.get("count") or 0)
-                if rating < 3.8 or cnt < 100:
+                if rating < 3.8 or cnt < 80:
                     continue
+                geo = h.get("geo") or {}
                 if hk not in raw_hotels:
                     raw_hotels[hk] = {
                         "key": hk,
@@ -108,14 +148,31 @@ def collect_city(code: str, name: str, loc_key: str, chk_in: str, chk_out: str, 
                         "reviews": cnt,
                         "ta_url": h.get("url") or "",
                         "image": h.get("image") or "",
+                        "lat": round(float(geo["latitude"]), 4) if geo.get("latitude") is not None else None,
+                        "lng": round(float(geo["longitude"]), 4) if geo.get("longitude") is not None else None,
+                        "_mentions": [str(m) for m in (h.get("mentions") or [])[:6]],
                     }
         except Exception as e:
             print(f"[WARN] {code} list ({sort_mode}) failed: {e}")
 
-    # Pick top 10 diverse candidates (mix of best_value order + highest rating)
-    candidates = list(raw_hotels.values())[:10]
+    # Pick up to 28 diverse candidates (mix of value, luxury/resort/ryokan, and high-rated)
+    pool = list(raw_hotels.values())
+    priority = [h for h in pool if LUX_BRAND_RE.search(h["name"]) or re.search(r"ryokan|onsen|resort|boutique|apart|suite|spa|lively|moxy|indigo|mimaru|dormy|candeo", h["name"] + " " + h["type"], re.I)]
+    rest = [h for h in pool if h["key"] not in {x["key"] for x in priority}]
+    candidates = []
+    seen_k = set()
+    for grp in (pool[:14], priority[:10], rest[:12]):
+        for h in grp:
+            if h["key"] not in seen_k:
+                seen_k.add(h["key"])
+                candidates.append(h)
+            if len(candidates) >= 28:
+                break
+        if len(candidates) >= 28:
+            break
+
     enriched = []
-    with ThreadPoolExecutor(max_workers=5) as ex:
+    with ThreadPoolExecutor(max_workers=6) as ex:
         futs = {ex.submit(get_rates_for_hotel, c["key"], chk_in, chk_out): c for c in candidates}
         for fut in as_completed(futs):
             c = futs[fut]
@@ -134,21 +191,36 @@ def collect_city(code: str, name: str, loc_key: str, chk_in: str, chk_out: str, 
 
     enriched.sort(key=lambda x: x["min_usd"])
 
-    # Assign tier labels: value (lowest price with rating>=4.0), luxury (highest price), popular (rest)
+    # Assign tier labels and verified theme tags
     if enriched:
-        good = [h for h in enriched if h["rating"] >= 4.0]
-        val_key = good[0]["key"] if good else enriched[0]["key"]
-        lux_key = enriched[-1]["key"] if len(enriched) >= 3 and enriched[-1]["min_usd"] >= enriched[0]["min_usd"] * 1.4 else None
+        n = len(enriched)
+        prices = [h["min_usd"] for h in enriched]
+        p_low = prices[min(n - 1, max(0, int(n * 0.30)))]
+        p_high = prices[min(n - 1, max(0, int(n * 0.78)))]
         for h in enriched:
-            if h["key"] == val_key:
-                h["tier"] = "value"
-            elif h["key"] == lux_key:
-                h["tier"] = "luxury"
-            else:
-                h["tier"] = "popular"
+            is_lux = LUX_BRAND_RE.search(h["name"]) or (n >= 5 and h["min_usd"] >= p_high and h["min_usd"] >= prices[0] * 1.45)
+            is_val = h["min_usd"] <= p_low and h["rating"] >= 4.0
+            h["tier"] = "luxury" if is_lux else ("value" if is_val else "popular")
+            h["themes"] = infer_themes(code, h["name"], h["type"], h.get("ta_url", ""), h.get("_mentions", []), h["min_usd"], p_low, p_high)
+            h.pop("_mentions", None)
+
+    # Keep up to 18 balanced hotels (keep cheapest 5, priciest/luxury 4, rest diverse/high-rated)
+    if len(enriched) > 18:
+        keep_keys = set()
+        kept = []
+        for grp in (enriched[:5], list(reversed(enriched))[:4], sorted(enriched, key=lambda x: (-x["rating"], -x["reviews"]))):
+            for h in grp:
+                if h["key"] not in keep_keys:
+                    keep_keys.add(h["key"])
+                    kept.append(h)
+                if len(kept) >= 18:
+                    break
+            if len(kept) >= 18:
+                break
+        enriched = sorted(kept, key=lambda x: x["min_usd"])
 
     print(f"  [OK] {code} {name}: {len(enriched)} hotels with live OTA rates (min=${enriched[0]['min_usd'] if enriched else '-'})")
-    return code, enriched[:8]
+    return code, enriched
 
 
 def main():

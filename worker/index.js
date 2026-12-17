@@ -1,25 +1,36 @@
 /**
- * Travel Guide Live Price Proxy (Cloudflare Worker — Free Tier: 100k req/day)
- * Wraps SerpApi Google Flights & Google Hotels with:
+ * Travel Guide Live Travel API Proxy (Cloudflare Worker — Free Tier: 100k req/day)
+ * Wraps ALL travel-relevant SerpApi engines with:
  *  - Secret API key isolation (env.SERPAPI_KEY — never exposed to browser/GitHub)
- *  - Strict CORS allowlist (rain8840.github.io + local dev)
- *  - Strict input validation
- *  - Edge caching (30 min TTL via caches.default; SerpApi also caches 1h free)
+ *  - Strict CORS allowlist (rain8840.github.io + local dev) + X-TG-Cache exposure
+ *  - Strict input validation & privacy scrubbing (no emails / no reviewer names)
+ *  - Tiered shared edge caching (saves SerpApi 250/mo free quota across devices)
+ *
+ * Endpoints:
+ *  - GET /health        (0 credits) Status, hasKey, cacheTtlSec, active endpoints
+ *  - GET /account       (0 credits) Monthly limit, used, left, nextReset
+ *  - GET /flights       (6h cache)  Google Flights round-trip (dep, arr, d1, d2, pax, nonstop)
+ *  - GET /hotels        (6h cache)  Google Hotels search (q, d1, d2, pax, sort, cls)
+ *  - GET /hotel-detail  (6h cache)  Google Hotels OTA price comparison (token, d1, d2, pax)
+ *  - GET /explore       (12h cache) Google Travel Explore — 20~40 cities in 1 credit! (dep, month, dur | d1, d2)
+ *  - GET /places        (24h cache) Google Maps restaurants/cafes/spots/parking (q, ll)
+ *  - GET /events        (12h cache) Google Events local festivals/concerts/exhibitions (q, when)
+ *  - GET /reviews       (24h cache) Google Maps latest anonymized reviews (dataId, sort)
  *
  * Deploy:
- *   1) npx wrangler login
- *   2) npx wrangler deploy
- *   3) npx wrangler secret put SERPAPI_KEY
- * Or paste this file directly in Cloudflare Dashboard -> Workers -> Create Worker,
- * then add Secret variable `SERPAPI_KEY` under Settings -> Variables and Secrets.
+ *  Paste this file in Cloudflare Dashboard -> Workers -> travel-guide-live -> Edit code -> Deploy
+ *  (Ensure Secret `SERPAPI_KEY` is set under Settings -> Variables and Secrets.)
  */
 
-const CACHE_TTL_SEC = 21600; // 6 hours shared edge cache (saves SerpApi 250/mo quota across devices)
-const EMPTY_CACHE_TTL_SEC = 10800; // 3 hours cache for valid empty results (e.g. seasonal/no-flight routes)
+const CACHE_TTL_SEC = 21600;       // 6 hours — flights, hotels, hotel-detail
+const EXPLORE_TTL_SEC = 43200;     // 12 hours — google_travel_explore & google_events
+const PLACES_TTL_SEC = 86400;      // 24 hours — google_maps places & reviews
+const EMPTY_CACHE_TTL_SEC = 10800; // 3 hours — valid empty results (e.g. seasonal no-flight routes)
 const SERP_BASE = 'https://serpapi.com/search.json';
+const ENDPOINTS = ['flights', 'hotels', 'hotel-detail', 'explore', 'places', 'events', 'reviews'];
 
 function isAllowedOrigin(origin) {
-  if (!origin) return true; // direct /health or non-browser check
+  if (!origin) return true;
   if (origin === 'https://rain8840.github.io') return true;
   if (/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin)) return true;
   return false;
@@ -48,17 +59,15 @@ function jsonResp(data, status, origin, extra = {}) {
   });
 }
 
-function isIsoDate(s) {
-  return /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
-}
-
-function isIata(s) {
-  return /^[A-Z]{3}$/.test(String(s || '').toUpperCase());
-}
-
+function isIsoDate(s) { return /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')); }
+function isIata(s) { return /^[A-Z]{3}$/.test(String(s || '').toUpperCase()); }
 function num(v) {
   const n = Number(v);
   return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+}
+function safeHttp(u) {
+  const s = String(u || '').trim();
+  return /^https?:\/\//i.test(s) ? s : '';
 }
 
 function mapFlightOption(opt) {
@@ -72,7 +81,7 @@ function mapFlightOption(opt) {
     price: num(opt.price),
     airline: airlines.join(' · ') || first.airline || '항공사',
     flightNo: legs.map((l) => l.flight_number).filter(Boolean).join(', '),
-    logo: opt.airline_logo || first.airline_logo || '',
+    logo: safeHttp(opt.airline_logo || first.airline_logo),
     stops: Math.max(0, legs.length - 1),
     durMin: num(opt.total_duration),
     depAp: first.departure_airport?.id || '',
@@ -84,6 +93,23 @@ function mapFlightOption(opt) {
   };
 }
 
+function mapOtaPrices(rawList, limit = 6) {
+  if (!Array.isArray(rawList)) return [];
+  return rawList
+    .map((x) => ({
+      ota: String(x.source || '').trim(),
+      perNight: num(x.rate_per_night?.extracted_lowest) || num(x.rate_per_night?.extracted_before_taxes_fees),
+      perNightTaxIncl: num(x.rate_per_night?.extracted_lowest) > 0,
+      total: num(x.total_rate?.extracted_lowest) || num(x.total_rate?.extracted_before_taxes_fees),
+      totalTaxIncl: num(x.total_rate?.extracted_lowest) > 0,
+      official: !!x.official,
+      remarks: Array.isArray(x.remarks) ? x.remarks.slice(0, 2).map((r) => String(r)) : [],
+      link: safeHttp(x.link),
+    }))
+    .filter((x) => x.ota && (x.perNight || x.total))
+    .slice(0, limit);
+}
+
 function mapHotel(p) {
   const rpn = p.rate_per_night || {};
   const tot = p.total_rate || {};
@@ -91,17 +117,7 @@ function mapHotel(p) {
   const perNightPre = num(rpn.extracted_before_taxes_fees);
   const total = num(tot.extracted_lowest);
   const totalPre = num(tot.extracted_before_taxes_fees);
-  const prices = Array.isArray(p.prices)
-    ? p.prices
-        .map((x) => ({
-          ota: String(x.source || '').trim(),
-          perNight: num(x.rate_per_night?.extracted_lowest),
-          total: num(x.total_rate?.extracted_lowest),
-          link: typeof x.link === 'string' && x.link.startsWith('http') ? x.link : '',
-        }))
-        .filter((x) => x.ota && (x.perNight || x.total))
-        .slice(0, 4)
-    : [];
+  const prices = mapOtaPrices(p.prices, 4);
   const img = Array.isArray(p.images) && p.images[0] ? (p.images[0].thumbnail || p.images[0].original_image || '') : '';
   return {
     name: String(p.name || '').trim(),
@@ -118,10 +134,46 @@ function mapHotel(p) {
     dealDesc: String(p.deal_description || '').trim(),
     lat: typeof p.gps_coordinates?.latitude === 'number' ? Math.round(p.gps_coordinates.latitude * 1e4) / 1e4 : null,
     lng: typeof p.gps_coordinates?.longitude === 'number' ? Math.round(p.gps_coordinates.longitude * 1e4) / 1e4 : null,
-    img: typeof img === 'string' && img.startsWith('http') ? img : '',
-    link: typeof p.link === 'string' && p.link.startsWith('http') ? p.link : '',
-    token: p.property_token || '',
+    img: safeHttp(img),
+    link: safeHttp(p.link),
+    token: String(p.property_token || ''),
     prices,
+  };
+}
+
+function mapPlace(p) {
+  return {
+    title: String(p.title || '').trim(),
+    rating: Number(p.rating) || 0,
+    reviews: num(p.reviews),
+    price: String(p.price || '').trim(),
+    type: String(p.type || (Array.isArray(p.types) ? p.types[0] : '') || '').trim(),
+    openState: String(p.open_state || '').trim(),
+    address: String(p.address || '').trim(),
+    phone: String(p.phone || '').trim(),
+    lat: typeof p.gps_coordinates?.latitude === 'number' ? Math.round(p.gps_coordinates.latitude * 1e4) / 1e4 : null,
+    lng: typeof p.gps_coordinates?.longitude === 'number' ? Math.round(p.gps_coordinates.longitude * 1e4) / 1e4 : null,
+    thumb: safeHttp(p.thumbnail),
+    dataId: String(p.data_id || ''),
+    link: safeHttp(p.link || p.website),
+  };
+}
+
+function mapEvent(ev) {
+  const addr = Array.isArray(ev.address) ? ev.address.filter(Boolean).join(' · ') : String(ev.address || '');
+  const tickets = Array.isArray(ev.ticket_info)
+    ? ev.ticket_info.map((t) => ({ src: String(t.source || '').trim(), link: safeHttp(t.link) })).filter((t) => t.src && t.link).slice(0, 3)
+    : [];
+  return {
+    title: String(ev.title || '').trim(),
+    startDate: String(ev.date?.start_date || '').trim(),
+    when: String(ev.date?.when || '').trim(),
+    address: addr,
+    venue: String(ev.venue?.name || '').trim(),
+    desc: String(ev.description || '').trim().slice(0, 180),
+    thumb: safeHttp(ev.thumbnail || ev.image),
+    link: safeHttp(ev.link),
+    tickets,
   };
 }
 
@@ -130,11 +182,21 @@ async function fetchSerp(params) {
   for (const [k, v] of Object.entries(params)) {
     if (v !== '' && v !== undefined && v !== null) u.searchParams.set(k, String(v));
   }
-  const resp = await fetch(u.toString(), {
-    headers: { 'User-Agent': 'TravelGuideWorker/1.0' },
-  });
+  const resp = await fetch(u.toString(), { headers: { 'User-Agent': 'TravelGuideWorker/2.0' } });
   const data = await resp.json().catch(() => null);
   return { status: resp.status, data };
+}
+
+function cacheAndReturn(payload, ttl, origin, cache, cacheKey, ctx) {
+  const out = jsonResp(payload, 200, origin, {
+    'Cache-Control': `public, max-age=${ttl}`,
+    'X-TG-Cache': 'MISS',
+  });
+  if (cache) {
+    const putP = cache.put(cacheKey, out.clone());
+    if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(putP);
+  }
+  return out;
 }
 
 export default {
@@ -157,8 +219,10 @@ export default {
       return jsonResp({
         ok: true,
         service: 'travel-guide-live-proxy',
+        version: '2.0',
         hasKey: Boolean(env && env.SERPAPI_KEY),
         cacheTtlSec: CACHE_TTL_SEC,
+        endpoints: ENDPOINTS,
       }, 200, origin);
     }
 
@@ -166,7 +230,6 @@ export default {
       return jsonResp({ ok: false, error: 'SERPAPI_KEY secret is not configured on this Worker.' }, 503, origin);
     }
 
-    // Free account quota check (0 SerpApi credits; never returns email/key)
     if (path === '/account') {
       const r = await fetch(`https://serpapi.com/account.json?api_key=${encodeURIComponent(env.SERPAPI_KEY)}`);
       const d = await r.json().catch(() => null);
@@ -183,7 +246,7 @@ export default {
       }, 200, origin, { 'Cache-Control': 'public, max-age=60' });
     }
 
-    // Shared Cloudflare edge cache lookup (strip nocache so forced refresh refreshes the shared entry)
+    // Shared Cloudflare edge cache lookup (strip nocache so forced refresh updates shared entry)
     const cache = typeof caches !== 'undefined' ? caches.default : null;
     const isNoCache = url.searchParams.get('nocache') === '1';
     const cacheUrl = new URL(url.toString());
@@ -199,6 +262,7 @@ export default {
       }
     }
 
+    // 1. Google Flights round-trip
     if (path === '/flights') {
       const dep = String(url.searchParams.get('dep') || 'ICN').trim().toUpperCase();
       const arr = String(url.searchParams.get('arr') || '').trim().toUpperCase();
@@ -219,8 +283,8 @@ export default {
         currency: 'KRW',
         hl: 'ko',
         gl: 'kr',
-        type: '1', // round trip
-        stops: nonstop ? '1' : '', // 1 = nonstop only in SerpApi google_flights
+        type: '1',
+        stops: nonstop ? '1' : '',
         deep_search: 'true',
         api_key: env.SERPAPI_KEY,
       });
@@ -240,28 +304,21 @@ export default {
         lowestTotal,
         lowestPerPax: lowestTotal ? Math.round(lowestTotal / pax) : 0,
         priceLevel: data.price_insights?.price_level || '',
-        googleUrl: data.search_metadata?.google_flights_url || '',
+        googleUrl: safeHttp(data.search_metadata?.google_flights_url),
         best,
         other: other.slice(0, Math.max(0, 8 - best.length)),
       };
-      const ttl = (all.length > 0 || lowestTotal > 0) ? CACHE_TTL_SEC : EMPTY_CACHE_TTL_SEC;
-      const out = jsonResp(payload, 200, origin, {
-        'Cache-Control': `public, max-age=${ttl}`,
-        'X-TG-Cache': 'MISS',
-      });
-      if (cache) {
-        const putP = cache.put(cacheKey, out.clone());
-        if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(putP);
-      }
-      return out;
+      return cacheAndReturn(payload, (all.length > 0 || lowestTotal > 0) ? CACHE_TTL_SEC : EMPTY_CACHE_TTL_SEC, origin, cache, cacheKey, ctx);
     }
 
+    // 2. Google Hotels list / single-hotel query
     if (path === '/hotels') {
-      const q = String(url.searchParams.get('q') || '').trim().slice(0, 90);
+      const q = String(url.searchParams.get('q') || '').trim().slice(0, 100);
       const d1 = String(url.searchParams.get('d1') || '').trim();
       const d2 = String(url.searchParams.get('d2') || '').trim();
       const pax = Math.min(6, Math.max(1, parseInt(url.searchParams.get('pax') || '2', 10) || 2));
-      const sortBy = String(url.searchParams.get('sort') || '').trim(); // 3=lowest price, 8=highest rating
+      const sortBy = String(url.searchParams.get('sort') || '').trim();
+      const cls = String(url.searchParams.get('cls') || '').trim();
       if (!q || !isIsoDate(d1) || !isIsoDate(d2) || d2 <= d1) {
         return jsonResp({ ok: false, error: 'Invalid q/d1/d2 parameters' }, 400, origin);
       }
@@ -275,6 +332,7 @@ export default {
         hl: 'ko',
         gl: 'kr',
         sort_by: (sortBy === '3' || sortBy === '8') ? sortBy : '',
+        hotel_class: /^[2-5]$/.test(cls) ? cls : '',
         api_key: env.SERPAPI_KEY,
       });
       if (status !== 200 || !data || data.error) {
@@ -283,8 +341,8 @@ export default {
       let hotels = [];
       if (Array.isArray(data.properties) && data.properties.length) {
         hotels = data.properties.map(mapHotel).filter((h) => h.name && (h.perNight > 0 || h.total > 0)).slice(0, 18);
-      } else if (data.name && (data.rate_per_night || data.prices)) {
-        hotels = [mapHotel(data)];
+      } else if (data.name && (data.rate_per_night || data.prices || data.featured_prices)) {
+        hotels = [mapHotel({ ...data, prices: data.prices || data.featured_prices })];
       }
       const payload = {
         ok: true,
@@ -292,19 +350,226 @@ export default {
         at: new Date().toISOString(),
         q, d1, d2, pax,
         currency: 'KRW',
-        googleUrl: data.search_metadata?.google_hotels_url || '',
+        googleUrl: safeHttp(data.search_metadata?.google_hotels_url),
         hotels,
       };
-      const ttl = hotels.length > 0 ? CACHE_TTL_SEC : EMPTY_CACHE_TTL_SEC;
-      const out = jsonResp(payload, 200, origin, {
-        'Cache-Control': `public, max-age=${ttl}`,
-        'X-TG-Cache': 'MISS',
-      });
-      if (cache) {
-        const putP = cache.put(cacheKey, out.clone());
-        if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(putP);
+      return cacheAndReturn(payload, hotels.length > 0 ? CACHE_TTL_SEC : EMPTY_CACHE_TTL_SEC, origin, cache, cacheKey, ctx);
+    }
+
+    // 3. Google Hotels property detail (full OTA price comparison)
+    if (path === '/hotel-detail') {
+      const token = String(url.searchParams.get('token') || '').trim().slice(0, 180);
+      const d1 = String(url.searchParams.get('d1') || '').trim();
+      const d2 = String(url.searchParams.get('d2') || '').trim();
+      const pax = Math.min(6, Math.max(1, parseInt(url.searchParams.get('pax') || '2', 10) || 2));
+      if (!token || !/^[a-zA-Z0-9_-]+$/.test(token) || !isIsoDate(d1) || !isIsoDate(d2) || d2 <= d1) {
+        return jsonResp({ ok: false, error: 'Invalid token/d1/d2 parameters' }, 400, origin);
       }
-      return out;
+      const { status, data } = await fetchSerp({
+        engine: 'google_hotels',
+        property_token: token,
+        check_in_date: d1,
+        check_out_date: d2,
+        adults: pax,
+        currency: 'KRW',
+        hl: 'ko',
+        gl: 'kr',
+        api_key: env.SERPAPI_KEY,
+      });
+      if (status !== 200 || !data || data.error) {
+        return jsonResp({ ok: false, error: data?.error || `Upstream HTTP ${status}` }, status === 429 ? 429 : 502, origin);
+      }
+      const seen = new Set();
+      const otas = [...mapOtaPrices(data.featured_prices, 10), ...mapOtaPrices(data.prices, 12)]
+        .filter((x) => { const k = x.ota.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; })
+        .sort((a, b) => (a.perNight || a.total || 9e9) - (b.perNight || b.total || 9e9))
+        .slice(0, 10);
+      const payload = {
+        ok: true,
+        source: 'Google Hotels Detail (SerpApi)',
+        at: new Date().toISOString(),
+        d1, d2, pax,
+        name: String(data.name || '').trim(),
+        stars: num(data.extracted_hotel_class),
+        rating: Number(data.overall_rating) || 0,
+        reviews: num(data.reviews),
+        checkIn: String(data.check_in_time || '').trim(),
+        checkOut: String(data.check_out_time || '').trim(),
+        address: String(data.address || '').trim(),
+        phone: String(data.phone || '').trim(),
+        amenities: Array.isArray(data.amenities) ? data.amenities.slice(0, 12).map(String) : [],
+        link: safeHttp(data.link || data.search_metadata?.google_hotels_url),
+        otas,
+      };
+      return cacheAndReturn(payload, otas.length > 0 ? CACHE_TTL_SEC : EMPTY_CACHE_TTL_SEC, origin, cache, cacheKey, ctx);
+    }
+
+    // 4. Google Travel Explore — 20~40 destinations worldwide in 1 single credit!
+    if (path === '/explore') {
+      const dep = String(url.searchParams.get('dep') || 'ICN').trim().toUpperCase();
+      const d1 = String(url.searchParams.get('d1') || '').trim();
+      const d2 = String(url.searchParams.get('d2') || '').trim();
+      const month = String(url.searchParams.get('month') || '').trim();
+      const dur = String(url.searchParams.get('dur') || '1').trim();
+      if (!isIata(dep)) return jsonResp({ ok: false, error: 'Invalid dep airport' }, 400, origin);
+      const hasDates = isIsoDate(d1) && isIsoDate(d2) && d2 > d1;
+      const mNum = parseInt(month || '0', 10);
+      const params = {
+        engine: 'google_travel_explore',
+        departure_id: dep,
+        adults: 1,
+        currency: 'KRW',
+        hl: 'ko',
+        gl: 'kr',
+        api_key: env.SERPAPI_KEY,
+      };
+      if (hasDates) {
+        params.outbound_date = d1;
+        params.return_date = d2;
+      } else {
+        params.month = (Number.isInteger(mNum) && mNum >= 0 && mNum <= 12) ? String(mNum) : '0';
+        params.travel_duration = ['1', '2', '3'].includes(dur) ? dur : '1';
+      }
+      const { status, data } = await fetchSerp(params);
+      if (status !== 200 || !data || data.error) {
+        return jsonResp({ ok: false, error: data?.error || `Upstream HTTP ${status}` }, status === 429 ? 429 : 502, origin);
+      }
+      const destinations = (Array.isArray(data.destinations) ? data.destinations : [])
+        .map((x) => ({
+          id: String(x.destination_id || ''),
+          name: String(x.name || '').trim(),
+          country: String(x.country || '').trim(),
+          ap: String(x.destination_airport?.code || '').trim().toUpperCase(),
+          startDate: String(x.start_date || '').trim(),
+          endDate: String(x.end_date || '').trim(),
+          flightPrice: num(x.flight_price),
+          hotelPrice: num(x.hotel_price),
+          durMin: num(x.flight_duration),
+          stops: Number.isFinite(Number(x.number_of_stops)) ? Math.max(0, Number(x.number_of_stops)) : 0,
+          airline: String(x.airline || '').trim(),
+          thumb: safeHttp(x.thumbnail),
+          lat: typeof x.gps_coordinates?.latitude === 'number' ? Math.round(x.gps_coordinates.latitude * 1e4) / 1e4 : null,
+          lng: typeof x.gps_coordinates?.longitude === 'number' ? Math.round(x.gps_coordinates.longitude * 1e4) / 1e4 : null,
+          link: safeHttp(x.link),
+        }))
+        .filter((x) => x.name && (x.flightPrice > 0 || x.hotelPrice > 0))
+        .sort((a, b) => (a.flightPrice || 9e9) - (b.flightPrice || 9e9))
+        .slice(0, 40);
+      const payload = {
+        ok: true,
+        source: 'Google Travel Explore (SerpApi)',
+        at: new Date().toISOString(),
+        dep,
+        d1: hasDates ? d1 : '',
+        d2: hasDates ? d2 : '',
+        month: hasDates ? '' : params.month,
+        currency: 'KRW',
+        destinations,
+      };
+      return cacheAndReturn(payload, destinations.length > 0 ? EXPLORE_TTL_SEC : EMPTY_CACHE_TTL_SEC, origin, cache, cacheKey, ctx);
+    }
+
+    // 5. Google Maps places (restaurants, cafes, attractions, parking)
+    if (path === '/places') {
+      const q = String(url.searchParams.get('q') || '').trim().slice(0, 100);
+      const ll = String(url.searchParams.get('ll') || '').trim();
+      if (!q) return jsonResp({ ok: false, error: 'Missing q parameter' }, 400, origin);
+      const { status, data } = await fetchSerp({
+        engine: 'google_maps',
+        type: 'search',
+        q,
+        ll: /^@-?\d+(\.\d+)?,-?\d+(\.\d+)?,\d+(\.\d+)?z$/.test(ll) ? ll : '',
+        hl: 'ko',
+        gl: 'kr',
+        api_key: env.SERPAPI_KEY,
+      });
+      if (status !== 200 || !data || data.error) {
+        return jsonResp({ ok: false, error: data?.error || `Upstream HTTP ${status}` }, status === 429 ? 429 : 502, origin);
+      }
+      let places = [];
+      if (Array.isArray(data.local_results) && data.local_results.length) {
+        places = data.local_results.map(mapPlace).filter((x) => x.title).slice(0, 12);
+      } else if (data.place_results && data.place_results.title) {
+        places = [mapPlace(data.place_results)];
+      }
+      const payload = {
+        ok: true,
+        source: 'Google Maps (SerpApi)',
+        at: new Date().toISOString(),
+        q,
+        places,
+      };
+      return cacheAndReturn(payload, places.length > 0 ? PLACES_TTL_SEC : EMPTY_CACHE_TTL_SEC, origin, cache, cacheKey, ctx);
+    }
+
+    // 6. Google Events (festivals, concerts, exhibitions, pop-ups)
+    if (path === '/events') {
+      const q = String(url.searchParams.get('q') || '').trim().slice(0, 100);
+      const when = String(url.searchParams.get('when') || '').trim();
+      if (!q) return jsonResp({ ok: false, error: 'Missing q parameter' }, 400, origin);
+      const allowedWhen = new Set(['date:today', 'date:week', 'date:weekend', 'date:next_week', 'date:month']);
+      const { status, data } = await fetchSerp({
+        engine: 'google_events',
+        q,
+        htichips: allowedWhen.has(when) ? when : '',
+        hl: 'ko',
+        gl: 'kr',
+        api_key: env.SERPAPI_KEY,
+      });
+      if (status !== 200 || !data || data.error) {
+        return jsonResp({ ok: false, error: data?.error || `Upstream HTTP ${status}` }, status === 429 ? 429 : 502, origin);
+      }
+      const events = (Array.isArray(data.events_results) ? data.events_results : [])
+        .map(mapEvent)
+        .filter((x) => x.title)
+        .slice(0, 12);
+      const payload = {
+        ok: true,
+        source: 'Google Events (SerpApi)',
+        at: new Date().toISOString(),
+        q,
+        events,
+      };
+      return cacheAndReturn(payload, events.length > 0 ? EXPLORE_TTL_SEC : EMPTY_CACHE_TTL_SEC, origin, cache, cacheKey, ctx);
+    }
+
+    // 7. Google Maps latest reviews (anonymized — no reviewer names exposed)
+    if (path === '/reviews') {
+      const dataId = String(url.searchParams.get('dataId') || '').trim().slice(0, 140);
+      const sort = String(url.searchParams.get('sort') || 'newestFirst').trim();
+      if (!dataId || !/^[a-zA-Z0-9:_x-]+$/.test(dataId)) {
+        return jsonResp({ ok: false, error: 'Invalid dataId parameter' }, 400, origin);
+      }
+      const { status, data } = await fetchSerp({
+        engine: 'google_maps_reviews',
+        data_id: dataId,
+        sort_by: (sort === 'qualityScore' || sort === 'newestFirst') ? sort : 'newestFirst',
+        hl: 'ko',
+        api_key: env.SERPAPI_KEY,
+      });
+      if (status !== 200 || !data || data.error) {
+        return jsonResp({ ok: false, error: data?.error || `Upstream HTTP ${status}` }, status === 429 ? 429 : 502, origin);
+      }
+      const reviews = (Array.isArray(data.reviews) ? data.reviews : [])
+        .map((r) => ({
+          rating: Number(r.rating) || 0,
+          date: String(r.date || '').trim(),
+          isoDate: String(r.iso_date || '').slice(0, 10),
+          snippet: String(r.snippet || r.extracted_snippet?.translated || r.extracted_snippet?.original || '').trim().slice(0, 260),
+          likes: num(r.likes),
+        }))
+        .filter((r) => r.snippet)
+        .slice(0, 6);
+      const payload = {
+        ok: true,
+        source: 'Google Maps Reviews (SerpApi)',
+        at: new Date().toISOString(),
+        title: String(data.place_info?.title || '').trim(),
+        rating: Number(data.place_info?.rating) || 0,
+        reviewsCount: num(data.place_info?.reviews),
+        reviews,
+      };
+      return cacheAndReturn(payload, reviews.length > 0 ? PLACES_TTL_SEC : EMPTY_CACHE_TTL_SEC, origin, cache, cacheKey, ctx);
     }
 
     return jsonResp({ ok: false, error: 'Not found' }, 404, origin);
