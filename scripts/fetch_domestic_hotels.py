@@ -168,13 +168,8 @@ def main():
     fx = get_fx_rates()
     usd_krw = fx["usd_krw"]
 
-    # Match overseas sample window: upcoming 15th (or next month if past 12th), 3 nights
-    if NOW_KST.day <= 12:
-        ci_dt = NOW_KST.replace(day=15)
-    else:
-        nm_year = NOW_KST.year + (1 if NOW_KST.month == 12 else 0)
-        nm_month = 1 if NOW_KST.month == 12 else NOW_KST.month + 1
-        ci_dt = NOW_KST.replace(year=nm_year, month=nm_month, day=15)
+    # Match app default window (defaultDatesForMonth: today+3 ~ today+6) and yeogi_live.json
+    ci_dt = NOW_KST + timedelta(days=3)
     co_dt = ci_dt + timedelta(days=3)
     chk_in = ci_dt.strftime("%Y-%m-%d")
     chk_out = co_dt.strftime("%Y-%m-%d")
@@ -222,6 +217,7 @@ def main():
             if not r:
                 continue
             rows.append({
+                "key": c["key"],
                 "name": c["name"],
                 "loc": c["loc"],
                 "price": r["min_krw"],

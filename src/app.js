@@ -181,6 +181,7 @@
   const verifyStayInflight = new Map();
   let freeEpsInflight = null;
   let _verifyRenderSeq = 0;
+  let _verifyObserver = null;
 
   function normProxyUrl(raw) {
     const s = String(raw || '').trim().replace(/\/+$/, '');
@@ -286,7 +287,9 @@
     const base = getLiveProxyUrl();
     if (!base) return [];
     const cached = getWorkerHealthCached();
-    if (!force && cached && Date.now() - (cached.ts || 0) < LIVE_FREE_TTL_MS) {
+    const hasCachedFree = Array.isArray(cached?.freeEndpoints) && cached.freeEndpoints.length > 0;
+    const ttl = hasCachedFree ? LIVE_FREE_TTL_MS : 30 * 1000;
+    if (!force && cached && Date.now() - (cached.ts || 0) < ttl) {
       return Array.isArray(cached.freeEndpoints) ? cached.freeEndpoints : [];
     }
     if (freeEpsInflight && !force) return freeEpsInflight;
@@ -1094,37 +1097,25 @@
   }
   function renderStayPriceInfo({ d1, d2, nights, exactYeogi, exactYeogiMd, exactSerp, exactXot, samplePn, sampleLbl, sampleTaxIncl }) {
     const n = Math.max(1, Number(nights) || diffNights(d1, d2));
-    if (exactYeogi) {
-      if (exactYeogi.av && Number(exactYeogi.p) > 0) {
-        const p = Number(exactYeogi.p);
-        const sp = Number(exactYeogi.sp) || p;
-        const tot = Number(exactYeogi.tot) || p * n;
-        const strike = sp > p ? `<span class="v-strike">쿠폰전 ${fmtKrw(sp)}</span>` : '';
-        return {
-          cls: 'lp-last-px is-live',
-          html: `<strong><span class="lp-live-tag">✓ 확인</span>${fmtKrw(p)}</strong><span>1박 · 세금포함${n > 1 ? ` · 총 ${fmtKrw(tot)}` : ''} · ${esc(exactYeogiMd || '오늘')}</span>${strike}`,
-          dispPn: p,
-          exactFlag: true,
-          soldOut: false,
-          otaLbl: `여기어때 확인 ${exactYeogiMd || '오늘'}`,
-        };
-      }
-      if (exactYeogi.av === false) {
-        return {
-          cls: 'lp-last-px v-px-sold',
-          html: `<strong>⛔ 매진</strong><span>${esc(fmtWinMd(d1, d2))} 객실 없음 · ${esc(exactYeogiMd || '오늘')}</span>`,
-          dispPn: 0,
-          exactFlag: true,
-          soldOut: true,
-          otaLbl: '여기어때 매진',
-        };
-      }
+    if (exactYeogi && exactYeogi.av && Number(exactYeogi.p) > 0) {
+      const p = Number(exactYeogi.p);
+      const sp = Number(exactYeogi.sp) || p;
+      const tot = Number(exactYeogi.tot) || p * n;
+      const strike = sp > p ? `<span class="v-strike">쿠폰전 ${fmtKrw(sp)}</span>` : '';
+      return {
+        cls: 'lp-last-px is-live',
+        html: `<strong><span class="lp-live-tag">✓ 예약가능</span>${fmtKrw(p)}</strong><span>1박 · 세금포함${n > 1 ? ` · 총 ${fmtKrw(tot)}` : ''} · ${esc(exactYeogiMd || '오늘')}</span>${strike}`,
+        dispPn: p,
+        exactFlag: true,
+        soldOut: false,
+        otaLbl: `여기어때 확인 ${exactYeogiMd || '오늘'}`,
+      };
     }
     if (exactSerp && Number(exactSerp.pn) > 0) {
       const p = Number(exactSerp.pn);
       return {
         cls: 'lp-last-px is-live',
-        html: `<strong><span class="lp-live-tag">✓ 확인</span>${fmtKrw(p)}</strong><span>1박 · ${exactSerp.taxIncl ? '세금포함' : '세전'} · ${esc(exactSerp.at || '최근')}</span>`,
+        html: `<strong><span class="lp-live-tag">✓ 예약가능</span>${fmtKrw(p)}</strong><span>1박 · ${exactSerp.taxIncl ? '세금포함' : '세전'} · ${esc(exactSerp.at || '최근')}</span>`,
         dispPn: p,
         exactFlag: true,
         soldOut: false,
@@ -1133,26 +1124,44 @@
     }
     if (exactXot && Number(exactXot.pn) > 0) {
       const p = Number(exactXot.pn);
+      const tot = p * n;
       return {
-        cls: 'lp-last-px is-serp',
-        html: `<strong><span class="lp-live-tag" style="background:#0284c7;">✓ 확인</span>약 ${fmtKrw(p)}</strong><span>1박 · 세전 · ${esc(exactXot.at || '최근')}</span>`,
+        cls: 'lp-last-px is-live',
+        html: `<strong><span class="lp-live-tag">✓ 예약가능</span>약 ${fmtKrw(p)}</strong><span>1박 · 세전${n > 1 ? ` · 총 약 ${fmtKrw(tot)}` : ''} · ${esc(exactXot.ota || 'Xotelo')}</span>`,
         dispPn: p,
         exactFlag: true,
         soldOut: false,
         otaLbl: `${exactXot.ota || 'Xotelo'} 확인 ${exactXot.at || ''}`.trim(),
       };
     }
+    if (exactYeogi && exactYeogi.av === false) {
+      return {
+        cls: 'lp-last-px v-px-sold',
+        html: `<strong>⛔ 매진</strong><span>${esc(fmtWinMd(d1, d2))} 객실 없음 · ${esc(exactYeogiMd || '오늘')}</span>`,
+        dispPn: 0,
+        exactFlag: true,
+        soldOut: true,
+        otaLbl: '여기어때 매진',
+      };
+    }
     const spn = Number(samplePn) || 0;
-    const sub = spn > 0
-      ? `참고(${esc(sampleLbl || '다른 날짜')}): 약 ${fmtKrw(spn)}${sampleTaxIncl ? '' : '·세전'}`
-      : '예약처 직접 확인 ↗';
+    if (spn > 0) {
+      return {
+        cls: 'lp-last-px v-px-unverified',
+        html: `<strong>참고 약 ${fmtKrw(spn)}</strong><span>${esc(sampleLbl || '다른 날짜')} 기준${sampleTaxIncl ? '' : ' · 세전'}</span>`,
+        dispPn: spn,
+        exactFlag: false,
+        soldOut: false,
+        otaLbl: sampleLbl ? `참고 ${sampleLbl}` : '참고',
+      };
+    }
     return {
       cls: 'lp-last-px v-px-unverified',
-      html: `<strong>선택일 미확인</strong><span>${sub}</span>`,
-      dispPn: spn,
+      html: `<strong>예약처 확인 ↗</strong><span>${esc(fmtWinMd(d1, d2)) || '선택일'} 기준</span>`,
+      dispPn: 0,
       exactFlag: false,
       soldOut: false,
-      otaLbl: sampleLbl ? `참고 ${sampleLbl}` : '미확인',
+      otaLbl: '예약처 확인',
     };
   }
   function buildDomPriceContext(st, d1, d2, pax, { xIn, xOut, xotMd, xSampleMd, seedCi, seedMd, rate, lastH }) {
@@ -1613,15 +1622,16 @@
           ? `<span class="v-strike">쿠폰전 ${fmtKrw(best.saleKrw)}</span>`
           : '';
         priceEl.className = 'place-price lp-last-px is-live';
-        priceEl.innerHTML = `<strong><span class="lp-live-tag">✓ 확인</span>${best.taxIncl ? '' : '약 '}${fmtKrw(best.krw)}</strong><span>1박 · ${showTax}${nights > 1 ? ` · 총 ${fmtKrw(best.totKrw)}` : ''} · ${esc(best.ota)}</span>${strike}`;
+        priceEl.innerHTML = `<strong><span class="lp-live-tag">✓ 예약가능</span>${best.taxIncl ? '' : '약 '}${fmtKrw(best.krw)}</strong><span>1박 · ${showTax}${nights > 1 ? ` · 총 ${fmtKrw(best.totKrw)}` : ''} · ${esc(best.ota)}</span>${strike}`;
       }
       card.setAttribute('data-v-exact', '1');
       if (metaSlot) {
-        const pills = res.otas.slice(0, 4).map((o, idx) => {
+        const showPills = res.otas.length >= 2 || (res.otas.length === 1 && res.otas[0].ota !== '여기어때');
+        const pills = showPills ? res.otas.slice(0, 4).map((o, idx) => {
           const u = o.url || getOtaBookUrl(o.ota, item, item.cityName, d1, d2, pax, item.isDom);
           const tag = o.taxIncl ? '세금포함' : '세전';
           return `<a class="v-ota-pill ${idx === 0 ? 'best' : ''}" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${idx === 0 ? '🏆 ' : ''}${esc(o.ota)} ${o.taxIncl ? '' : '약 '}${fmtKrw(o.krw)} (${tag})</a>`;
-        }).join('');
+        }).join('') : '';
         const rmLine = yOta ? fmtYeogiRoomLine({ av: true, rm: yOta.room, rem: yOta.remain, cn: yOta.cancel }) : '';
         metaSlot.innerHTML = `${pills ? `<div class="v-ota-row">${pills}</div>` : ''}${rmLine}`;
       }
@@ -1661,11 +1671,18 @@
       if (metaSlot && nights === 1) {
         metaSlot.innerHTML = `<div class="v-room-line" style="color:#fb7185;">⛔ 선택일(1박) 예약 가능한 객실이 없습니다.</div>`;
       }
-    } else if (res.blocked && metaSlot && card.getAttribute('data-v-exact') !== '1') {
-      metaSlot.innerHTML = `<div class="v-room-line">⚠️ 자동 확인 일시 제한(HTTP ${esc(res.httpStatus || '-')}) — 아래 예약 버튼에서 직접 확인하세요.</div>`;
+    } else if (res.blocked || res.available === null) {
+      if (priceEl && card.dataset.vOrigPx && card.getAttribute('data-v-exact') !== '1') {
+        priceEl.className = 'place-price lp-last-px v-px-unverified';
+        priceEl.innerHTML = card.dataset.vOrigPx;
+      }
+      if (res.blocked && metaSlot && card.getAttribute('data-v-exact') !== '1') {
+        metaSlot.innerHTML = `<div class="v-room-line">⚠️ 자동 확인 일시 제한(HTTP ${esc(res.httpStatus || '-')}) — 아래 예약 버튼에서 직접 확인하세요.</div>`;
+      }
     }
   }
   async function hydrateStayVerifications(root, ctx) {
+    if (_verifyObserver) { try { _verifyObserver.disconnect(); } catch (_) {} _verifyObserver = null; }
     if (!root || !ctx || !ctx.d1 || !ctx.d2) return;
     const { d1, d2, pax, isDom, cityName, siblings = [] } = ctx;
     const nights = diffNights(d1, d2);
@@ -1688,26 +1705,31 @@
     if (!hasFree) {
       const defWin = YEOGI_LIVE.meta?.default_win || '';
       const wkWin = YEOGI_LIVE.meta?.weekend_win || '';
-      const winDesc = [defWin, wkWin].filter(Boolean).map((w) => {
-        const [a, b] = w.split('~');
-        return fmtWinMd(a, b);
-      }).join(' · ');
+      const xIn = (isDom ? DOM_LIVE.meta?.chk_in : OVS_HOTELS_META.chk_in) || '';
+      const xOut = (isDom ? DOM_LIVE.meta?.chk_out : OVS_HOTELS_META.chk_out) || '';
+      const winSet = new Set();
+      if (isDom) {
+        if (defWin) { const [a, b] = defWin.split('~'); winSet.add(fmtWinMd(a, b)); }
+        if (wkWin) { const [a, b] = wkWin.split('~'); winSet.add(fmtWinMd(a, b)); }
+      }
+      if (xIn && xOut) winSet.add(fmtWinMd(xIn, xOut));
+      const winDesc = [...winSet].filter(Boolean).join(' · ');
+      const curWin = fmtWinMd(d1, d2);
+      const isBundledMatch = winSet.has(curWin);
       if (banner) {
         banner.className = 'stay-verify-banner is-warn' + (banner.dataset.compact ? ' is-compact' : '');
-        banner.innerHTML = `
-          <span style="min-width:0;">ℹ️ 임의 날짜 자동 검증·분할 숙소 추천(0회 차감)은 <strong>Worker v3.0</strong> 반영 후 자동 작동합니다.${isDom && winDesc ? ` 현재 여기어때 내장 검증일: <strong>${esc(winDesc)}</strong>` : ''}</span>
-          <button class="mini-btn" type="button" data-open-live-cfg style="flex:none;">상태</button>
-        `;
+        banner.innerHTML = isBundledMatch
+          ? `<span style="min-width:0;">✓ <strong>${esc(curWin)}</strong> 사전 확인일 · 다른 날짜 실시간 확인(예약가능/매진 · 0회 차감)은 <strong>Worker v3.0</strong> 적용 후 자동 켜집니다.</span><button class="mini-btn" type="button" data-open-live-cfg style="flex:none;">상태</button>`
+          : `<span style="min-width:0;">⚠️ <strong>실시간 날짜 확인 OFF</strong> (Worker v3.0 미적용) — 현재는 <strong>${esc(winDesc || '기본일')}</strong>만 즉시 확인되며, v3.0 적용 시 선택한 모든 날짜가 자동 확인(0회 차감)됩니다.</span><button class="mini-btn" type="button" data-open-live-cfg style="flex:none;">상태</button>`;
         const b = banner.querySelector('[data-open-live-cfg]');
         if (b) b.onclick = (e) => { e.preventDefault(); openLiveProxyConfig(); };
       }
-      // Show helpful split-stay hint on bundled sold-out multi-night cards
       if (nights >= 2) {
         for (const card of cards) {
           if (card.dataset.vSold === '1') {
             const slot = card.querySelector('.v-split-slot');
             if (slot && !slot.innerHTML) {
-              slot.innerHTML = `<div class="split-stay-box is-hint">⛔ 여기어때 ${esc(fmtWinMd(d1, d2))} (${nights}박) 전 일정 매진 · Worker v3.0 적용 시 박수별 가능일과 남은 일정 추천 숙소를 자동 탐색합니다.</div>`;
+              slot.innerHTML = `<div class="split-stay-box is-hint">⛔ 여기어때 ${esc(curWin)} (${nights}박) 전 일정 매진 · Worker v3.0 적용 시 박수별 가능일과 남은 일정 추천 숙소를 자동 탐색합니다.</div>`;
             }
           }
         }
@@ -1718,12 +1740,11 @@
     const parsed = cards.map((card) => {
       try {
         const item = JSON.parse(card.dataset.verifyStay);
-        return { card, item: { ...item, isDom, cityName } };
+        return { card, item: { ...item, isDom, cityName }, queued: false };
       } catch (_) { return null; }
     }).filter((x) => x && ((x.item.yeogiId && freeEps.includes('yeogi')) || (x.item.hotelKey && freeEps.includes('xotelo'))));
 
-    const targets = parsed.slice(0, 10);
-    if (!targets.length) {
+    if (!parsed.length) {
       if (banner) banner.style.display = 'none';
       return;
     }
@@ -1733,23 +1754,42 @@
       freeEps.includes('xotelo') ? 'Xotelo' : '',
     ].filter(Boolean).join('·');
 
+    const totalAll = parsed.length;
     let done = 0;
+    let inFlight = 0;
     let cntAvail = 0;
     let cntSold = 0;
     let cntOther = 0;
-    const renderBanner = (running) => {
+    const queue = [];
+
+    const markPriceState = (card, label, keepSub = true) => {
+      if (card.getAttribute('data-v-exact') === '1') return;
+      const priceEl = card.querySelector('.place-price');
+      if (!priceEl) return;
+      if (!card.dataset.vOrigPx) card.dataset.vOrigPx = priceEl.innerHTML;
+      const origStrong = priceEl.querySelector('strong')?.textContent?.trim() || '';
+      const origSpan = priceEl.querySelector('span')?.textContent?.trim() || '';
+      const refTxt = origStrong.startsWith('참고') ? `${origStrong}${origSpan ? ` (${origSpan.replace(/\s*기준$/, '')})` : ''}` : origSpan;
+      priceEl.className = 'place-price lp-last-px v-px-checking';
+      priceEl.innerHTML = `<strong>${esc(label)}</strong><span>${keepSub && refTxt ? esc(refTxt) : `${esc(fmtWinMd(d1, d2))} 조회`}</span>`;
+    };
+
+    const renderBanner = () => {
       if (!banner || !isAlive()) return;
       banner.className = 'stay-verify-banner' + (banner.dataset.compact ? ' is-compact' : '');
-      if (running) {
-        banner.innerHTML = `<span>🔄 <strong>${esc(fmtWinMd(d1, d2))}</strong> (${nights}박) 예약 가능·최저가 검증 중… (${done}/${targets.length} · ${esc(srcLbl)} · SerpApi 0회)</span>`;
+      const busy = inFlight > 0 || queue.length > 0;
+      if (busy) {
+        banner.innerHTML = `<span>⏳ <strong>${esc(fmtWinMd(d1, d2))}</strong> (${nights}박) 예약가능·매진 확인 중… (${done}/${totalAll} · ${esc(srcLbl)} · 0회 차감)</span>`;
       } else {
-        banner.innerHTML = `<span>✓ <strong>${esc(fmtWinMd(d1, d2))}</strong> 검증 완료 (${done}/${targets.length}곳 · 가능 ${cntAvail}${cntSold ? ` · 매진 ${cntSold}` : ''}${cntOther ? ` · 미확인 ${cntOther}` : ''} · ${esc(srcLbl)} · 0회 차감)</span>`;
+        const rem = totalAll - done;
+        banner.innerHTML = `<span>✓ <strong>${esc(fmtWinMd(d1, d2))}</strong> 확인 (${done}/${totalAll}곳 · 예약가능 ${cntAvail}${cntSold ? ` · 매진 ${cntSold}` : ''}${cntOther ? ` · 제한 ${cntOther}` : ''}${rem > 0 ? ` · 아래 스크롤 시 ${rem}곳 추가` : ''} · 0회 차감)</span>`;
       }
     };
-    renderBanner(true);
 
-    await runPool(targets, 3, async ({ card, item }) => {
+    const processEntry = async (entry) => {
       if (!isAlive()) return;
+      const { card, item } = entry;
+      markPriceState(card, '⏳ 확인 중…', true);
       const res = await verifyOneStaySpan({
         yeogiId: item.yeogiId,
         hotelKey: item.hotelKey,
@@ -1762,7 +1802,7 @@
       if (res.available === true) cntAvail++;
       else if (res.available === false) cntSold++;
       else cntOther++;
-      renderBanner(done < targets.length);
+      renderBanner();
 
       if (res.available === false && nights >= 2 && nights <= 7) {
         const splitSlot = card.querySelector('.v-split-slot');
@@ -1776,8 +1816,56 @@
           bindSplitPlanButtons(splitSlot);
         }
       }
-    });
-    renderBanner(false);
+    };
+
+    const pump = () => {
+      while (inFlight < 3 && queue.length > 0 && isAlive()) {
+        const next = queue.shift();
+        inFlight++;
+        renderBanner();
+        processEntry(next).finally(() => {
+          inFlight--;
+          renderBanner();
+          pump();
+        });
+      }
+    };
+    const enqueue = (entry) => {
+      if (entry.queued || !isAlive()) return;
+      entry.queued = true;
+      queue.push(entry);
+      pump();
+    };
+
+    const immediate = parsed.slice(0, 8);
+    const deferred = parsed.slice(8);
+    for (const e of immediate) {
+      markPriceState(e.card, '⏳ 확인 중…', true);
+      enqueue(e);
+    }
+    if (deferred.length) {
+      for (const e of deferred) markPriceState(e.card, '⏳ 대기 중', true);
+      if (typeof IntersectionObserver !== 'undefined') {
+        const mapByEl = new Map(deferred.map((e) => [e.card, e]));
+        const scrollRoot = root.closest('.detail-body') || null;
+        _verifyObserver = new IntersectionObserver((entries) => {
+          if (!isAlive()) return;
+          for (const ie of entries) {
+            if (ie.isIntersecting) {
+              const entry = mapByEl.get(ie.target);
+              if (entry) {
+                _verifyObserver?.unobserve(ie.target);
+                enqueue(entry);
+              }
+            }
+          }
+        }, { root: scrollRoot, rootMargin: '260px 0px' });
+        for (const e of deferred) _verifyObserver.observe(e.card);
+      } else {
+        for (const e of deferred) enqueue(e);
+      }
+    }
+    renderBanner();
   }
   function normHotelName(s) {
     const core = String(s || '').toLowerCase().replace(/\([^)]*\)/g, ' ');
@@ -2094,11 +2182,11 @@
       if (priceEl) {
         if (isExactDates) {
           priceEl.className = 'place-price lp-last-px is-live';
-          priceEl.innerHTML = `<strong><span class="lp-live-tag">✓ 확인</span>${fmtKrw(pn)}</strong><span>1박 · ${taxLbl} · 총 ${fmtKrw(tot)}</span>`;
+          priceEl.innerHTML = `<strong><span class="lp-live-tag">✓ 예약가능</span>${fmtKrw(pn)}</strong><span>1박 · ${taxLbl} · 총 ${fmtKrw(tot)}</span>`;
           card.setAttribute('data-v-exact', '1');
         } else {
           priceEl.className = 'place-price lp-last-px v-px-unverified';
-          priceEl.innerHTML = `<strong>선택일 미확인</strong><span>참고(${esc(snapRange)}): 약 ${fmtKrw(pn)}</span>`;
+          priceEl.innerHTML = `<strong>참고 약 ${fmtKrw(pn)}</strong><span>${esc(snapRange)} 기준</span>`;
         }
         card.setAttribute('data-live-matched', '1');
       }
@@ -7728,7 +7816,7 @@
         <h2 class="sec-title">📊 데이터 출처 및 수집 시각</h2>
       </div>
       <div class="notice">
-        <div><strong>앱 버전:</strong> v5.5 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
+        <div><strong>앱 버전:</strong> v5.6 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
         <div style="margin-top:4px;"><strong>원칙:</strong> 검증·수집된 가격과 공시 통계만 표시하며, 미수집 항목은 추정·보간하지 않고 '가격 미확인'으로 표기합니다.</div>
         <div style="margin-top:6px;">
           • <strong>데이터 수집 시각:</strong> ${esc(D.meta?.at || '확인 불가')} ${liveApplied ? '(live.js 최신 자동갱신 적용됨)' : '(내장 검증 데이터 기준)'}<br>
@@ -12832,7 +12920,7 @@
     if (WIZ.step === 'gate') {
       shell.innerHTML = `
         <div class="ob-gate-center">
-          <span class="ob-logo-pill">✈️ 여행 길잡이 <span class="badge brand" style="font-size:9.5px;">v5.3</span></span>
+          <span class="ob-logo-pill">✈️ 여행 길잡이 <span class="badge brand" style="font-size:9.5px;">v5.6</span></span>
           <h1 class="ob-h1">이번 여행,<br>어떻게 시작할까요?</h1>
           <p class="ob-sub">질문 5개만 톡톡 고르면 예산·일정·테마에 딱 맞는 <strong>AI PICK TOP 3</strong>와 <strong>TOP 5</strong>를 바로 조합해 드립니다.</p>
           <div class="ob-stack" style="margin-top:8px;">
