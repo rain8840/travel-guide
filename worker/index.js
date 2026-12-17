@@ -14,7 +14,8 @@
  * then add Secret variable `SERPAPI_KEY` under Settings -> Variables and Secrets.
  */
 
-const CACHE_TTL_SEC = 1800; // 30 minutes shared edge cache (saves SerpApi 250/mo quota)
+const CACHE_TTL_SEC = 21600; // 6 hours shared edge cache (saves SerpApi 250/mo quota across devices)
+const EMPTY_CACHE_TTL_SEC = 10800; // 3 hours cache for valid empty results (e.g. seasonal/no-flight routes)
 const SERP_BASE = 'https://serpapi.com/search.json';
 
 function isAllowedOrigin(origin) {
@@ -30,6 +31,7 @@ function corsHeaders(origin) {
     'Access-Control-Allow-Origin': allow,
     'Access-Control-Allow-Methods': 'GET, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Expose-Headers': 'X-TG-Cache',
     'Access-Control-Max-Age': '86400',
     'Vary': 'Origin',
   };
@@ -177,6 +179,7 @@ export default {
         monthlyLimit: Number(d.searches_per_month) || 0,
         used: Number(d.this_month_usage) || 0,
         left: Number(d.total_searches_left) || 0,
+        nextReset: String(d.next_reset_at || '').slice(0, 10),
       }, 200, origin, { 'Cache-Control': 'public, max-age=60' });
     }
 
@@ -241,11 +244,12 @@ export default {
         best,
         other: other.slice(0, Math.max(0, 8 - best.length)),
       };
+      const ttl = (all.length > 0 || lowestTotal > 0) ? CACHE_TTL_SEC : EMPTY_CACHE_TTL_SEC;
       const out = jsonResp(payload, 200, origin, {
-        'Cache-Control': `public, max-age=${CACHE_TTL_SEC}`,
+        'Cache-Control': `public, max-age=${ttl}`,
         'X-TG-Cache': 'MISS',
       });
-      if (cache && (all.length > 0 || lowestTotal > 0)) {
+      if (cache) {
         const putP = cache.put(cacheKey, out.clone());
         if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(putP);
       }
@@ -291,11 +295,12 @@ export default {
         googleUrl: data.search_metadata?.google_hotels_url || '',
         hotels,
       };
+      const ttl = hotels.length > 0 ? CACHE_TTL_SEC : EMPTY_CACHE_TTL_SEC;
       const out = jsonResp(payload, 200, origin, {
-        'Cache-Control': `public, max-age=${CACHE_TTL_SEC}`,
+        'Cache-Control': `public, max-age=${ttl}`,
         'X-TG-Cache': 'MISS',
       });
-      if (cache && hotels.length > 0) {
+      if (cache) {
         const putP = cache.put(cacheKey, out.clone());
         if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(putP);
       }

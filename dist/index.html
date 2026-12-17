@@ -3321,6 +3321,58 @@ a { color: inherit; text-decoration: none; }
   padding: 5px 7.5px;
   white-space: nowrap;
 }
+.lp-setup-strip.warn {
+  border-color: rgba(245, 158, 11, 0.58);
+  background: rgba(245, 158, 11, 0.09);
+}
+.lp-strip-sub {
+  display: block;
+  font-size: 9.8px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-top: 2px;
+  line-height: 1.3;
+}
+.lp-strip-pill {
+  flex: none;
+  white-space: nowrap;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(16, 185, 129, 0.16);
+  color: #10b981;
+  font-size: 10.2px;
+  font-weight: 900;
+}
+.lp-setup-strip.warn .lp-strip-pill {
+  background: rgba(245, 158, 11, 0.18);
+  color: #f59e0b;
+}
+.lp-dot.cached {
+  background: rgba(56, 189, 248, 0.16);
+  color: #38bdf8;
+}
+.lp-quota-bar {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+  margin: 6px 0 4px;
+}
+.lp-quota-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #10b981, #34d399);
+  transition: width 0.25s ease;
+}
+.lp-quota-bar.warn > i { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+.lp-quota-bar.low > i { background: linear-gradient(90deg, #f43f5e, #fb7185); }
+.lp-pace-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
 
 /* ===== Notice / Empty / Toast ===== */
 .notice {
@@ -3387,7 +3439,7 @@ a { color: inherit; text-decoration: none; }
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>
             </span>
             <span class="brand-name">여행 길잡이</span>
-            <span style="font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:999px;background:var(--brand-soft);color:var(--brand);">v5.1</span>
+            <span style="font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:999px;background:var(--brand-soft);color:var(--brand);">v5.2</span>
           </button>
           <div class="brand-actions">
             <button class="icon-btn" id="btnSavedQuick" type="button" title="찜한 여행지" aria-label="찜한 여행지">
@@ -3643,16 +3695,23 @@ a { color: inherit; text-decoration: none; }
   const wgGuideInflight = new Map();
   const geoSearchCache = new Map();
 
-  // ===== Live Flight & Hotel Price Proxy Client (SerpApi via Cloudflare Worker, v5.1) =====
+  // ===== Live Flight & Hotel Price Proxy Client (SerpApi via Cloudflare Worker, v5.2 Smart Saving) =====
   // NOTE: Never put SERPAPI_KEY here. API key stays strictly inside Cloudflare Worker Secrets.
   const DEFAULT_LIVE_PROXY = 'https://travel-guide-live.rain8840.workers.dev';
   const LIVE_PROXY_LS = 'tg_live_proxy_url';
-  const LIVE_AUTO_LS = 'tg_live_auto_v1';
+  const LIVE_AUTO_LS = 'tg_live_auto_v2'; // v2 default OFF (smart 1-tap saving)
+  const LIVE_TTL_LS = 'tg_live_ttl_h_v1'; // 1 | 6 | 12 | 24 (default 6h)
+  const LIVE_RESET_DAY_LS = 'tg_live_reset_day_v1'; // optional 1..28 signup renewal day
+  const LIVE_DAILY_LS = 'tg_live_daily_v1'; // { day, used } per-device soft counter
+  const LIVE_ACCT_LS = 'tg_live_acct_v1'; // cached /account (0 credits)
   const LIVE_API_LS = 'tg_live_api_v1';
-  const LIVE_API_TTL_MS = 30 * 60 * 1000;
-  const LIVE_API_MAX = 45;
+  const LIVE_API_MAX = 90;
+  const LIVE_RESERVE = 10; // emergency reserve for actual booking day
+  const LIVE_ACCT_TTL_MS = 15 * 60 * 1000;
+  const LIVE_REFRESH_GUARD_MS = 10 * 60 * 1000;
   const liveApiMem = new Map();
   const liveApiInflight = new Map();
+  let liveAcctInflight = null;
 
   function normProxyUrl(raw) {
     const s = String(raw || '').trim().replace(/\/+$/, '');
@@ -3665,7 +3724,153 @@ a { color: inherit; text-decoration: none; }
     return normProxyUrl(saved) || normProxyUrl(window.__LIVE_PROXY) || normProxyUrl(DEFAULT_LIVE_PROXY);
   }
   function isLiveAutoEnabled() {
-    try { return localStorage.getItem(LIVE_AUTO_LS) !== '0'; } catch (_) { return true; }
+    try { return localStorage.getItem(LIVE_AUTO_LS) === '1'; } catch (_) { return false; }
+  }
+  function getLiveTtlHours() {
+    try {
+      const h = Number(localStorage.getItem(LIVE_TTL_LS));
+      if ([1, 6, 12, 24].includes(h)) return h;
+    } catch (_) {}
+    return 6;
+  }
+  function getLiveTtlMs() {
+    return getLiveTtlHours() * 3600 * 1000;
+  }
+  function getLiveResetDay() {
+    try {
+      const d = Number(localStorage.getItem(LIVE_RESET_DAY_LS));
+      if (Number.isInteger(d) && d >= 1 && d <= 28) return d;
+    } catch (_) {}
+    return 0;
+  }
+  function getLiveDaily() {
+    const today = getTodayKstStr();
+    try {
+      const obj = JSON.parse(localStorage.getItem(LIVE_DAILY_LS) || '{}');
+      if (obj && obj.day === today && Number.isFinite(Number(obj.used))) {
+        return { day: today, used: Math.max(0, Math.round(Number(obj.used))) };
+      }
+    } catch (_) {}
+    return { day: today, used: 0 };
+  }
+  function getLiveAcctCached() {
+    const base = getLiveProxyUrl();
+    if (!base) return null;
+    try {
+      const obj = JSON.parse(localStorage.getItem(LIVE_ACCT_LS) || 'null');
+      if (obj && obj.base === base && Number.isFinite(Number(obj.monthlyLimit))) return obj;
+    } catch (_) {}
+    return null;
+  }
+  function saveLiveAcctCache(base, account) {
+    if (!base || !account) return;
+    try {
+      localStorage.setItem(LIVE_ACCT_LS, JSON.stringify({
+        ts: Date.now(),
+        base,
+        plan: account.plan || 'Free Plan',
+        monthlyLimit: Number(account.monthlyLimit) || 250,
+        used: Number(account.used) || 0,
+        left: Math.max(0, Number(account.left) || 0),
+        nextReset: String(account.nextReset || '').slice(0, 10),
+      }));
+    } catch (_) {}
+  }
+  function bumpLiveDaily() {
+    const d = getLiveDaily();
+    d.used += 1;
+    try { localStorage.setItem(LIVE_DAILY_LS, JSON.stringify(d)); } catch (_) {}
+    const acct = getLiveAcctCached();
+    if (acct) {
+      acct.used = (Number(acct.used) || 0) + 1;
+      acct.left = Math.max(0, (Number(acct.left) || 0) - 1);
+      try { localStorage.setItem(LIVE_ACCT_LS, JSON.stringify(acct)); } catch (_) {}
+    }
+    refreshVisiblePaceLabels();
+  }
+  function getLivePace() {
+    const todayStr = getTodayKstStr();
+    const todayUsed = getLiveDaily().used;
+    const acct = getLiveAcctCached();
+    const hasAcct = Boolean(acct);
+    const limit = acct?.monthlyLimit || 250;
+    const left = acct ? acct.left : null;
+    const used = acct ? acct.used : null;
+    const reserve = Math.min(LIVE_RESERVE, Math.max(0, Math.floor(limit * 0.1)));
+    const spendable = left != null ? Math.max(0, left - reserve) : Math.max(0, limit - reserve);
+    const rd = getLiveResetDay();
+    let daysLeft = 30;
+    let hasCycle = false;
+    let cycleLabel = '30일 기준 (일 8회×30 + 비상 10)';
+    const [ty, tm, td] = todayStr.split('-').map(Number);
+    const todayUtc = Date.UTC(ty, tm - 1, td);
+    if (acct?.nextReset && /^\d{4}-\d{2}-\d{2}$/.test(acct.nextReset)) {
+      const [ry, rm, rdd] = acct.nextReset.split('-').map(Number);
+      const diff = Math.round((Date.UTC(ry, rm - 1, rdd) - todayUtc) / 86400000);
+      if (diff >= 1 && diff <= 31) {
+        daysLeft = diff;
+        hasCycle = true;
+        cycleLabel = `갱신 ${acct.nextReset.slice(5)} (D-${daysLeft})`;
+      }
+    }
+    if (!hasCycle && rd >= 1 && rd <= 28) {
+      let nextUtc = Date.UTC(ty, tm - 1, rd);
+      if (nextUtc <= todayUtc) nextUtc = Date.UTC(ty, tm, rd);
+      const diff = Math.round((nextUtc - todayUtc) / 86400000);
+      if (diff >= 1 && diff <= 31) {
+        daysLeft = diff;
+        hasCycle = true;
+        cycleLabel = `매월 ${rd}일 갱신 (D-${daysLeft})`;
+      }
+    }
+    const startSpendable = spendable + todayUsed;
+    const baseDaily = hasCycle
+      ? Math.max(1, Math.min(12, Math.floor(startSpendable / daysLeft)))
+      : Math.max(1, Math.floor(Math.max(0, limit - reserve) / 30));
+    const dailyBudget = spendable <= 0 ? 0 : Math.min(startSpendable, baseDaily);
+    const exhausted = left !== null && left <= 0;
+    const inReserve = !exhausted && left !== null && left <= reserve;
+    const overDaily = !exhausted && !inReserve && dailyBudget > 0 && todayUsed >= dailyBudget;
+    return { todayUsed, daysLeft, hasCycle, cycleLabel, limit, left, used, reserve, spendable, dailyBudget, exhausted, inReserve, overDaily, hasAcct, plan: acct?.plan || 'Free Plan' };
+  }
+  function shouldAutoFetchNow(pace) {
+    return isLiveAutoEnabled() && !pace.exhausted && !pace.inReserve && !pace.overDaily;
+  }
+  function fmtPaceSubline(pace) {
+    const ttlH = getLiveTtlHours();
+    const remTxt = pace.hasAcct ? `잔여 ${pace.left}/${pace.limit}회` : `월 ${pace.limit}회 무료`;
+    if (pace.inReserve) return `비상 예비 구간 (${remTxt}) · 실제 예약 직전만 조회 권장`;
+    if (pace.overDaily) return `오늘 권장량 도달 (${pace.todayUsed}/${pace.dailyBudget}회) · ${remTxt}`;
+    return `스마트 절약 · 오늘 ${pace.todayUsed}/${pace.dailyBudget}회 · ${remTxt} · ${ttlH}시간 캐시`;
+  }
+  function refreshVisiblePaceLabels() {
+    const pace = getLivePace();
+    const txt = fmtPaceSubline(pace);
+    document.querySelectorAll('[data-lp-pace]').forEach((el) => { el.textContent = txt; });
+  }
+  function primeLiveAccountBg(onDone) {
+    const base = getLiveProxyUrl();
+    if (!base) return;
+    const cached = getLiveAcctCached();
+    if (cached && Date.now() - cached.ts < LIVE_ACCT_TTL_MS) return;
+    if (liveAcctInflight) {
+      if (onDone) liveAcctInflight.then(onDone).catch(() => {});
+      return;
+    }
+    liveAcctInflight = fetchLiveAccount(base)
+      .then((r) => {
+        refreshVisiblePaceLabels();
+        if (onDone) onDone(r);
+        return r;
+      })
+      .catch(() => null)
+      .finally(() => { liveAcctInflight = null; });
+  }
+  function getLiveCacheCount() {
+    const now = Date.now();
+    const ttl = getLiveTtlMs();
+    const store = readLiveCacheStore();
+    return Object.values(store).filter((e) => e && now - e.ts < ttl).length;
   }
   function safeHttpUrl(u, fallback = '') {
     const s = String(u || '').trim();
@@ -3694,17 +3899,22 @@ a { color: inherit; text-decoration: none; }
       return (obj && typeof obj === 'object') ? obj : {};
     } catch (_) { return {}; }
   }
-  function getLiveCached(key) {
+  function getLiveCachedEntry(key) {
     const now = Date.now();
+    const ttl = getLiveTtlMs();
     const m = liveApiMem.get(key);
-    if (m && now - m.ts < LIVE_API_TTL_MS) return m.data;
+    if (m && now - m.ts < ttl) return m;
     const store = readLiveCacheStore();
     const e = store[key];
-    if (e && now - e.ts < LIVE_API_TTL_MS) {
+    if (e && now - e.ts < ttl) {
       liveApiMem.set(key, e);
-      return e.data;
+      return e;
     }
     return null;
+  }
+  function getLiveCached(key) {
+    const e = getLiveCachedEntry(key);
+    return e ? e.data : null;
   }
   function setLiveCached(key, data) {
     const entry = { ts: Date.now(), data };
@@ -3730,7 +3940,7 @@ a { color: inherit; text-decoration: none; }
   function liveHotelKey({ q, d1, d2, pax }) {
     return `h|${getLiveProxyUrl()}|${String(q || '').trim().toLowerCase()}|${d1}|${d2}|${pax}`;
   }
-  async function liveFetchJson(url, timeoutMs = 30000) {
+  async function liveFetchJsonWithMeta(url, timeoutMs = 30000) {
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
     try {
@@ -3742,13 +3952,18 @@ a { color: inherit; text-decoration: none; }
         err.status = resp.status;
         throw err;
       }
-      return data;
+      const edgeHit = String(resp.headers.get('X-TG-Cache') || '').toUpperCase() === 'HIT';
+      return { data, edgeHit };
     } catch (e) {
       if (e && e.name === 'AbortError') throw new Error('응답 시간 초과 (30초)');
       throw e;
     } finally {
       if (timer) clearTimeout(timer);
     }
+  }
+  async function liveFetchJson(url, timeoutMs = 30000) {
+    const { data } = await liveFetchJsonWithMeta(url, timeoutMs);
+    return data;
   }
   async function fetchLiveFlights({ dep = 'ICN', arr, d1, d2, pax = S.pax, force = false }) {
     const base = getLiveProxyUrl();
@@ -3758,14 +3973,18 @@ a { color: inherit; text-decoration: none; }
     const p = Math.min(6, Math.max(1, Number(pax) || 2));
     const key = liveFlightKey({ dep: dp, arr: a, d1, d2, pax: p });
     if (!force) {
-      const hit = getLiveCached(key);
-      if (hit) return { ...hit, _cached: true };
+      const hit = getLiveCachedEntry(key);
+      if (hit) return { ...hit.data, _cached: true, _cachedTs: hit.ts, _edgeHit: false };
       if (liveApiInflight.has(key)) return liveApiInflight.get(key);
     }
     const qs = new URLSearchParams({ dep: dp, arr: a, d1, d2, pax: String(p) });
     if (force) qs.set('nocache', '1');
-    const prom = liveFetchJson(`${base}/flights?${qs.toString()}`)
-      .then((data) => { setLiveCached(key, data); return data; })
+    const prom = liveFetchJsonWithMeta(`${base}/flights?${qs.toString()}`)
+      .then(({ data, edgeHit }) => {
+        setLiveCached(key, data);
+        if (!edgeHit) bumpLiveDaily();
+        return { ...data, _cached: false, _cachedTs: Date.now(), _edgeHit: edgeHit };
+      })
       .finally(() => { liveApiInflight.delete(key); });
     if (!force) liveApiInflight.set(key, prom);
     return prom;
@@ -3777,14 +3996,18 @@ a { color: inherit; text-decoration: none; }
     const p = Math.min(6, Math.max(1, Number(pax) || 2));
     const key = liveHotelKey({ q: qsText, d1, d2, pax: p });
     if (!force) {
-      const hit = getLiveCached(key);
-      if (hit) return { ...hit, _cached: true };
+      const hit = getLiveCachedEntry(key);
+      if (hit) return { ...hit.data, _cached: true, _cachedTs: hit.ts, _edgeHit: false };
       if (liveApiInflight.has(key)) return liveApiInflight.get(key);
     }
     const qs = new URLSearchParams({ q: qsText, d1, d2, pax: String(p) });
     if (force) qs.set('nocache', '1');
-    const prom = liveFetchJson(`${base}/hotels?${qs.toString()}`)
-      .then((data) => { setLiveCached(key, data); return data; })
+    const prom = liveFetchJsonWithMeta(`${base}/hotels?${qs.toString()}`)
+      .then(({ data, edgeHit }) => {
+        setLiveCached(key, data);
+        if (!edgeHit) bumpLiveDaily();
+        return { ...data, _cached: false, _cachedTs: Date.now(), _edgeHit: edgeHit };
+      })
       .finally(() => { liveApiInflight.delete(key); });
     if (!force) liveApiInflight.set(key, prom);
     return prom;
@@ -3795,6 +4018,7 @@ a { color: inherit; text-decoration: none; }
     const health = await liveFetchJson(`${base}/health`, 8000);
     if (!health.hasKey) return { health, account: null };
     const account = await liveFetchJson(`${base}/account`, 10000);
+    saveLiveAcctCache(base, account);
     return { health, account };
   }
   function normHotelName(s) {
@@ -3883,15 +4107,23 @@ a { color: inherit; text-decoration: none; }
       cost: lowPp,
       mapUrl: gUrl,
     })) : '';
+    const ts = Number(res._cachedTs) || (res.at ? Date.parse(res.at) : Date.now());
+    const ageMin = Math.max(0, Math.floor((Date.now() - ts) / 60000));
+    const isCachedPill = Boolean(res._cached && ageMin >= 15);
+    const ageTxt = res._edgeHit
+      ? `${fmtLiveTime(res.at)} · 공유캐시(0회)`
+      : (res._cached
+        ? `${fmtLiveTime(res.at)} · ${ageMin < 1 ? '방금' : (ageMin < 60 ? `${ageMin}분 전` : `${Math.floor(ageMin / 60)}시간 전`)} 캐시`
+        : `${fmtLiveTime(res.at)} · 방금`);
     return `
       <div class="lp-box">
         <div class="lp-head">
           <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-            <span class="lp-dot">⚡ LIVE · Google Flights</span>
+            <span class="lp-dot ${isCachedPill ? 'cached' : ''}">${isCachedPill ? '⚡ 캐시' : '⚡ LIVE'} · Google Flights</span>
             ${lvlTxt ? `<span class="badge" style="font-size:9.5px;">${lvlTxt}</span>` : ''}
-            <span style="font-size:9.8px;color:var(--muted);">${fmtLiveTime(res.at)}${res._cached ? ' (캐시)' : ''}</span>
+            <span style="font-size:9.8px;color:var(--muted);">${ageTxt}</span>
           </div>
-          <button class="mini-btn" type="button" data-lp-refresh title="최신 가격 다시 조회 (캐시 갱신)">🔄</button>
+          <button class="mini-btn" type="button" data-lp-refresh data-lp-ts="${ts}" title="최신 가격 다시 조회 (1회 차감)">🔄</button>
         </div>
         ${lowTot ? `
           <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;">
@@ -3906,7 +4138,7 @@ a { color: inherit; text-decoration: none; }
           </div>
         ` : ''}
         ${rowsHtml}
-        <div style="font-size:9.8px;color:var(--muted);line-height:1.35;">※ ${esc(ctx.d1)}~${esc(ctx.d2)} · 성인 ${pax}명 · ICN↔${esc(ctx.arr)} 실시간 조회가입니다. 최종 운임·수하물·좌석은 결제 화면에서 확정됩니다.</div>
+        <div style="font-size:9.8px;color:var(--muted);line-height:1.35;">※ ${esc(ctx.d1)}~${esc(ctx.d2)} · 성인 ${pax}명 · ICN↔${esc(ctx.arr)} 조회가 (${getLiveTtlHours()}시간 캐시 보관 · 동일 조건 재열람 0회 차감). 최종 운임·수하물·좌석은 결제 화면에서 확정됩니다.</div>
       </div>
     `;
   }
@@ -3966,22 +4198,30 @@ a { color: inherit; text-decoration: none; }
       `;
     };
     const extraCnt = Math.max(0, list.length - initShow);
+    const ts = Number(res._cachedTs) || (res.at ? Date.parse(res.at) : Date.now());
+    const ageMin = Math.max(0, Math.floor((Date.now() - ts) / 60000));
+    const isCachedPill = Boolean(res._cached && ageMin >= 15);
+    const ageTxt = res._edgeHit
+      ? `${fmtLiveTime(res.at)} · 공유캐시(0회)`
+      : (res._cached
+        ? `${fmtLiveTime(res.at)} · ${ageMin < 1 ? '방금' : (ageMin < 60 ? `${ageMin}분 전` : `${Math.floor(ageMin / 60)}시간 전`)} 캐시`
+        : `${fmtLiveTime(res.at)} · 방금`);
     return `
       <div class="lp-box">
         <div class="lp-head">
           <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-            <span class="lp-dot">⚡ LIVE · Google 호텔 실시간</span>
+            <span class="lp-dot ${isCachedPill ? 'cached' : ''}">${isCachedPill ? '⚡ 캐시' : '⚡ LIVE'} · Google 호텔</span>
             <span style="font-size:10px;color:var(--muted);">${fmtDateShort(ctx.d1)}~${fmtDateShort(ctx.d2)} · ${nights}박 · ${pax}명</span>
-            <span style="font-size:9.8px;color:var(--muted);">${fmtLiveTime(res.at)}${res._cached ? ' (캐시)' : ''}</span>
+            <span style="font-size:9.8px;color:var(--muted);">${ageTxt}</span>
           </div>
           <div style="display:flex;gap:4px;align-items:center;">
             <a class="mini-btn" href="${esc(gUrl)}" target="_blank" rel="noopener noreferrer">전체 ↗</a>
-            <button class="mini-btn" type="button" data-lp-refresh title="최신 가격 다시 조회 (캐시 갱신)">🔄</button>
+            <button class="mini-btn" type="button" data-lp-refresh data-lp-ts="${ts}" title="최신 가격 다시 조회 (1회 차감)">🔄</button>
           </div>
         </div>
         ${list.length ? list.map(cardHtml).join('') : `<div style="font-size:11px;color:var(--muted);">선택 날짜의 실시간 요금 숙소가 반환되지 않았습니다. 위 예약 버튼에서 직접 확인하세요.</div>`}
         ${extraCnt > 0 ? `<button class="btn sm full" type="button" data-lp-more="0">실시간 숙소 ${extraCnt}곳 더 보기 (총 ${list.length}곳)</button>` : ''}
-        <div style="font-size:9.8px;color:var(--muted);line-height:1.35;">※ Google Hotels 실시간 조회가입니다. 카드사·회원 쿠폰 및 최종 세금은 예약처 결제 화면에서 확정됩니다.</div>
+        <div style="font-size:9.8px;color:var(--muted);line-height:1.35;">※ Google Hotels 조회가 (${getLiveTtlHours()}시간 캐시 보관 · 동일 조건 재열람 0회 차감). 카드사·회원 쿠폰 및 최종 세금은 예약처 결제 화면에서 확정됩니다.</div>
       </div>
     `;
   }
@@ -4028,11 +4268,56 @@ a { color: inherit; text-decoration: none; }
       }
     });
   }
-  async function hydrateLiveFlightsSlot(slotEl, ctx, force = false) {
+  function confirmLiveRefresh(ts) {
+    const ageMs = Date.now() - (Number(ts) || 0);
+    if (ageMs >= 0 && ageMs < LIVE_REFRESH_GUARD_MS) {
+      const m = Math.max(1, Math.round(ageMs / 60000));
+      return window.confirm(`방금 조회한 결과입니다 (약 ${m}분 전).\n무료 횟수 1회를 추가 차감해 지금 다시 조회할까요?`);
+    }
+    return true;
+  }
+  function renderLiveFetchButtonHtml(kind, ctx, pace) {
+    const label = kind === 'flight' ? '실시간 항공권 보기' : '실시간 숙소 요금 보기';
+    if (pace.exhausted) {
+      return `
+        <div class="lp-box err">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <span style="min-width:0;">⛔ 이번 달 무료 ${pace.limit}회를 모두 사용했습니다. 갱신 전까지 아래 예약 버튼에서 확인하세요.</span>
+            <button class="mini-btn" type="button" data-lp-recheck style="flex:none;white-space:nowrap;">잔여 재확인</button>
+          </div>
+        </div>
+      `;
+    }
+    const isWarn = pace.overDaily || pace.inReserve;
+    const pill = isWarn ? '그래도 조회' : '1회 차감 →';
+    return `
+      <button class="lp-setup-strip ${isWarn ? 'warn' : ''}" type="button" data-lp-fetch>
+        <span style="min-width:0;">
+          <span>${isWarn ? '⚠️' : '⚡'} ${esc(ctx.d1.slice(5))}~${esc(ctx.d2.slice(5))} ${label}</span>
+          <span class="lp-strip-sub" data-lp-pace>${esc(fmtPaceSubline(pace))}</span>
+        </span>
+        <span class="lp-strip-pill">${pill}</span>
+      </button>
+    `;
+  }
+  function bindLiveFetchStrip(slotEl, onTrigger, onRecheck) {
+    const fb = slotEl.querySelector('[data-lp-fetch]');
+    if (fb) fb.onclick = onTrigger;
+    const rc = slotEl.querySelector('[data-lp-recheck]');
+    if (rc) rc.onclick = async () => {
+      rc.disabled = true;
+      rc.textContent = '확인중…';
+      try { await fetchLiveAccount(); } catch (_) {}
+      onRecheck();
+    };
+  }
+  async function hydrateLiveFlightsSlot(slotEl, ctx, opts = {}) {
     if (!slotEl || !ctx || !ctx.arr || !ctx.d1 || !ctx.d2) return;
+    const trigger = typeof opts === 'boolean' ? opts : Boolean(opts.trigger);
+    const refresh = typeof opts === 'boolean' ? opts : Boolean(opts.refresh);
     const proxy = getLiveProxyUrl();
     if (!proxy) {
-      slotEl.innerHTML = `<button class="lp-setup-strip" type="button" data-open-live-cfg><span>⚡ 실시간 항공권 가격 자동 조회 연결하기 <span style="font-weight:600;color:var(--muted);">(무료 250회/월)</span></span><span style="color:#10b981;">설정 →</span></button>`;
+      slotEl.innerHTML = `<button class="lp-setup-strip" type="button" data-open-live-cfg><span>⚡ 실시간 항공권 가격 조회 연결하기 <span style="font-weight:600;color:var(--muted);">(무료 250회/월)</span></span><span style="color:#10b981;">설정 →</span></button>`;
       bindLiveSlotCommon(slotEl);
       return;
     }
@@ -4041,11 +4326,25 @@ a { color: inherit; text-decoration: none; }
       return;
     }
     const key = liveFlightKey({ dep: ctx.dep || 'ICN', arr: ctx.arr, d1: ctx.d1, d2: ctx.d2, pax: ctx.pax || S.pax });
-    const cached = !force ? getLiveCached(key) : null;
-    if (!isLiveAutoEnabled() && !cached && !force) {
-      slotEl.innerHTML = `<button class="lp-setup-strip" type="button" data-lp-fetch><span>⚡ 지금 ${esc(ctx.d1.slice(5))}~${esc(ctx.d2.slice(5))} 실시간 항공권 조회 <span style="font-weight:600;color:var(--muted);">(1회 차감)</span></span><span style="color:#10b981;">조회</span></button>`;
-      const fb = slotEl.querySelector('[data-lp-fetch]');
-      if (fb) fb.onclick = () => hydrateLiveFlightsSlot(slotEl, ctx, true);
+    const cached = !refresh ? getLiveCachedEntry(key) : null;
+    const pace = getLivePace();
+    if (!cached && !trigger && !refresh && !shouldAutoFetchNow(pace)) {
+      slotEl.innerHTML = renderLiveFetchButtonHtml('flight', ctx, pace);
+      bindLiveFetchStrip(
+        slotEl,
+        () => hydrateLiveFlightsSlot(slotEl, ctx, { trigger: true, refresh: false }),
+        () => hydrateLiveFlightsSlot(slotEl, ctx, { trigger: false, refresh: false })
+      );
+      primeLiveAccountBg(() => {
+        if (document.body.contains(slotEl) && slotEl.querySelector('[data-lp-fetch],[data-lp-recheck]')) {
+          const np = getLivePace();
+          if (np.exhausted !== pace.exhausted || np.overDaily !== pace.overDaily || np.inReserve !== pace.inReserve) {
+            hydrateLiveFlightsSlot(slotEl, ctx, { trigger: false, refresh: false });
+          } else {
+            refreshVisiblePaceLabels();
+          }
+        }
+      });
       return;
     }
     const reqId = (slotEl._lpReq = (slotEl._lpReq || 0) + 1);
@@ -4053,16 +4352,20 @@ a { color: inherit; text-decoration: none; }
       slotEl.innerHTML = `<div class="lp-box loading">✈️ Google Flights에서 ${esc(fmtDateShort(ctx.d1))}~${esc(fmtDateShort(ctx.d2))} (성인 ${ctx.pax || S.pax}명) 실시간 항공권을 조회하고 있습니다…</div>`;
     }
     try {
-      const res = await fetchLiveFlights({ dep: ctx.dep || 'ICN', arr: ctx.arr, d1: ctx.d1, d2: ctx.d2, pax: ctx.pax || S.pax, force });
+      const res = await fetchLiveFlights({ dep: ctx.dep || 'ICN', arr: ctx.arr, d1: ctx.d1, d2: ctx.d2, pax: ctx.pax || S.pax, force: refresh });
       if (slotEl._lpReq !== reqId || !document.body.contains(slotEl)) return;
       slotEl.innerHTML = renderLiveFlightsBoxHtml(res, ctx);
       bindLiveSlotCommon(slotEl);
       const refBtn = slotEl.querySelector('[data-lp-refresh]');
-      if (refBtn) refBtn.onclick = () => hydrateLiveFlightsSlot(slotEl, ctx, true);
+      if (refBtn) refBtn.onclick = () => {
+        if (confirmLiveRefresh(refBtn.dataset.lpTs)) hydrateLiveFlightsSlot(slotEl, ctx, { trigger: true, refresh: true });
+      };
       if (ctx.heroEl && res.lowestTotal > 0 && document.body.contains(ctx.heroEl)) {
         const pax = Number(res.pax || ctx.pax || 2);
         const pp = Number(res.lowestPerPax) || Math.round(res.lowestTotal / pax);
-        ctx.heroEl.innerHTML = `<div style="font-size:15.5px;font-weight:900;color:#10b981;line-height:1.15;"><span class="lp-live-tag">LIVE</span>${fmtKrw(res.lowestTotal)}</div><div style="font-size:10.2px;color:var(--muted);margin-top:2px;">성인 ${pax}명 총액 · 1인 약 ${fmtKrw(pp)}</div>`;
+        const ageMin = Math.max(0, Math.floor((Date.now() - (Number(res._cachedTs) || Date.now())) / 60000));
+        const tag = (res._cached && ageMin >= 15) ? '캐시' : 'LIVE';
+        ctx.heroEl.innerHTML = `<div style="font-size:15.5px;font-weight:900;color:#10b981;line-height:1.15;"><span class="lp-live-tag">${tag}</span>${fmtKrw(res.lowestTotal)}</div><div style="font-size:10.2px;color:var(--muted);margin-top:2px;">성인 ${pax}명 총액 · 1인 약 ${fmtKrw(pp)}</div>`;
         if (safeHttpUrl(res.googleUrl)) ctx.heroEl.href = safeHttpUrl(res.googleUrl);
       }
       if (ctx.addBtnEl && res.lowestTotal > 0 && document.body.contains(ctx.addBtnEl)) {
@@ -4080,14 +4383,16 @@ a { color: inherit; text-decoration: none; }
       slotEl.innerHTML = `<div class="lp-box err"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><span style="min-width:0;">⚠️ 실시간 항공권 조회 실패: ${esc(err?.message || '연결 오류')}</span><span style="display:flex;gap:4px;flex:none;white-space:nowrap;"><button class="mini-btn" type="button" data-lp-fetch>재시도</button><button class="mini-btn" type="button" data-open-live-cfg>설정</button></span></div></div>`;
       bindLiveSlotCommon(slotEl);
       const fb = slotEl.querySelector('[data-lp-fetch]');
-      if (fb) fb.onclick = () => hydrateLiveFlightsSlot(slotEl, ctx, true);
+      if (fb) fb.onclick = () => hydrateLiveFlightsSlot(slotEl, ctx, { trigger: true, refresh: false });
     }
   }
-  async function hydrateLiveHotelsSlot(slotEl, ctx, force = false) {
+  async function hydrateLiveHotelsSlot(slotEl, ctx, opts = {}) {
     if (!slotEl || !ctx || !ctx.q || !ctx.d1 || !ctx.d2) return;
+    const trigger = typeof opts === 'boolean' ? opts : Boolean(opts.trigger);
+    const refresh = typeof opts === 'boolean' ? opts : Boolean(opts.refresh);
     const proxy = getLiveProxyUrl();
     if (!proxy) {
-      slotEl.innerHTML = `<button class="lp-setup-strip" type="button" data-open-live-cfg><span>⚡ 실시간 숙소 가격 자동 조회 연결하기 <span style="font-weight:600;color:var(--muted);">(무료 250회/월)</span></span><span style="color:#10b981;">설정 →</span></button>`;
+      slotEl.innerHTML = `<button class="lp-setup-strip" type="button" data-open-live-cfg><span>⚡ 실시간 숙소 가격 조회 연결하기 <span style="font-weight:600;color:var(--muted);">(무료 250회/월)</span></span><span style="color:#10b981;">설정 →</span></button>`;
       bindLiveSlotCommon(slotEl);
       return;
     }
@@ -4096,11 +4401,25 @@ a { color: inherit; text-decoration: none; }
       return;
     }
     const key = liveHotelKey({ q: ctx.q, d1: ctx.d1, d2: ctx.d2, pax: ctx.pax || S.pax });
-    const cached = !force ? getLiveCached(key) : null;
-    if (!isLiveAutoEnabled() && !cached && !force) {
-      slotEl.innerHTML = `<button class="lp-setup-strip" type="button" data-lp-fetch><span>⚡ 지금 ${esc(ctx.d1.slice(5))}~${esc(ctx.d2.slice(5))} 실시간 숙소 요금 조회 <span style="font-weight:600;color:var(--muted);">(1회 차감)</span></span><span style="color:#10b981;">조회</span></button>`;
-      const fb = slotEl.querySelector('[data-lp-fetch]');
-      if (fb) fb.onclick = () => hydrateLiveHotelsSlot(slotEl, ctx, true);
+    const cached = !refresh ? getLiveCachedEntry(key) : null;
+    const pace = getLivePace();
+    if (!cached && !trigger && !refresh && !shouldAutoFetchNow(pace)) {
+      slotEl.innerHTML = renderLiveFetchButtonHtml('hotel', ctx, pace);
+      bindLiveFetchStrip(
+        slotEl,
+        () => hydrateLiveHotelsSlot(slotEl, ctx, { trigger: true, refresh: false }),
+        () => hydrateLiveHotelsSlot(slotEl, ctx, { trigger: false, refresh: false })
+      );
+      primeLiveAccountBg(() => {
+        if (document.body.contains(slotEl) && slotEl.querySelector('[data-lp-fetch],[data-lp-recheck]')) {
+          const np = getLivePace();
+          if (np.exhausted !== pace.exhausted || np.overDaily !== pace.overDaily || np.inReserve !== pace.inReserve) {
+            hydrateLiveHotelsSlot(slotEl, ctx, { trigger: false, refresh: false });
+          } else {
+            refreshVisiblePaceLabels();
+          }
+        }
+      });
       return;
     }
     const reqId = (slotEl._lpReq = (slotEl._lpReq || 0) + 1);
@@ -4108,12 +4427,14 @@ a { color: inherit; text-decoration: none; }
       slotEl.innerHTML = `<div class="lp-box loading">🏨 Google 호텔에서 ${esc(fmtDateShort(ctx.d1))}~${esc(fmtDateShort(ctx.d2))} (성인 ${ctx.pax || S.pax}명) 실시간 숙소 요금을 조회하고 있습니다…</div>`;
     }
     try {
-      const res = await fetchLiveHotels({ q: ctx.q, d1: ctx.d1, d2: ctx.d2, pax: ctx.pax || S.pax, force });
+      const res = await fetchLiveHotels({ q: ctx.q, d1: ctx.d1, d2: ctx.d2, pax: ctx.pax || S.pax, force: refresh });
       if (slotEl._lpReq !== reqId || !document.body.contains(slotEl)) return;
       slotEl.innerHTML = renderLiveHotelsBoxHtml(res, ctx);
       bindLiveSlotCommon(slotEl);
       const refBtn = slotEl.querySelector('[data-lp-refresh]');
-      if (refBtn) refBtn.onclick = () => hydrateLiveHotelsSlot(slotEl, ctx, true);
+      if (refBtn) refBtn.onclick = () => {
+        if (confirmLiveRefresh(refBtn.dataset.lpTs)) hydrateLiveHotelsSlot(slotEl, ctx, { trigger: true, refresh: true });
+      };
       const moreBtn = slotEl.querySelector('[data-lp-more]');
       if (moreBtn) {
         moreBtn.onclick = () => {
@@ -4150,8 +4471,31 @@ a { color: inherit; text-decoration: none; }
       slotEl.innerHTML = `<div class="lp-box err"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><span style="min-width:0;">⚠️ 실시간 숙소 조회 실패: ${esc(err?.message || '연결 오류')}</span><span style="display:flex;gap:4px;flex:none;white-space:nowrap;"><button class="mini-btn" type="button" data-lp-fetch>재시도</button><button class="mini-btn" type="button" data-open-live-cfg>설정</button></span></div></div>`;
       bindLiveSlotCommon(slotEl);
       const fb = slotEl.querySelector('[data-lp-fetch]');
-      if (fb) fb.onclick = () => hydrateLiveHotelsSlot(slotEl, ctx, true);
+      if (fb) fb.onclick = () => hydrateLiveHotelsSlot(slotEl, ctx, { trigger: true, refresh: false });
     }
+  }
+  function renderLiveQuotaHtml(pace) {
+    const remPct = pace.limit > 0 && pace.left != null ? Math.max(0, Math.min(100, Math.round((pace.left / pace.limit) * 100))) : 100;
+    const barCls = pace.exhausted || pace.inReserve ? 'low' : (remPct <= 30 || pace.overDaily ? 'warn' : '');
+    const statusTxt = pace.exhausted
+      ? `<span style="color:#fb7185;font-weight:900;">⛔ 소진</span>`
+      : (pace.inReserve
+        ? `<span style="color:#f59e0b;font-weight:900;">🛡️ 비상 예비</span>`
+        : `<span style="color:#10b981;font-weight:800;">✓ 연결 정상</span>`);
+    const remStr = pace.hasAcct ? `${pace.left.toLocaleString()} / ${pace.limit.toLocaleString()}회 (${remPct}%)` : `월 ${pace.limit}회`;
+    const usedStr = pace.hasAcct ? `사용 ${pace.used.toLocaleString()}회` : '';
+    return `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+        <span>${statusTxt} · 무료 잔여 <strong>${remStr}</strong></span>
+        <span style="font-size:10px;color:var(--muted);">${esc([usedStr, pace.plan].filter(Boolean).join(' · '))}</span>
+      </div>
+      <div class="lp-quota-bar ${barCls}"><i style="width:${remPct}%;"></i></div>
+      <div style="font-size:10.3px;color:var(--ink-2);display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+        <span>오늘 이 기기: <strong>${pace.todayUsed} / 권장 ${pace.dailyBudget}회</strong></span>
+        <span style="color:var(--muted);">${esc(pace.cycleLabel)}</span>
+      </div>
+      <div style="font-size:9.8px;color:var(--muted);margin-top:2px;">※ 비상 예비 ${pace.reserve}회 보호 (잔여 ${pace.reserve}회 이하·권장량 도달 시 자동 조회 차단 · 잔여 조회 0회 차감)</div>
+    `;
   }
   async function refreshLiveQuotaBox(quotaEl, urlOverride) {
     if (!quotaEl) return;
@@ -4160,7 +4504,12 @@ a { color: inherit; text-decoration: none; }
       quotaEl.innerHTML = `<span style="color:var(--muted);">프록시 주소를 입력하고 <strong>저장 & 연결 테스트</strong>를 눌러주세요.</span>`;
       return false;
     }
-    quotaEl.innerHTML = `<span style="color:var(--muted);">⏳ 연결 및 이번 달 무료 잔여량 확인 중… (차감 0회)</span>`;
+    const existing = getLiveAcctCached();
+    if (existing && !urlOverride) {
+      quotaEl.innerHTML = renderLiveQuotaHtml(getLivePace());
+    } else {
+      quotaEl.innerHTML = `<span style="color:var(--muted);">⏳ 연결 및 무료 잔여량 확인 중… (차감 0회)</span>`;
+    }
     try {
       const { health, account } = await fetchLiveAccount(base);
       if (!document.body.contains(quotaEl)) return true;
@@ -4168,7 +4517,7 @@ a { color: inherit; text-decoration: none; }
         quotaEl.innerHTML = `<span style="color:#f59e0b;font-weight:800;">⚠️ Worker는 연결됐지만 Cloudflare Secret <code>SERPAPI_KEY</code>가 미등록 상태입니다.</span>`;
         return false;
       }
-      quotaEl.innerHTML = `<span style="color:#10b981;font-weight:800;">✓ 연결 정상</span> · 이번 달 무료 잔여: <strong>${account.left.toLocaleString()} / ${account.monthlyLimit.toLocaleString()}회</strong> <span style="color:var(--muted);">(사용 ${account.used.toLocaleString()}회 · ${esc(account.plan)} · 잔여 조회 0회 차감)</span>`;
+      quotaEl.innerHTML = renderLiveQuotaHtml(getLivePace());
       return true;
     } catch (err) {
       if (!document.body.contains(quotaEl)) return false;
@@ -4183,9 +4532,12 @@ a { color: inherit; text-decoration: none; }
     const saveBtn = $('#btnSaveLiveProxy');
     const clearBtn = $('#btnClearLiveProxy');
     const autoChk = $('#chkLiveAuto');
+    const ttlSel = $('#selLiveTtl');
+    const resetSel = $('#selLiveResetDay');
     const cacheBtn = $('#btnClearLiveCache');
     const quotaEl = $('#liveProxyQuota');
     const badgeEl = $('#liveProxyStatus');
+    const modeBadge = $('#liveProxyModeBadge');
     if (getLiveProxyUrl()) refreshLiveQuotaBox(quotaEl);
     if (saveBtn && inp) {
       saveBtn.onclick = async () => {
@@ -4207,7 +4559,7 @@ a { color: inherit; text-decoration: none; }
     }
     if (clearBtn && inp) {
       clearBtn.onclick = () => {
-        try { localStorage.removeItem(LIVE_PROXY_LS); } catch (_) {}
+        try { localStorage.removeItem(LIVE_PROXY_LS); localStorage.removeItem(LIVE_ACCT_LS); } catch (_) {}
         const fallback = getLiveProxyUrl();
         inp.value = fallback;
         clearBtn.hidden = true;
@@ -4222,13 +4574,38 @@ a { color: inherit; text-decoration: none; }
     if (autoChk) {
       autoChk.onchange = () => {
         try { localStorage.setItem(LIVE_AUTO_LS, autoChk.checked ? '1' : '0'); } catch (_) {}
-        showToast(autoChk.checked ? '자동 실시간 조회 ON' : '자동 조회 OFF (수동 버튼으로만 차감)');
+        if (modeBadge) modeBadge.textContent = autoChk.checked ? '⚡ 자동 (한도내)' : '🛡️ 스마트 절약';
+        showToast(autoChk.checked ? '자동 조회 ON (일 권장량·비상 10회 자동 보호)' : '스마트 절약 ON (필요할 때만 1탭 조회)');
+      };
+    }
+    if (ttlSel) {
+      ttlSel.onchange = () => {
+        const h = Number(ttlSel.value);
+        if ([1, 6, 12, 24].includes(h)) {
+          try { localStorage.setItem(LIVE_TTL_LS, String(h)); } catch (_) {}
+          if (cacheBtn) cacheBtn.textContent = `캐시 비우기 (${getLiveCacheCount()}건)`;
+          refreshVisiblePaceLabels();
+          showToast(`가격 캐시 보관 시간을 ${h}시간으로 변경했습니다`);
+        }
+      };
+    }
+    if (resetSel) {
+      resetSel.onchange = () => {
+        const d = Number(resetSel.value);
+        try {
+          if (d >= 1 && d <= 28) localStorage.setItem(LIVE_RESET_DAY_LS, String(d));
+          else localStorage.removeItem(LIVE_RESET_DAY_LS);
+        } catch (_) {}
+        if (quotaEl && getLiveProxyUrl()) quotaEl.innerHTML = renderLiveQuotaHtml(getLivePace());
+        refreshVisiblePaceLabels();
+        showToast(d >= 1 ? `매월 ${d}일 갱신 기준으로 일 권장량을 계산합니다` : '기본 30일 기준 (일 8회)으로 변경했습니다');
       };
     }
     if (cacheBtn) {
       cacheBtn.onclick = () => {
         clearLiveCache();
-        showToast('실시간 가격 로컬 캐시(30분)를 비웠습니다');
+        cacheBtn.textContent = '캐시 비우기 (0건)';
+        showToast(`실시간 가격 로컬 캐시(${getLiveTtlHours()}시간)를 비웠습니다`);
       };
     }
   }
@@ -9024,40 +9401,60 @@ a { color: inherit; text-decoration: none; }
         const lpUrl = getLiveProxyUrl();
         const lpIsDef = Boolean(lpUrl && !lpSaved);
         const lpAuto = isLiveAutoEnabled();
+        const lpTtl = getLiveTtlHours();
+        const lpRd = getLiveResetDay();
+        const lpCnt = getLiveCacheCount();
         return `
           <div class="sec-head">
             <h2 class="sec-title">⚡ 실시간 가격 API (SerpApi 연동)</h2>
           </div>
           <div class="card" id="liveProxyCard" style="margin-bottom:10px;border-color:color-mix(in srgb, #10b981 36%, var(--line));">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-              <strong style="font-size:13.5px;">항공·숙소 실시간 요금 자동 표시</strong>
-              <span class="badge ${lpUrl ? 'good' : ''}" id="liveProxyStatus">${lpUrl ? (lpIsDef ? '🟢 연결됨 (기본)' : '🟢 연결됨') : '⚪ 미연결'}</span>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+              <strong style="font-size:13.5px;">항공·숙소 실시간 요금 · 월 250회 절약</strong>
+              <span style="display:flex;gap:4px;align-items:center;">
+                <span class="badge brand" id="liveProxyModeBadge" style="font-size:9.8px;">${lpAuto ? '⚡ 자동 (한도내)' : '🛡️ 스마트 절약'}</span>
+                <span class="badge ${lpUrl ? 'good' : ''}" id="liveProxyStatus">${lpUrl ? (lpIsDef ? '🟢 연결됨 (기본)' : '🟢 연결됨') : '⚪ 미연결'}</span>
+              </span>
             </div>
-            <div style="font-size:11px;color:var(--muted);margin-top:5px;line-height:1.45;">
-              SerpApi(월 250회 무료 · 카드 불필요) + 본인 Cloudflare Worker 프록시를 연결하면 선택한 날짜의 <strong>Google Flights · Google 호텔 실시간 KRW 요금</strong>을 도시 화면에서 자동으로 불러옵니다. API 키는 Worker Secret에만 보관됩니다.
+            <div id="liveProxyQuota" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--surface-pill);border:1px solid var(--line);font-size:11px;line-height:1.4;">
+              ${lpUrl ? '⏳ 잔여량 확인 중…' : '미연결 상태에서는 기존 <strong>실시간 확인 ↗</strong> 버튼으로 안전하게 표시됩니다.'}
             </div>
+            <div class="lp-pace-grid">
+              <div class="field" style="gap:3px;">
+                <label style="font-size:10.2px;color:var(--muted);font-weight:700;">캐시 보관 시간 (재열람 0회)</label>
+                <select class="select" id="selLiveTtl" style="font-size:11.5px;padding:6px 8px;">
+                  <option value="1" ${lpTtl === 1 ? 'selected' : ''}>1시간 (민감)</option>
+                  <option value="6" ${lpTtl === 6 ? 'selected' : ''}>6시간 (추천)</option>
+                  <option value="12" ${lpTtl === 12 ? 'selected' : ''}>12시간 (절약)</option>
+                  <option value="24" ${lpTtl === 24 ? 'selected' : ''}>24시간 (초절약)</option>
+                </select>
+              </div>
+              <div class="field" style="gap:3px;">
+                <label style="font-size:10.2px;color:var(--muted);font-weight:700;">SerpApi 월 갱신일 (가입일)</label>
+                <select class="select" id="selLiveResetDay" style="font-size:11.5px;padding:6px 8px;">
+                  <option value="0" ${lpRd === 0 ? 'selected' : ''}>자동 · 30일 (일 8회)</option>
+                  ${Array.from({ length: 28 }, (_, i) => `<option value="${i + 1}" ${lpRd === i + 1 ? 'selected' : ''}>매월 ${i + 1}일</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <label style="display:flex;align-items:flex-start;gap:7px;margin-top:9px;font-size:11.5px;cursor:pointer;line-height:1.35;">
+              <input type="checkbox" id="chkLiveAuto" style="margin-top:2px;" ${lpAuto ? 'checked' : ''}>
+              <span>도시를 열 때 자동 조회 <span style="font-size:10px;color:var(--muted);">(끄면 관심 도시에서만 1탭 조회 · 켜도 일 권장량 초과/잔여 ${LIVE_RESERVE}회 이하 시 자동 차단)</span></span>
+            </label>
             <div style="margin-top:8px;">
-              <input class="input" id="inpLiveProxy" type="url" placeholder="https://travel-guide-live.xxxx.workers.dev" value="${esc(lpUrl)}" autocomplete="off" spellcheck="false">
+              <input class="input" id="inpLiveProxy" type="url" placeholder="https://travel-guide-live.xxxx.workers.dev" value="${esc(lpUrl)}" autocomplete="off" spellcheck="false" style="font-size:11.5px;">
             </div>
             <div class="lp-cfg-row">
               <button class="btn sm primary" id="btnSaveLiveProxy" type="button">저장 & 연결 테스트</button>
               <button class="btn sm" id="btnClearLiveProxy" type="button" ${lpSaved ? '' : 'hidden'}>해제</button>
-              <button class="btn sm" id="btnClearLiveCache" type="button">캐시 비우기</button>
+              <button class="btn sm" id="btnClearLiveCache" type="button">캐시 비우기 (${lpCnt}건)</button>
             </div>
-            <label style="display:flex;align-items:center;gap:7px;margin-top:9px;font-size:11.8px;cursor:pointer;">
-              <input type="checkbox" id="chkLiveAuto" ${lpAuto ? 'checked' : ''}>
-              <span>도시를 열 때 자동으로 실시간 가격 조회 <span style="font-size:10.2px;color:var(--muted);">(30분 캐시)</span></span>
-            </label>
-            <div id="liveProxyQuota" style="margin-top:8px;padding:7px 9px;border-radius:9px;background:var(--surface-pill);border:1px solid var(--line);font-size:11px;line-height:1.4;">
-              ${lpUrl ? '⏳ 잔여량 확인 중…' : '미연결 상태에서는 기존 <strong>실시간 확인 ↗</strong> 버튼으로 안전하게 표시됩니다.'}
-            </div>
-            <details style="margin-top:8px;font-size:11px;color:var(--ink-2);line-height:1.5;">
-              <summary style="cursor:pointer;font-weight:800;color:var(--brand);">📖 2분 무료 연결 가이드 (3단계)</summary>
+            <details style="margin-top:8px;font-size:10.8px;color:var(--ink-2);line-height:1.5;">
+              <summary style="cursor:pointer;font-weight:800;color:var(--brand);">📖 250회 절약 기준 · 연결 가이드</summary>
               <div style="margin-top:6px;padding-left:2px;">
-                1) <strong>serpapi.com</strong> 무료 가입(카드 불필요, 월 250회) → 대시보드에서 <code>Your Private API Key</code> 복사<br>
-                2) <strong>dash.cloudflare.com</strong> → Workers & Pages → Create Worker(<code>travel-guide-live</code>) → 저장소 <code>worker/index.js</code> 전체 붙여넣기 후 Deploy → Settings → Variables and Secrets → <strong>Secret</strong> 추가(이름: <code>SERPAPI_KEY</code>, 값: 복사한 키)<br>
-                3) 발급된 <code>https://...workers.dev</code> 주소를 위 입력창에 붙여넣고 <strong>저장 & 연결 테스트</strong> 클릭<br>
-                <span style="font-size:10px;color:var(--muted);">※ 홈 전체가 아닌 도시를 열 때만 조회하며, 기기 30분·Worker 30분·SerpApi 1시간 캐시로 무료 횟수를 절약합니다.</span>
+                • <strong>배분:</strong> 250회 = <strong>일 8회 × 30일 (240회) + 실제 예약일 비상 예비 10회</strong> (미사용 횟수는 다음 달 이월되지 않으며, SerpApi 무료 플랜은 <strong>가입일 기준 매월 갱신</strong>됩니다.)<br>
+                • <strong>중복 방지:</strong> 기본 수동 1탭 조회(날짜 변경 중 0회 차감) · 항공/숙소 개별 조회 · 기기 6시간 캐시 · 10분 이내 🔄 재조회 확인 창 · 친구와 Worker 공유 캐시 자동 활용.<br>
+                • <strong>Worker 연결:</strong> <code>serpapi.com</code> 무료 가입 → Cloudflare Worker에 <code>worker/index.js</code> 배포 → Secret <code>SERPAPI_KEY</code> 등록 후 주소 입력.
               </div>
             </details>
           </div>
@@ -9068,11 +9465,11 @@ a { color: inherit; text-decoration: none; }
         <h2 class="sec-title">📊 데이터 출처 및 수집 시각</h2>
       </div>
       <div class="notice">
-        <div><strong>앱 버전:</strong> v5.1 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
+        <div><strong>앱 버전:</strong> v5.2 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
         <div style="margin-top:4px;"><strong>원칙:</strong> 검증·수집된 가격과 공시 통계만 표시하며, 미수집 항목은 추정·보간하지 않고 '미수집'으로 표기합니다.</div>
         <div style="margin-top:6px;">
           • <strong>데이터 수집 시각:</strong> ${esc(D.meta?.at || '확인 불가')} ${liveApplied ? '(live.js 최신 자동갱신 적용됨)' : '(내장 검증 데이터 기준)'}<br>
-          • <strong>실시간 항공·숙소 가격 (선택 연동):</strong> SerpApi (Google Flights · Google Hotels) — 개인 Cloudflare Worker 프록시 경유, API 키는 Worker Secret에만 보관(앱·저장소 미포함), 30분 캐시<br>
+          • <strong>실시간 항공·숙소 가격 (선택 연동):</strong> SerpApi (Google Flights · Google Hotels) — 개인 Cloudflare Worker 프록시 경유, API 키는 Worker Secret에만 보관(앱·저장소 미포함), 스마트 절약(기본 6시간 캐시 · 수동 1탭 · 일 권장 페이스)<br>
           • <strong>전 세계 250개 확장 여행지 · 실시간 검색:</strong> Wikivoyage (CC BY-SA 4.0) · 한국어 위키백과 · Open-Meteo Geocoding (69개국 228개 해외 + 22개 국내 추가, 숙소·맛집·명소·좌표 기반 최적 동선)<br>
           • <strong>땡처리 · 공동구매 항공권:</strong> 땡처리닷컴 공개 블록·공동구매 좌석 (${esc(TTANG_DATA.meta?.at || '수집 대기')}, 잔여석 1석↑ 블록·왕복 총액만 수집, 1일 4회 자동 갱신) + 주요 여행사 10곳 바로가기<br>
           • <strong>해외 운임:</strong> 아비아세일즈 캐시 (ICN 출발 직항 1인 왕복 최저가, 실제 예약가와 차이 가능)<br>
@@ -13566,7 +13963,7 @@ a { color: inherit; text-decoration: none; }
     if (WIZ.step === 'gate') {
       shell.innerHTML = `
         <div class="ob-gate-center">
-          <span class="ob-logo-pill">✈️ 여행 길잡이 <span class="badge brand" style="font-size:9.5px;">v5.1</span></span>
+          <span class="ob-logo-pill">✈️ 여행 길잡이 <span class="badge brand" style="font-size:9.5px;">v5.2</span></span>
           <h1 class="ob-h1">이번 여행,<br>어떻게 시작할까요?</h1>
           <p class="ob-sub">질문 5개만 톡톡 고르면 예산·일정·테마에 딱 맞는 <strong>AI PICK TOP 3</strong>와 <strong>TOP 5</strong>를 바로 조합해 드립니다.</p>
           <div class="ob-stack" style="margin-top:8px;">
