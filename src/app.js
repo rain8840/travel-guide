@@ -696,7 +696,7 @@
         ...x,
         hotel_key: x.key,
         area: x.loc || key,
-        src: 'TripAdvisor · Xotelo',
+        src: 'TripAdvisor',
         desc: `${x.type || 'Hotel'}${x.ta_rating ? ` · ★ ${Number(x.ta_rating).toFixed(1)}/5` : ''}${x.cnt ? ` (후기 ${Number(x.cnt).toLocaleString()})` : ''}${x.ota ? ` · 최저 ${x.ota}` : ''}`,
         price: p,
         _isExtra: true,
@@ -918,11 +918,13 @@
     }
     const visibleCuisines = FOOD_CUISINES.filter((c) => c.id === 'all' || (cCounts.get(c.id) || 0) > 0);
     const kws = quickKws.length ? quickKws : (isDom ? ['한식', '해산물·회', '고기', '국수·면', '카페', '현지인', '노포'] : ['local food', 'ramen/noodle', 'seafood', 'cafe', 'steak/bbq', 'bar', 'michelin']);
-    return `
-      <div class="food-filter-box" data-ff-scope="${esc(scope)}">
-        <div class="food-filter-search">
-          <input class="input" type="search" data-ff-input="${esc(scope)}" value="${esc(q)}" placeholder="🔍 메뉴·식당명·동네 상세 검색 (예: ${isDom ? '국밥, 회, 해운대' : '라멘, 스시, 미슐랭'})" autocomplete="off" style="font-size:12px;padding:7px 10px;">
-          ${(q || cuisine !== 'all' || price !== 'all' || area !== 'all' || sort !== 'rec') ? `<button class="mini-btn" type="button" data-ff-reset="${esc(scope)}" style="flex:none;white-space:nowrap;">초기화</button>` : ''}
+    const hasActive = Boolean(q || cuisine !== 'all' || price !== 'all' || area !== 'all' || sort !== 'rec');
+    const isSmall = items.length < 10;
+    const isOpen = Boolean(S.foodFilterOpen || hasActive);
+    const filterBody = isOpen ? `
+        <div class="food-filter-search" style="margin-top:6px;">
+          <input class="input" type="search" data-ff-input="${esc(scope)}" value="${esc(q)}" placeholder="🔍 메뉴·식당명·동네 검색 (예: ${isDom ? '국밥, 회, 해운대' : '라멘, 스시, 미슐랭'})" autocomplete="off" style="font-size:12px;padding:7px 10px;">
+          ${hasActive ? `<button class="mini-btn" type="button" data-ff-reset="${esc(scope)}" style="flex:none;white-space:nowrap;">초기화</button>` : ''}
         </div>
         ${visibleCuisines.length > 2 ? `
           <div class="stay-theme-strip" style="margin-bottom:5px;">
@@ -944,6 +946,17 @@
           <span style="font-size:10px;color:var(--muted);font-weight:700;flex:none;">지도 바로검색:</span>
           ${kws.slice(0, 6).map((kw) => `<a href="${isDom ? linkNaverMap(`${cityName} ${kw} 맛집`) : linkGoogleMap(`${cityName} best ${kw}`)}" target="_blank" rel="noopener noreferrer">${esc(kw)} ↗</a>`).join('')}
         </div>
+    ` : '';
+    return `
+      <div class="food-filter-box" data-ff-scope="${esc(scope)}" style="${!isOpen ? 'padding:6px 10px;' : ''}">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+          <span style="font-size:11.2px;font-weight:800;color:var(--ink-2);">🍽 추천 맛집 ${items.length}곳${isSmall ? ' · 한눈에 보기' : ''}</span>
+          <div style="display:flex;align-items:center;gap:5px;">
+            ${hasActive && !isOpen ? `<button class="mini-btn" type="button" data-ff-reset="${esc(scope)}">초기화</button>` : ''}
+            <button class="chip ${isOpen ? (isDom ? 'coral' : 'brand') + ' active' : ''}" type="button" data-ff-toggle="${esc(scope)}" style="font-size:10.5px;padding:3px 9px;">⚙️ 필터·검색 ${isOpen ? '▲' : '▾'}</button>
+          </div>
+        </div>
+        ${filterBody}
       </div>
     `;
   }
@@ -961,6 +974,8 @@
       if (scope === 'world' && S.detail) renderWorldDetail(S.detail.id, S.detail.subtab);
       else renderDetail();
     };
+    const tog = root.querySelector(`[data-ff-toggle="${scope}"]`);
+    if (tog) tog.onclick = () => { S.foodFilterOpen = !S.foodFilterOpen; rerender(); };
     root.querySelectorAll(`[data-ff-cuisine][data-ff-s="${scope}"]`).forEach((b) => {
       b.onclick = () => { S.detailFoodCuisine = b.dataset.ffCuisine; rerender(); };
     });
@@ -1147,11 +1162,11 @@
       const tot = p * n;
       return {
         cls: 'lp-last-px is-live',
-        html: `<strong><span class="lp-live-tag">✓ 예약가능</span>약 ${fmtKrw(p)}</strong><span>1박 · 세전${n > 1 ? ` · 총 약 ${fmtKrw(tot)}` : ''} · ${esc(exactXot.ota || 'Xotelo')}</span>`,
+        html: `<strong><span class="lp-live-tag">✓ 예약가능</span>약 ${fmtKrw(p)}</strong><span>1박 · 세전${n > 1 ? ` · 총 약 ${fmtKrw(tot)}` : ''} · ${esc(exactXot.ota || '타 OTA')}</span>`,
         dispPn: p,
         exactFlag: true,
         soldOut: false,
-        otaLbl: `${exactXot.ota || 'Xotelo'} 확인 ${exactXot.at || ''}`.trim(),
+        otaLbl: `${exactXot.ota || '타 OTA'} 확인 ${exactXot.at || ''}`.trim(),
       };
     }
     if (exactYeogi && exactYeogi.av === false) {
@@ -1190,7 +1205,7 @@
     const exactSerp = (lastH && lastH.d1 === d1 && lastH.d2 === d2 && lastH.pn > 0) ? lastH : null;
     const xPn = rate ? rate.krw : (st._isExtra || st.source === 'xotelo' ? (Number(st.price) || 0) : 0);
     const exactXot = (xIn && xOut && xIn === d1 && xOut === d2 && xPn > 0)
-      ? { pn: xPn, at: xotMd, ota: rate?.ota || st.ota || 'Xotelo' }
+      ? { pn: xPn, at: xotMd, ota: rate?.ota || st.ota || '타 OTA' }
       : null;
     let samplePn = 0;
     let sampleLbl = '';
@@ -1224,7 +1239,7 @@
   function buildOvsPriceContext(h, d1, d2, { sampleIn, sampleOut, sampleMd, xotMd, perNight, lastH }) {
     const exactSerp = (lastH && lastH.d1 === d1 && lastH.d2 === d2 && lastH.pn > 0) ? lastH : null;
     const exactXot = (sampleIn && sampleOut && sampleIn === d1 && sampleOut === d2 && perNight > 0)
-      ? { pn: perNight, at: xotMd, ota: h.otas?.[0]?.ota || 'Xotelo' }
+      ? { pn: perNight, at: xotMd, ota: h.otas?.[0]?.ota || '타 OTA' }
       : null;
     let samplePn = 0;
     let sampleLbl = '';
@@ -2007,8 +2022,8 @@
       if (banner) {
         banner.className = 'stay-verify-banner is-warn' + (banner.dataset.compact ? ' is-compact' : '');
         banner.innerHTML = isBundledMatch
-          ? `<span style="min-width:0;">✓ <strong>${esc(curWin)}</strong> 사전 확인일 · 다른 날짜 실시간 확인(예약가능/매진 · 0회 차감)은 <strong>Worker v3.0</strong> 적용 후 자동 켜집니다.</span><button class="mini-btn" type="button" data-open-live-cfg style="flex:none;">상태</button>`
-          : `<span style="min-width:0;">⚠️ <strong>실시간 날짜 확인 OFF</strong> (Worker v3.0 미적용) — 현재는 <strong>${esc(winDesc || '기본일')}</strong>만 즉시 확인되며, v3.0 적용 시 선택한 모든 날짜가 자동 확인(0회 차감)됩니다.</span><button class="mini-btn" type="button" data-open-live-cfg style="flex:none;">상태</button>`;
+          ? `<span style="min-width:0;">✓ <strong>${esc(curWin)}</strong> 사전 확인일 · 다른 날짜 실시간 확인은 연결 후 자동으로 켜집니다.</span>`
+          : `<span style="min-width:0;">ℹ️ 현재는 <strong>${esc(winDesc || '기본일')}</strong> 사전 확인가만 표시되며, 선택한 날짜 실시간 요금은 예약 버튼에서 바로 확인할 수 있어요.</span>`;
         const b = banner.querySelector('[data-open-live-cfg]');
         if (b) b.onclick = (e) => { e.preventDefault(); openLiveProxyConfig(); };
       }
@@ -2039,7 +2054,7 @@
 
     const srcLbl = [
       (isDom && freeEps.includes('yeogi')) ? '여기어때' : '',
-      freeEps.includes('xotelo') ? 'Xotelo' : '',
+      freeEps.includes('xotelo') ? '타 OTA' : '',
     ].filter(Boolean).join('·');
 
     const totalAll = parsed.length;
@@ -2067,10 +2082,10 @@
       banner.className = 'stay-verify-banner' + (banner.dataset.compact ? ' is-compact' : '');
       const busy = inFlight > 0 || queue.length > 0;
       if (busy) {
-        banner.innerHTML = `<span>⏳ <strong>${esc(fmtWinMd(d1, d2))}</strong> (${nights}박) 예약가능·매진 확인 중… (${done}/${totalAll} · ${esc(srcLbl)} · 0회 차감)</span>`;
+        banner.innerHTML = `<span>⏳ <strong>${esc(fmtWinMd(d1, d2))}</strong> (${nights}박) 예약가능 여부 확인 중… (${done}/${totalAll} · ${esc(srcLbl)})</span>`;
       } else {
         const rem = totalAll - done;
-        banner.innerHTML = `<span>✓ <strong>${esc(fmtWinMd(d1, d2))}</strong> 확인 (${done}/${totalAll}곳 · 예약가능 ${cntAvail}${cntSold ? ` · 매진 ${cntSold}` : ''}${cntOther ? ` · 제한 ${cntOther}` : ''}${rem > 0 ? ` · 아래 스크롤 시 ${rem}곳 추가` : ''} · 0회 차감)</span>`;
+        banner.innerHTML = `<span>✓ <strong>${esc(fmtWinMd(d1, d2))}</strong> 확인 완료 (${done}/${totalAll}곳 · 가능 ${cntAvail}${cntSold ? ` · 매진 ${cntSold}` : ''}${cntOther ? ` · 제한 ${cntOther}` : ''}${rem > 0 ? ` · 스크롤 시 ${rem}곳 추가` : ''})</span>`;
       }
     };
 
@@ -2541,11 +2556,20 @@
     const ap = String(ctx.arr || '').trim().toUpperCase();
     const key = liveFlightKey({ dep: ctx.dep || 'ICN', arr: ap, d1: ctx.d1, d2: ctx.d2, pax: ctx.pax || S.pax });
     const cached = getLiveCachedEntry(key, LIVE_LAST_TTL_MS);
-    const snap = SERP_SNAP.flights && SERP_SNAP.flights[ap];
-    const snapMatches = Boolean(snap && snap.d1 === ctx.d1 && snap.d2 === ctx.d2 && (Number(snap.pax) || 1) === (Number(ctx.pax || S.pax) || 1));
+    const reqDep = String(ctx.dep || 'ICN').toUpperCase();
+    const reqPax = Math.max(Number(ctx.pax || S.pax) || 1, 1);
+    const snap = reqDep === 'ICN' && SERP_SNAP.flights && SERP_SNAP.flights[ap];
+    const snapMatches = Boolean(snap && snap.d1 === ctx.d1 && snap.d2 === ctx.d2 && Number(snap.lowestPerPax) > 0);
     const res = cached
       ? { ...cached.data, _cached: true, _cachedTs: cached.ts }
-      : (snapMatches ? { ...snap, _cached: true, _snap: true, _cachedTs: Date.parse(snap.at || '') || Date.now() } : null);
+      : (snapMatches ? {
+        ...snap,
+        pax: reqPax,
+        lowestTotal: Math.round(Number(snap.lowestPerPax) * reqPax),
+        _cached: true,
+        _snap: true,
+        _cachedTs: Date.parse(snap.at || '') || Date.now(),
+      } : null);
     if (!res) {
       slotEl.innerHTML = '';
       return;
@@ -2556,7 +2580,7 @@
       const pax = Number(res.pax || ctx.pax || 2);
       const pp = Number(res.lowestPerPax) || Math.round(res.lowestTotal / pax);
       const tag = res._snap ? '자동' : '저장';
-      ctx.heroEl.innerHTML = `<div style="font-size:15.5px;font-weight:900;color:#10b981;line-height:1.15;"><span class="lp-live-tag">${tag}</span>${fmtKrw(res.lowestTotal)}</div><div style="font-size:10.2px;color:var(--muted);margin-top:2px;">성인 ${pax}명 총액 · 1인 약 ${fmtKrw(pp)}</div>`;
+      ctx.heroEl.innerHTML = `<div style="font-size:15.5px;font-weight:900;color:#10b981;line-height:1.15;"><span class="lp-live-tag">${tag}</span>1인 약 ${fmtKrw(pp)}</div><div style="font-size:10.2px;color:var(--muted);margin-top:2px;">${pax > 1 ? `성인 ${pax}명 합계 약 ${fmtKrw(res.lowestTotal)} · ` : ''}왕복 기준</div>`;
       if (safeHttpUrl(res.googleUrl)) ctx.heroEl.href = safeHttpUrl(res.googleUrl);
     }
     if (ctx.addBtnEl && res.lowestTotal > 0 && document.body.contains(ctx.addBtnEl)) {
@@ -3990,7 +4014,7 @@
 
     html += `
       <div class="notice" style="margin-top:12px;font-size:10.5px;">
-        ※ <strong>출처:</strong> Wikivoyage (CC BY-SA 4.0${guide?.wv ? ` · ${esc(guide.wv)}` : ''}) · OpenStreetMap (ODbL) · 한국어 위키백과 · Open-Meteo${guide?.live ? ' (무료 실시간 로드)' : ' (사전 수집 샤드)'}.<br>
+        ※ <strong>출처:</strong> Wikivoyage (CC BY-SA 4.0${guide?.wv ? ` · ${esc(guide.wv)}` : ''}) · OpenStreetMap (ODbL) · 한국어 위키백과 · 공개 기상 데이터${guide?.live ? '' : ' (사전 저장)'}.<br>
         ※ 임의 가격을 생성하지 않으며, 표기된 참고 요금 외 실시간 항공·숙소 최저가는 예약 버튼에서 확인하세요.
       </div>
     `;
@@ -4194,10 +4218,31 @@
     전주: '한옥 야경에 야시장 먹방까지. 배부르고 행복한 1등!',
   };
 
+  const DEP_AIRPORTS = [
+    { k: 'ICN', l: '인천', full: '인천 (ICN)', tdep: 'all' },
+    { k: 'GMP', l: '김포', full: '김포 (GMP)', tdep: 'metro' },
+    { k: 'PUS', l: '부산', full: '부산 (PUS)', tdep: 'local' },
+    { k: 'CJJ', l: '청주', full: '청주 (CJJ)', tdep: 'local' },
+    { k: 'TAE', l: '대구', full: '대구 (TAE)', tdep: 'local' },
+  ];
+  // Verified landscape landmark thumbnails (Wikimedia Commons, HTTP 200 checked; gradient fallback on error)
+  const OVS_LANDMARK_PHOTOS = {
+    TYO: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/88/Shibuya_Crossing%2C_Aerial.jpg/960px-Shibuya_Crossing%2C_Aerial.jpg',
+    OSA: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/Osaka_Dotonbori_Ebisu_Bridge.jpg/960px-Osaka_Dotonbori_Ebisu_Bridge.jpg',
+    FUK: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8b/20100719_Dazaifu_Tenmangu_Shrine_3328.jpg/960px-20100719_Dazaifu_Tenmangu_Shrine_3328.jpg',
+    SPK: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/93/Sapporo-TV-Tower-2025.jpg/960px-Sapporo-TV-Tower-2025.jpg',
+    OKA: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/53/Onna_Okinawa_Japan_Cape-Manzamo-01.jpg/960px-Onna_Okinawa_Japan_Cape-Manzamo-01.jpg',
+    TPE: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ea/Taipei_Skyline_2022.06.29.jpg/960px-Taipei_Skyline_2022.06.29.jpg',
+    DAD: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/Golden_Bridge_Vietnam.jpg/960px-Golden_Bridge_Vietnam.jpg',
+    BKK: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2a/%E0%B9%80%E0%B8%88%E0%B8%94%E0%B8%B5%E0%B8%A2%E0%B9%8C%E0%B8%9B%E0%B8%A3%E0%B8%B0%E0%B8%98%E0%B8%B2%E0%B8%99%E0%B8%97%E0%B8%A3%E0%B8%87%E0%B8%9B%E0%B8%A3%E0%B8%B2%E0%B8%87%E0%B8%84%E0%B9%8C%E0%B8%A7%E0%B8%B1%E0%B8%94%E0%B8%AD%E0%B8%A3%E0%B8%B8%E0%B8%932.jpg/960px-%E0%B9%80%E0%B8%88%E0%B8%94%E0%B8%B5%E0%B8%A2%E0%B9%8C%E0%B8%9B%E0%B8%A3%E0%B8%B0%E0%B8%98%E0%B8%B2%E0%B8%99%E0%B8%97%E0%B8%A3%E0%B8%87%E0%B8%9B%E0%B8%A3%E0%B8%B2%E0%B8%87%E0%B8%84%E0%B9%8C%E0%B8%A7%E0%B8%B1%E0%B8%94%E0%B8%AD%E0%B8%A3%E0%B8%B8%E0%B8%932.jpg',
+    CEB: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e9/Kawasan_Falls_Level_1%2C_Badian%2C_Cebu_in_2026.jpg/960px-Kawasan_Falls_Level_1%2C_Badian%2C_Cebu_in_2026.jpg',
+    HKG: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/06/Avenue_of_Stars_201901.jpg/960px-Avenue_of_Stars_201901.jpg',
+    SIN: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Marina_Bay_Sands_%28I%29.jpg/960px-Marina_Bay_Sands_%28I%29.jpg',
+    SHA: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/The_Bund_2.jpg/960px-The_Bund_2.jpg',
+    TAO: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/18/Qingdao_Harbour_51341-Qingdao_%2849055637186%29.jpg/960px-Qingdao_Harbour_51341-Qingdao_%2849055637186%29.jpg',
+  };
   function getOvsHeroPhoto(code) {
-    const list = OVS_HOTELS[code] || [];
-    const hit = list.find((h) => h.image && !/default|placeholder/i.test(h.image));
-    return hit ? hit.image : '';
+    return OVS_LANDMARK_PHOTOS[code] || '';
   }
 
   // Live FX state (seeded from verified 2026-12-16 XE/Open-ER data, auto-refreshed on load)
@@ -4313,6 +4358,11 @@
     planExpandedId: null,        // null = all saved trip banners collapsed by default
     wizResult: Array.isArray(saved.wizResult) ? saved.wizResult : [],
     wizBudget: Number(saved.wizBudget) > 0 ? Math.round(Number(saved.wizBudget)) : 0,
+    depAirport: ['ICN', 'GMP', 'PUS', 'CJJ', 'TAE'].includes(saved.depAirport) ? saved.depAirport : 'ICN',
+    ttangFilterOpen: false,
+    foodFilterOpen: false,
+    planMapOpen: false,
+    devDebugOpen: false,
     themeMode: saved.themeMode || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
     savedCities: Array.isArray(saved.savedCities) ? saved.savedCities : [], // [{type:'ovs'|'dom', id, name}]
     savedPlaces: Array.isArray(saved.savedPlaces) ? saved.savedPlaces : [], // [{id, kind, name, city, price, url}]
@@ -4371,6 +4421,7 @@
         compare: S.compare,
         wizResult: S.wizResult,
         wizBudget: S.wizBudget || 0,
+        depAirport: S.depAirport || 'ICN',
         plan: S.plan,
         planFoodTier: S.planFoodTier,
         savedPlans: S.savedPlans,
@@ -4628,27 +4679,27 @@
   }
 
   // Verified booking links (Strictly following handoff specification)
-  function linkNaverFlights(code, d1, d2, pax = S.pax, dep = 'ICN') {
+  function linkNaverFlights(code, d1, d2, pax = S.pax, dep = S.depAirport || 'ICN') {
     const ap = (AIRPORT_MAP[code] || code).toUpperCase();
-    const dp = String(dep || 'ICN').toUpperCase();
+    const dp = String(dep || S.depAirport || 'ICN').toUpperCase();
     const f = (s) => String(s || '').replace(/-/g, '');
     return `https://flight.naver.com/flights/international/${dp}-${ap}-${f(d1)}/${ap}-${dp}-${f(d2)}?adult=${Math.max(1, Number(pax) || 1)}&fareType=Y`;
   }
-  function linkSkyscanner(code, d1, d2, pax = S.pax, dep = 'ICN') {
+  function linkSkyscanner(code, d1, d2, pax = S.pax, dep = S.depAirport || 'ICN') {
     const ap = (AIRPORT_MAP[code] || code).toLowerCase();
-    const dp = String(dep || 'ICN').toLowerCase();
+    const dp = String(dep || S.depAirport || 'ICN').toLowerCase();
     const f = (s) => s.replace(/-/g, '').slice(2);
     return `https://www.skyscanner.co.kr/transport/flights/${dp}/${ap}/${f(d1)}/${f(d2)}/?adultsv2=${pax}`;
   }
-  function linkGoogleFlights(code, d1, d2, pax = S.pax, dep = 'ICN') {
+  function linkGoogleFlights(code, d1, d2, pax = S.pax, dep = S.depAirport || 'ICN') {
     const ap = (AIRPORT_MAP[code] || code).toUpperCase();
-    const dp = String(dep || 'ICN').toUpperCase();
+    const dp = String(dep || S.depAirport || 'ICN').toUpperCase();
     const n = Math.max(1, Number(pax) || 1);
     return `https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights to ${ap} from ${dp} on ${d1} through ${d2} for ${n} ${n === 1 ? 'adult' : 'adults'}`)}&hl=ko&gl=KR&curr=KRW`;
   }
-  function linkKayak(code, d1, d2, pax = S.pax, dep = 'ICN') {
+  function linkKayak(code, d1, d2, pax = S.pax, dep = S.depAirport || 'ICN') {
     const ap = (AIRPORT_MAP[code] || code).toUpperCase();
-    const dp = String(dep || 'ICN').toUpperCase();
+    const dp = String(dep || S.depAirport || 'ICN').toUpperCase();
     const n = Math.max(1, Number(pax) || 1);
     return `https://www.kayak.co.kr/flights/${dp}-${ap}/${d1}/${d2}/${n}adults?currency=KRW`;
   }
@@ -5198,7 +5249,7 @@
     const isDom = tp === 'dom';
     const hasData = isDom ? bun.hasStay : ((bun.hasFlight ? bun.totalWithFoodPerPax : (bun.stayPerPax + bun.transitPerPax + bun.foodPerPax)) > 0);
     if (!hasData) {
-      return { priceText: '상세', priceCls: isDom ? 'dom' : '', subText: isDom ? (id === '제주' ? '숙소·렌터카' : '숙소 3종') : '상세 보기', breakHtml: '', isRef: false };
+      return { priceText: '상세', priceCls: isDom ? 'dom' : '', subText: isDom ? (id === '제주' ? '숙소·렌터카' : '숙소') : '상세 보기', breakHtml: '', isRef: false };
     }
     const tot = isDom ? bun.totalAllInPerPax : (bun.hasFlight ? bun.totalWithFoodPerPax : (bun.stayPerPax + bun.transitPerPax + bun.foodPerPax));
     const stayPp = isDom ? bun.perPax : bun.stayPerPax;
@@ -5269,8 +5320,8 @@
     const isDom = tp === 'dom';
     const tot = isDom ? bun.totalAllInPerPax : bun.totalWithFoodPerPax;
     const tag = isDom
-      ? `🏨${fmtMan(bun.perPax)} + 🍽${fmtMan(bun.foodPerPax)}${bun.rentalPerPax ? ` + 🚗${fmtMan(bun.rentalPerPax)}` : ''} (${id === '제주' ? '항공별도' : '교통별도'})`
-      : `항공 ${bun.fareExact ? '선택일' : '월 캐시'} · 숙소 ${bun.isExactDate ? `${bun.winMd} ${bun.stayCount}곳` : `${bun.sampleWinMd || '표본'} 참고`} · 추정`;
+      ? `🏨${fmtMan(bun.perPax)} · 🍽${fmtMan(bun.foodPerPax)}${bun.rentalPerPax ? ` · 🚗${fmtMan(bun.rentalPerPax)}` : ''} (${id === '제주' ? '항공별도' : '교통별도'})`
+      : `✈${fmtMan(bun.flightPerPax)} · 🏨${fmtMan(bun.stayPerPax)}${bun.isExactDate ? `(${bun.stayCount}곳)` : ' 참고'} · 🍽${fmtMan(bun.foodPerPax)}`;
     if (bun.allSoldOut) return { priceText: '매진 다수', priceCls: 'b-px-ref', subText: `${bun.winMd} · 참고 ${fmtWon(tot)}`, breakText: tag };
     if (bun.isExactDate) return { priceText: fmtWon(tot), priceCls: '', subText: `1인 · ${bun.winMd} (${bun.nights}박${bun.nights + 1}일)`, breakText: tag };
     if (checking) return { priceText: '⏳ 확인 중…', priceCls: 'b-px-checking', subText: `${bun.winMd} 보통가 계산 중`, breakText: bun.sampleWinMd ? `참고 ${fmtWon(tot)} (${bun.sampleWinMd})` : tag };
@@ -5788,9 +5839,11 @@
   }
 
   function openAddToPlanModal(preset = {}) {
+    const isEdit = Boolean(preset.editId);
     const days = Math.max(S.plan.days || S.nights || 3, 1);
-    const dayOpts = Array.from({ length: days }, (_, i) => `<option value="${i + 1}" ${i + 1 === S.activePlanDay ? 'selected' : ''}>Day ${i + 1}</option>`).join('');
-    openModal('내 일정에 담기', `
+    const initDay = Math.min(Math.max(Number(preset.day) || S.activePlanDay || 1, 1), days);
+    const dayOpts = Array.from({ length: days }, (_, i) => `<option value="${i + 1}" ${i + 1 === initDay ? 'selected' : ''}>Day ${i + 1}</option>`).join('');
+    openModal(isEdit ? '일정 수정 · 예약 메모' : '내 일정에 담기', `
       <form id="planAddForm" style="display:flex;flex-direction:column;gap:12px;">
         <div class="form-grid">
           <div class="field">
@@ -5799,7 +5852,7 @@
           </div>
           <div class="field">
             <label>시간 (선택)</label>
-            <input class="input" type="time" name="time" value="${esc(preset.time || '10:00')}">
+            <input class="input" type="time" name="time" value="${esc(preset.time != null ? preset.time : '10:00')}">
           </div>
         </div>
         <div class="form-grid">
@@ -5814,7 +5867,7 @@
           </div>
           <div class="field">
             <label>예상 비용 (원, 선택)</label>
-            <input class="input" type="number" name="cost" min="0" step="1000" placeholder="0" value="${preset.cost || ''}">
+            <input class="input" type="number" name="cost" min="0" step="1" placeholder="0" value="${preset.cost || ''}">
           </div>
         </div>
         <div class="field">
@@ -5822,11 +5875,19 @@
           <input class="input" type="text" name="name" required placeholder="예: 초당순두부 점심, 호텔 체크인" value="${esc(preset.name || '')}">
         </div>
         <div class="field">
+          <label>예약번호 · 바우처 메모 (선택 · 이 기기에만 저장)</label>
+          <input class="input" type="text" name="bookRef" placeholder="예: 예약번호 ABC-123, 체크인 15:00" value="${esc(preset.bookRef || '')}">
+        </div>
+        <div class="field">
+          <label>예약 확인 링크 (선택)</label>
+          <input class="input" type="url" name="bookUrl" placeholder="https://..." value="${esc(preset.bookUrl || '')}">
+        </div>
+        <div class="field">
           <label>메모</label>
-          <input class="input" type="text" name="note" placeholder="예약번호, 영업시간, 팁 등" value="${esc(preset.note || '')}">
+          <input class="input" type="text" name="note" placeholder="영업시간, 준비물, 팁 등" value="${esc(preset.note || '')}">
         </div>
         <input type="hidden" name="mapUrl" value="${esc(preset.mapUrl || '')}">
-        <button class="btn primary full" type="submit">일정에 저장하기</button>
+        <button class="btn primary full" type="submit">${isEdit ? '변경 내용 저장' : '일정에 저장하기'}</button>
       </form>
     `);
 
@@ -5834,24 +5895,248 @@
       e.preventDefault();
       const fd = new FormData(e.target);
       const day = Number(fd.get('day')) || 1;
-      S.plan.items.push({
-        id: 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      const rawUrl = String(fd.get('bookUrl') || '').trim();
+      const bookUrl = rawUrl ? safeHttpUrl(rawUrl, '') : '';
+      if (rawUrl && !bookUrl) {
+        showToast('예약 링크는 http:// 또는 https:// 주소만 저장할 수 있어요');
+        return;
+      }
+      const patch = {
         day,
         time: String(fd.get('time') || ''),
         cat: String(fd.get('cat') || 'act'),
         name: String(fd.get('name') || '').trim(),
         note: String(fd.get('note') || '').trim(),
         cost: Number(fd.get('cost')) || 0,
-        mapUrl: String(fd.get('mapUrl') || ''),
-      });
+        bookRef: String(fd.get('bookRef') || '').trim(),
+        bookUrl,
+      };
+      if (isEdit) {
+        const target = S.plan.items.find((x) => x.id === preset.editId);
+        if (target) Object.assign(target, patch);
+      } else {
+        S.plan.items.push({
+          id: 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          ...patch,
+          mapUrl: String(fd.get('mapUrl') || ''),
+        });
+      }
       S.activePlanDay = day;
       syncActivePlanToSaved();
       persist();
       updateHeaderBadges();
       closeModal();
-      showToast(`📅 Day ${day} 일정에 담았습니다`);
+      showToast(isEdit ? '✅ 일정과 예약 메모를 저장했습니다' : `📅 Day ${day} 일정에 담았습니다`);
       if (S.tab === 'plan') renderMain();
     });
+  }
+
+  // ===== In-Plan Day Route Map (lazy-loaded Leaflet + OpenStreetMap, free) =====
+  let _leafletPromise = null;
+  let _planMapInst = null;
+  let _planMapGen = 0;
+  const PLAN_GEO_LS = 'tg_geo_v1';
+
+  function cleanPlanPlaceName(raw) {
+    return String(raw || '')
+      .replace(/^(?:🧳|🏨|🎉|🔥|✈️?|🍽️?)\s*/g, '')
+      .replace(/^\[(?:점심|저녁|야경|땡처리|아침|카페)\]\s*/g, '')
+      .replace(/\s*(?:체크인|체크아웃|& 짐 보관|& 숙소 이동|· 기념품 쇼핑|\([^)]*\)).*$/g, '')
+      .replace(/\s*[&/]\s*.*$/g, '')
+      .trim();
+  }
+
+  function destroyPlanDayMap() {
+    _planMapGen++;
+    if (_planMapInst) {
+      try { _planMapInst.remove(); } catch (_) {}
+      _planMapInst = null;
+    }
+  }
+
+  function ensureLeaflet() {
+    if (window.L && typeof window.L.map === 'function') return Promise.resolve(window.L);
+    if (_leafletPromise) return _leafletPromise;
+    _leafletPromise = new Promise((resolve, reject) => {
+      if (!document.getElementById('leaflet-css-cdn')) {
+        const link = document.createElement('link');
+        link.id = 'leaflet-css-cdn';
+        link.rel = 'stylesheet';
+        link.href = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css';
+        document.head.appendChild(link);
+      }
+      const sc = document.createElement('script');
+      sc.src = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';
+      sc.async = true;
+      const timer = setTimeout(() => { _leafletPromise = null; reject(new Error('timeout')); }, 10000);
+      sc.onload = () => {
+        clearTimeout(timer);
+        if (window.L) resolve(window.L);
+        else { _leafletPromise = null; reject(new Error('no-L')); }
+      };
+      sc.onerror = () => { clearTimeout(timer); _leafletPromise = null; reject(new Error('load-err')); };
+      document.head.appendChild(sc);
+    });
+    return _leafletPromise;
+  }
+
+  function readPlanGeoCache() {
+    try { return JSON.parse(localStorage.getItem(PLAN_GEO_LS) || '{}') || {}; } catch (_) { return {}; }
+  }
+  function writePlanGeoCache(obj) {
+    try {
+      const entries = Object.entries(obj);
+      if (entries.length > 200) {
+        entries.sort((a, b) => (b[1].ts || 0) - (a[1].ts || 0));
+        obj = Object.fromEntries(entries.slice(0, 180));
+      }
+      localStorage.setItem(PLAN_GEO_LS, JSON.stringify(obj));
+    } catch (_) {}
+  }
+
+  function lookupPlanItemLocalCoord(it, meta, cache) {
+    const raw = String(it.name || '');
+    if (raw.includes('자유 식사') || raw.includes('출발 →') || raw.includes('→ 시내') || raw.includes('→ 공항') || raw.includes('귀국')) return { skip: true };
+    if (it.lat != null && it.lng != null && Number.isFinite(Number(it.lat)) && Number.isFinite(Number(it.lng))) {
+      return { lat: Number(it.lat), lng: Number(it.lng) };
+    }
+    const nm = cleanPlanPlaceName(raw);
+    if (!nm || nm.length < 2) return { skip: true };
+    const low = nm.toLowerCase();
+    if (meta && meta.tp === 'ovs' && Array.isArray(OVS_HOTELS[meta.id])) {
+      const h = OVS_HOTELS[meta.id].find((x) => {
+        const xn = String(x.name || '').toLowerCase();
+        return xn && (xn === low || xn.includes(low) || low.includes(xn));
+      });
+      if (h && Number.isFinite(Number(h.lat)) && Number.isFinite(Number(h.lng))) {
+        return { lat: Number(h.lat), lng: Number(h.lng) };
+      }
+    }
+    const ck = `${meta ? meta.id : ''}|${low}`;
+    const hit = cache[ck];
+    if (hit) {
+      const ttl = hit.miss ? 86400000 : 30 * 86400000;
+      if (Date.now() - (hit.ts || 0) < ttl) return hit.miss ? { skip: true } : { lat: hit.lat, lng: hit.lng };
+    }
+    return { needNet: true, nm, ck };
+  }
+
+  async function renderPlanDayMap() {
+    const el = $('#planDayMap');
+    const stEl = $('#planMapStatus');
+    if (!el || !S.planMapOpen) { destroyPlanDayMap(); return; }
+    destroyPlanDayMap();
+    const gen = _planMapGen;
+    const dayItems = S.plan.items
+      .filter((x) => x.day === S.activePlanDay)
+      .sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
+    if (!dayItems.length) return;
+    const meta = S.plan.meta || null;
+    const isDomPlan = Boolean(meta && meta.tp === 'dom');
+    const isJeju = isDomPlan && meta.id === '제주';
+    const center = meta ? getDestCoords(meta.tp, meta.id) : null;
+    const cityHint = (meta && meta.tp === 'ovs' && CLIMATE[meta.id]) ? CLIMATE[meta.id].name : (center?.name || (isDomPlan ? meta.id : ''));
+    const stops = dayItems.map((it) => cleanPlanPlaceName(it.name)).filter((n) => n && !n.includes('자유 식사')).slice(0, 6);
+    const extUrl = stops.length >= 2
+      ? (isDomPlan
+        ? linkDirections(`${stops[0]} ${cityHint}`.trim(), `${stops[stops.length - 1]} ${cityHint}`.trim(), isJeju ? 'driving' : 'transit', true)
+        : `https://www.google.com/maps/dir/${stops.map((s) => encodeURIComponent(`${s} ${cityHint}`.trim())).join('/')}`)
+      : (stops.length === 1
+        ? (isDomPlan ? linkNaverMap(`${stops[0]} ${cityHint}`.trim()) : linkGoogleMap(`${stops[0]} ${cityHint}`.trim()))
+        : '');
+    const setStatus = (msg) => {
+      if (!stEl || gen !== _planMapGen) return;
+      stEl.innerHTML = `<span>${msg}</span>${extUrl ? `<a href="${esc(extUrl)}" target="_blank" rel="noopener" style="font-weight:800;color:var(--brand);white-space:nowrap;">${isDomPlan ? '네이버지도' : '구글맵'} ↗</a>` : ''}`;
+    };
+
+    let L;
+    try {
+      L = await ensureLeaflet();
+    } catch (_) {
+      if (gen !== _planMapGen) return;
+      el.innerHTML = `<div style="padding:16px;text-align:center;font-size:12px;color:var(--muted);">오프라인 상태이거나 지도를 불러오지 못했어요.<br>오른쪽 외부 지도 링크로 동선을 확인하세요.</div>`;
+      setStatus('📍 지도 로드 불가');
+      return;
+    }
+    if (gen !== _planMapGen || !document.body.contains(el)) return;
+    el.innerHTML = '';
+    el.style.display = 'block';
+    const initLat = center ? center.lat : 37.5665;
+    const initLng = center ? center.lng : 126.978;
+    const map = L.map(el, { zoomControl: true, attributionControl: true }).setView([initLat, initLng], 12);
+    _planMapInst = map;
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18,
+      attribution: '&copy; OSM',
+    }).addTo(map);
+    const layer = L.layerGroup().addTo(map);
+
+    const cache = readPlanGeoCache();
+    const resolved = new Map();
+    const pending = [];
+    let mappableTotal = 0;
+    dayItems.forEach((it, idx) => {
+      const r = lookupPlanItemLocalCoord(it, meta, cache);
+      if (r.skip) return;
+      mappableTotal++;
+      if (r.lat != null) resolved.set(idx, r);
+      else if (r.needNet && pending.length < 6) pending.push({ idx, it, nm: r.nm, ck: r.ck });
+    });
+
+    const redraw = (isSearching) => {
+      if (gen !== _planMapGen || !_planMapInst) return;
+      layer.clearLayers();
+      const pts = [];
+      let order = 0;
+      dayItems.forEach((it, idx) => {
+        const pt = resolved.get(idx);
+        if (!pt) return;
+        order++;
+        pts.push([pt.lat, pt.lng]);
+        const cls = ['stay', 'food', 'flight'].includes(it.cat) ? it.cat : '';
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="pm-pin ${cls}">${order}</div>`,
+          iconSize: [24, 24],
+          iconAnchor: [12, 12],
+        });
+        const pop = `<strong>${order}. ${esc(it.name)}</strong>${it.time ? `<br><span style="color:#64748b;font-size:11px;">${esc(it.time)}</span>` : ''}${it.bookRef ? `<br><span style="color:#0f766e;font-size:11px;">🔖 ${esc(it.bookRef)}</span>` : ''}`;
+        L.marker([pt.lat, pt.lng], { icon }).bindPopup(pop).addTo(layer);
+      });
+      if (pts.length >= 2) {
+        L.polyline(pts, { color: '#2563eb', weight: 3, opacity: 0.8, dashArray: '6 6' }).addTo(layer);
+        map.fitBounds(pts, { padding: [28, 28], maxZoom: 15 });
+      } else if (pts.length === 1) {
+        map.setView(pts[0], 14);
+      }
+      setStatus(`📍 ${pts.length}/${mappableTotal}곳 표시${isSearching ? ' · 위치 찾는 중…' : (pts.length === 0 ? ' (좌표 미매칭)' : '')}`);
+    };
+
+    redraw(pending.length > 0);
+    setTimeout(() => { if (gen === _planMapGen && _planMapInst) map.invalidateSize(); }, 120);
+
+    let cacheDirty = false;
+    for (let i = 0; i < pending.length; i++) {
+      if (gen !== _planMapGen || !document.body.contains(el)) break;
+      if (i > 0) await new Promise((r) => setTimeout(r, 1050));
+      if (gen !== _planMapGen) break;
+      const { idx, nm, ck } = pending[i];
+      const q = `${nm} ${cityHint}`.trim();
+      const vb = center ? `&viewbox=${(center.lng - 0.45).toFixed(4)},${(center.lat + 0.45).toFixed(4)},${(center.lng + 0.45).toFixed(4)},${(center.lat - 0.45).toFixed(4)}` : '';
+      const rows = await fetchJsonSafe(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1${vb}&q=${encodeURIComponent(q)}`, 7000);
+      if (gen !== _planMapGen) break;
+      const first = Array.isArray(rows) && rows[0];
+      if (first && Number.isFinite(Number(first.lat)) && Number.isFinite(Number(first.lon))) {
+        const pt = { lat: Number(first.lat), lng: Number(first.lon) };
+        resolved.set(idx, pt);
+        cache[ck] = { ...pt, ts: Date.now() };
+      } else {
+        cache[ck] = { miss: 1, ts: Date.now() };
+      }
+      cacheDirty = true;
+      redraw(i < pending.length - 1);
+    }
+    if (cacheDirty) writePlanGeoCache(cache);
   }
 
   function buildShareText() {
@@ -5955,7 +6240,8 @@
     return new Map(getHolidayList(cc).map((x) => [x.d, x.n]));
   }
 
-  function openSearchSheet() {
+  function openSearchSheet(mode = 'search') {
+    const isDateMode = mode === 'date';
     const todayIso = new Date().toISOString().slice(0, 10);
     const seenHolName = new Set();
     const upcomingKrHol = getHolidayList('KR').filter((h) => {
@@ -5966,42 +6252,44 @@
       return true;
     }).slice(0, 5);
 
-    openModal('어디로, 언제 떠나시나요?', `
-      <div class="field" style="margin-bottom:8px;">
-        <label>통합 검색 (전 세계 285곳+ · 세부 지역 · 맛집 2,000+ · 숙소)</label>
-        <input class="input" id="globalSearchInput" type="search" placeholder="예: 도쿄, 오사카 라멘, 부산 해운대, 제주 흑돼지, 교토, 미슐랭..." autocomplete="off">
-      </div>
-      <div class="sr-scope-bar" id="searchScopeBar">
-        ${[
-          ['all', '전체'],
-          ['region', '📍 지역'],
-          ['food', '🍜 맛집 상세'],
-          ['stay', '🏨 숙소'],
-          ['spot', '⭐ 명소·축제'],
-        ].map(([k, l]) => `<button class="chip ${k === 'all' ? 'brand active' : ''}" type="button" data-sr-scope="${k}">${l}</button>`).join('')}
-      </div>
-      <div class="sr-food-filters" id="srFoodFilters" hidden>
-        <div class="stay-theme-strip" style="margin-bottom:5px;">
-          ${FOOD_CUISINES.map((c) => `<button class="chip ${c.id === 'all' ? 'coral active' : ''}" type="button" data-sr-fc="${c.id}">${c.lbl}</button>`).join('')}
+    openModal(isDateMode ? '여행 날짜 · 출발 공항 설정' : '어디로 떠나시나요?', `
+      <div id="searchQueryPanel" ${isDateMode ? 'hidden' : ''}>
+        <div class="field" style="margin-bottom:8px;">
+          <label>도시 · 숙소 · 맛집 · 명소 검색 (전 세계 250곳+ 지원)</label>
+          <input class="input" id="globalSearchInput" type="search" placeholder="예: 도쿄, 오사카 라멘, 푸꾸옥, 부산 해운대, 제주 흑돼지..." autocomplete="off">
         </div>
-        <div class="stay-theme-strip" style="margin-bottom:0;">
-          ${[['all', '전체 가격'], ['1', '💰 가성비'], ['2', '🍽 보통'], ['3', '💎 여유']].map(([k, l]) => `<button class="chip ${k === 'all' ? 'brand active' : ''}" type="button" data-sr-fp="${k}">${l}</button>`).join('')}
-          <span style="width:1px;background:var(--line);margin:3px 2px;flex:none;"></span>
-          ${[['rec', '추천순'], ['rating', '평점순'], ['price', '가격순']].map(([k, l]) => `<button class="chip ${k === 'rec' ? 'active' : ''}" type="button" data-sr-fs="${k}">${l}</button>`).join('')}
+        <div class="sr-scope-bar" id="searchScopeBar">
+          ${[
+            ['all', '전체'],
+            ['region', '📍 지역'],
+            ['food', '🍜 맛집'],
+            ['stay', '🏨 숙소'],
+            ['spot', '⭐ 명소·축제'],
+          ].map(([k, l]) => `<button class="chip ${k === 'all' ? 'brand active' : ''}" type="button" data-sr-scope="${k}">${l}</button>`).join('')}
         </div>
-      </div>
-      <div id="searchQuickWrap">
-        <div class="sr-quick-chips">
-          ${['도쿄', '오사카 맛집', '후쿠오카 라멘', '부산 해운대', '제주 흑돼지', '교토 스시', '미야코지마', '푸꾸옥', '신주쿠', '강릉', '미슐랭'].map((kw) => `<button class="chip" type="button" data-qchip="${kw}" style="font-size:11px;padding:4px 10px;">${kw}</button>`).join('')}
+        <div class="sr-food-filters" id="srFoodFilters" hidden>
+          <div class="stay-theme-strip" style="margin-bottom:5px;">
+            ${FOOD_CUISINES.map((c) => `<button class="chip ${c.id === 'all' ? 'coral active' : ''}" type="button" data-sr-fc="${c.id}">${c.lbl}</button>`).join('')}
+          </div>
+          <div class="stay-theme-strip" style="margin-bottom:0;">
+            ${[['all', '전체 가격'], ['1', '💰 가성비'], ['2', '🍽 보통'], ['3', '💎 여유']].map(([k, l]) => `<button class="chip ${k === 'all' ? 'brand active' : ''}" type="button" data-sr-fp="${k}">${l}</button>`).join('')}
+            <span style="width:1px;background:var(--line);margin:3px 2px;flex:none;"></span>
+            ${[['rec', '추천순'], ['rating', '평점순'], ['price', '가격순']].map(([k, l]) => `<button class="chip ${k === 'rec' ? 'active' : ''}" type="button" data-sr-fs="${k}">${l}</button>`).join('')}
+          </div>
         </div>
+        <div id="searchQuickWrap">
+          <div class="sr-quick-chips">
+            ${['도쿄', '오사카 맛집', '후쿠오카 라멘', '푸꾸옥', '미야코지마', '부산 해운대', '제주 흑돼지', '파리', '울릉도', '강릉', '미슐랭'].map((kw) => `<button class="chip" type="button" data-qchip="${kw}" style="font-size:11px;padding:4px 10px;">${kw}</button>`).join('')}
+          </div>
+        </div>
+        <div id="globalSearchResults"></div>
+        <button class="dep-quick-link" id="btnSwitchToDate" type="button" style="margin-top:12px;">📅 여행 날짜·인원·출발 공항 변경하기 (${S.date ? fmtWinMd(S.date, addDays(S.date, S.nights)) : fmtMonthKo(S.month)} · ${S.pax}명 · ${esc((DEP_AIRPORTS.find((a) => a.k === S.depAirport) || DEP_AIRPORTS[0]).l)})</button>
       </div>
-      <div id="globalSearchResults"></div>
 
-      <div id="searchDatePanel" style="border-top:1px solid var(--line);padding-top:14px;">
-        <div style="font-size:13px;font-weight:800;margin-bottom:10px;">여행 날짜 · 일정 설정</div>
+      <div id="searchDatePanel" ${!isDateMode ? 'hidden' : ''}>
         ${upcomingKrHol.length ? `
           <div style="margin-bottom:10px;">
-            <div style="font-size:11px;color:var(--muted);font-weight:700;margin-bottom:5px;">🇰🇷 다가오는 공휴일 빠른 선택 (Nager.Date)</div>
+            <div style="font-size:11px;color:var(--muted);font-weight:700;margin-bottom:5px;">🇰🇷 다가오는 공휴일 빠른 선택</div>
             <div class="chip-strip">
               ${upcomingKrHol.map((h) => `<button class="chip coral" type="button" data-quickhol="${esc(h.d)}" style="font-size:11px;">${fmtDateShort(h.d)} ${esc(h.n)}</button>`).join('')}
             </div>
@@ -6032,6 +6320,12 @@
               ${MONTHS.map((m) => `<option value="${m}" ${S.month === m ? 'selected' : ''}>${m} (${fmtMonthKo(m)})</option>`).join('')}
             </select>
           </div>
+        </div>
+        <div class="field" style="margin-top:10px;">
+          <label>해외 출발 공항</label>
+          <select class="select" id="inpDepAirport">
+            ${DEP_AIRPORTS.map((a) => `<option value="${a.k}" ${(S.depAirport || 'ICN') === a.k ? 'selected' : ''}>${a.full}</option>`).join('')}
+          </select>
         </div>
         <div style="display:flex;gap:8px;margin-top:14px;">
           <button class="btn" id="btnResetDate" type="button" style="flex:1;">날짜 해제</button>
@@ -6073,11 +6367,9 @@
       const isBrowseFood = srState.scope === 'food';
       if (!q && !isBrowseFood) {
         resEl.innerHTML = '';
-        if (datePanel) datePanel.hidden = false;
         if (quickWrap) quickWrap.hidden = false;
         return;
       }
-      if (datePanel) datePanel.hidden = true;
       if (quickWrap) quickWrap.hidden = true;
 
       const parsed = tokenizeSearchQuery(rawQ);
@@ -6380,7 +6672,7 @@
             <button class="sr-card world" type="button" data-hit="${fbIdx}">
               <div class="sr-card-main">
                 <div class="sr-card-title">“${esc(rawQ)}” 숙소·맛집·동선·AI PICK 실시간 생성</div>
-                <div class="sr-card-sub">Open-Meteo 좌표 · Wikivoyage · 위키백과 · Booking/네이버 실시간 연동</div>
+                <div class="sr-card-sub">위치·여행 가이드 · 숙소·맛집 실시간 연동</div>
               </div>
               <span class="badge brand" style="flex:none;">생성 ↗</span>
             </button>
@@ -6407,7 +6699,7 @@
           const fresh = hits.filter((h) => !existingNames.has(h.name.toLowerCase()));
           if (!fresh.length) return;
           slot.innerHTML = `
-            <div class="sr-group-title">🛰 전 세계 실시간 지명 검색 (Open-Meteo) (${fresh.length})</div>
+            <div class="sr-group-title">🛰 전 세계 지명 검색 (${fresh.length})</div>
             <div class="sr-list">
               ${fresh.map((h, i) => `
                 <button class="sr-card world" type="button" data-geohit="${i}">
@@ -6495,11 +6787,20 @@
       showToast('날짜 필터를 해제했습니다');
     };
 
+    if ($('#btnSwitchToDate')) {
+      $('#btnSwitchToDate').onclick = () => openSearchSheet('date');
+    }
     $('#btnApplySearch').onclick = () => {
       const dt = $('#inpDate').value;
       S.date = dt;
       S.nights = (dt && $('#inpEndDate')?.value) ? calcNights(dt, $('#inpEndDate').value, S.nights || 3, 10) : (Number($('#inpNights').value) || 3);
       S.pax = Number($('#inpPax').value) || 2;
+      const depVal = $('#inpDepAirport')?.value;
+      if (depVal && DEP_AIRPORTS.some((a) => a.k === depVal)) {
+        S.depAirport = depVal;
+        const apInfo = DEP_AIRPORTS.find((a) => a.k === depVal);
+        if (apInfo && apInfo.tdep) S.ttangDep = apInfo.tdep;
+      }
       const mo = $('#inpMonth').value;
       if (dt && MONTHS.includes(dt.slice(0, 7))) {
         S.month = dt.slice(0, 7);
@@ -6590,7 +6891,7 @@
           `).join('')}
         </div>
       </div>
-    ` : `<button class="wiz-home-cta" id="btnRedoWiz" type="button"><span>🎯 1분 AI 맞춤 조사 — 내 조건으로 <strong>AI PICK TOP 3</strong> 뽑기</span><span>시작 →</span></button>`;
+    ` : `<button class="wiz-home-cta" id="btnRedoWiz" type="button"><span>🎯 맞춤 여행지 찾기 · 일정·예산·테마</span><span>시작 →</span></button>`;
 
     return wizBar + scopeControls + (S.scope === 'ovs' ? renderExploreOverseas() : renderExploreDomestic());
   }
@@ -6642,7 +6943,7 @@
             </div>
             <div class="no1-foot">
               <div class="no1-tags">
-                <span class="no1-tag">${no1.climate.ideal ? '☀ ' : ''}${no1.climate.tmax}°C · ${Math.round(no1.climate.rain)}mm</span>
+                <span class="no1-tag">평년 ${no1.climate.tmax}°${wxSlotHtml('ovs', no1.code, no1.d1, 'icon')}</span>
                 <span class="no1-tag" data-b-break>${esc(nf.breakText)}</span>
               </div>
               <button class="no1-cta" data-no1-plan="ovs:${no1.code}" type="button">✨ AI가 다 해주는 일정</button>
@@ -6768,7 +7069,7 @@
                   <div class="rec-city-row">
                     <div>
                       <div class="rec-city-name">${r.flag} ${esc(r.country === r.city.name ? r.city.name : `${r.country} · ${r.city.name}`)}</div>
-                      <div class="rec-city-sub">ICN → ${r.city.airport} 직항 왕복</div>
+                      <div class="rec-city-sub">${esc(S.depAirport || 'ICN')} → ${r.city.airport} 왕복</div>
                     </div>
                     <div class="rec-price">
                       <strong>${fmtWon(r.fare.picked)}</strong>
@@ -6843,7 +7144,6 @@
                     <div class="city-sub">“${esc(WIT[code] || city.tagline)}”</div>
                     <div class="mini-actions" style="margin-top:4px;">
                       <button class="mini-btn ${savedFlag ? 'active-heart' : ''}" data-save-city="ovs:${code}:${esc(city.name)}" type="button">${savedFlag ? '♥ 찜됨' : '♡ 찜'}</button>
-                      <button class="mini-btn ${cmpFlag ? 'active-cmp' : ''}" data-cmp="${code}" type="button">${cmpFlag ? '✓ 비교중' : '+ 비교'}</button>
                     </div>
                   </div>
                   <div class="city-right">
@@ -6882,9 +7182,14 @@
         </div>
         <div class="quick-trip-meta">
           <span class="badge brand" style="font-size:10.5px;">🗓️ ${S.nights}박 ${S.nights + 1}일 (${esc(fmtWinMd(qbStart, qbEnd))})</span>
-          <select class="v-inp" id="valPaxSel" aria-label="인원" style="width:auto;padding:2px 8px;height:26px;font-size:11px;">
-            ${[1, 2, 3, 4, 5, 6].map((p) => `<option value="${p}" ${S.pax === p ? 'selected' : ''}>성인 ${p}명</option>`).join('')}
-          </select>
+          <div style="display:flex;align-items:center;gap:4px;">
+            <select class="v-inp" id="valDepSel" aria-label="출발 공항" style="width:auto;padding:2px 6px;height:26px;font-size:10.8px;">
+              ${DEP_AIRPORTS.map((a) => `<option value="${a.k}" ${(S.depAirport || 'ICN') === a.k ? 'selected' : ''}>✈ ${a.l}</option>`).join('')}
+            </select>
+            <select class="v-inp" id="valPaxSel" aria-label="인원" style="width:auto;padding:2px 6px;height:26px;font-size:10.8px;">
+              ${[1, 2, 3, 4, 5, 6].map((p) => `<option value="${p}" ${S.pax === p ? 'selected' : ''}>${p}명</option>`).join('')}
+            </select>
+          </div>
         </div>
         ${(() => {
           if (!S.date || !topVal) return '';
@@ -6933,7 +7238,7 @@
         kicker: `🏆 HOT RANK · ${cities.length} CITIES · ${fmtMonthKo(S.month)}`,
         wit: `“남들 가는 데엔 다 이유가 있다 · 인기 순위부터 ${fmtMonthKo(S.month)} 최저가까지”`,
       },
-      body: popSection + allCitiesSection,
+      body: popSection + allCitiesSection + `<button class="dep-quick-link" data-open-search-q type="button">🌍 찾는 해외 도시가 없나요? 검색에서 전 세계 ${WORLD_INDEX.filter((w) => !w.dom).length}곳 조회 →</button>`,
     });
     const OVS_SEASONS_LIST = [
       { k: 'winter', ico: '❄️', label: '겨울', range: '12~2월' },
@@ -7113,7 +7418,7 @@
           `;
         }).join('')}
       </div>
-      <p class="sec-sub" style="margin-top:8px;font-size:10.5px;">※ <strong>${esc(fmtWinMd(qbStart, qbEnd))}</strong> · ${S.nights}박 ${S.nights + 1}일 · 성인 ${S.pax}명 기준 <strong>1인 예상 총 경비</strong> = 항공(왕복 월 캐시·선택일 우선) + 숙소(선택일 중앙값×${S.nights}박${Math.ceil(S.pax / 2) > 1 ? `×${Math.ceil(S.pax / 2)}실` : ''}÷${S.pax}명, 2인실 기준) + 공항·시내 교통(${S.nights + 1}일) + 식비·보통(추정, ${S.nights + 1}일). 수집일과 다른 날짜는 화면에 보이는 도시만 최대 7곳 표본 실시간 조회(SerpApi 0회 차감 · 20분 캐시).</p>
+      <p class="sec-sub" style="margin-top:8px;font-size:10.5px;">※ <strong>${esc(fmtWinMd(qbStart, qbEnd))}</strong> · ${S.nights}박 ${S.nights + 1}일 · 성인 ${S.pax}명 기준 <strong>1인 예상 총 경비</strong> = 항공(왕복 월 캐시·선택일 우선) + 숙소(선택일 중앙값×${S.nights}박${Math.ceil(S.pax / 2) > 1 ? `×${Math.ceil(S.pax / 2)}실` : ''}÷${S.pax}명, 2인실 기준) + 공항·시내 교통(${S.nights + 1}일) + 식비·보통(추정, ${S.nights + 1}일). 수집일과 다른 날짜는 화면에 보이는 도시만 최대 7곳 표본 실시간 조회(20분 캐시).</p>
     `;
     const ovsThemeFold = foldBanner('ovsTheme', {
       color: '#0ea5e9',
@@ -7141,7 +7446,7 @@
           </button>
         `).join('')}
       </div>
-      <p class="sec-sub" style="margin-top:8px;font-size:10.5px;">※ 각 도시를 누르면 <strong>숙소·맛집·명소·최적 동선·AI PICK</strong>이 열립니다 (Wikivoyage·위키백과·Open-Meteo).</p>
+      <p class="sec-sub" style="margin-top:8px;font-size:10.5px;">※ 각 도시를 누르면 <strong>숙소·맛집·명소·최적 동선·AI PICK</strong>이 열립니다 (공개 여행 가이드·날씨).</p>
     `;
     const worldFold = foldBanner('worldDir', {
       color: '#06b6d4',
@@ -7151,7 +7456,7 @@
       pill: `${ovsWorld.length}곳`,
       body: worldBrowseBody,
     });
-    return no1Section + quickBar + ttTeaser + valueFold + ovsThemeFold + worldFold + recFold + allFold;
+    return no1Section + quickBar + ttTeaser + valueFold + ovsThemeFold + recFold + allFold;
   }
 
   function getDomValueBundle(key, nights = S.nights, pax = S.pax, d1Override = '') {
@@ -7427,7 +7732,7 @@
         `;
         }).join('')}
       </div>
-      <p class="sec-sub" style="margin-top:8px;font-size:10.5px;">※ <strong>${esc(valWinMd)}</strong> · ${S.nights}박 ${S.nights + 1}일 · 성인 ${S.pax}명 기준 <strong>1인 예상 총 경비</strong> = 숙소(선택일 중앙값×${S.nights}박${Math.ceil(S.pax / 2) > 1 ? `×${Math.ceil(S.pax / 2)}실` : ''}÷${S.pax}명 · 호스텔·게스트하우스 제외, 모텔은 일반 숙소 3곳↑ 시 제외) + 식비·보통(추정, ${S.nights + 1}일) + 제주 렌터카 소형 1/${S.pax}. 왕복 교통(제주 항공) 별도. 다른 날짜·3인 이상은 화면에 보이는 지역만 최대 7곳 표본 실시간 조회(SerpApi 0회 차감 · 20분 캐시).${!isWinter ? ` (${esc((DOM_SEASONS.meta && DOM_SEASONS.meta.note) || '예년 시즌 기준')})` : ''}</p>
+      <p class="sec-sub" style="margin-top:8px;font-size:10.5px;">※ <strong>${esc(valWinMd)}</strong> · ${S.nights}박 ${S.nights + 1}일 · 성인 ${S.pax}명 기준 <strong>1인 예상 총 경비</strong> = 숙소(선택일 중앙값×${S.nights}박${Math.ceil(S.pax / 2) > 1 ? `×${Math.ceil(S.pax / 2)}실` : ''}÷${S.pax}명 · 호스텔·게스트하우스 제외, 모텔은 일반 숙소 3곳↑ 시 제외) + 식비·보통(추정, ${S.nights + 1}일) + 제주 렌터카 소형 1/${S.pax}. 왕복 교통(제주 항공) 별도. 다른 날짜·3인 이상은 화면에 보이는 지역만 최대 7곳 표본 실시간 조회(20분 캐시).${!isWinter ? ` (${esc((DOM_SEASONS.meta && DOM_SEASONS.meta.note) || '예년 시즌 기준')})` : ''}</p>
     `;
 
     const allDom = getAllDomesticKeys();
@@ -7573,7 +7878,7 @@
         <p class="fest-banner-wit">${festWit}</p>
       </div>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-        <p class="sec-sub" style="margin:0;font-size:11px;">카드 클릭 → <strong>주변 맛집·숙소·스팟</strong> 바로 열림 (KoreaEvents)</p>
+        <p class="sec-sub" style="margin:0;font-size:11px;">카드 클릭 → <strong>주변 맛집·숙소·스팟</strong> 바로 열림</p>
         <div class="chip-strip">
           <button class="chip coral ${S.festMode === '2050' ? 'active' : ''}" data-festmode="2050" type="button">🔥 추천 (${fests2050.length})</button>
           <button class="chip ${S.festMode === 'all' ? 'active' : ''}" data-festmode="all" type="button">전체 (${allFestsRaw.length})</button>
@@ -7655,9 +7960,9 @@
       color: '#f59e0b',
       icon: '🏆',
       title: `인기 국내 TOP 3 · 전체 ${allDom.length}개 지역`,
-      sub: `${top3Dom.join(' · ')} 외 ${otherDom.length}곳 (숙소 3종·맛집·즐길거리)`,
+      sub: `${top3Dom.join(' · ')} 외 ${otherDom.length}곳 (숙소·맛집·즐길거리)`,
       pill: `${allDom.length}곳`,
-      body: domGrid,
+      body: domGrid + `<button class="dep-quick-link" data-open-search-q type="button">🧭 국내 숨은 여행지 ${WORLD_INDEX.filter((w) => w.dom).length}곳 더 검색하기 (울릉도·거제·안동 등) →</button>`,
     });
     const domFestFold = foldBanner('domFest', {
       color: '#ec4899',
@@ -7687,7 +7992,7 @@
         </div>
       `,
     });
-    return domNo1Section + domQuickBar + domValFold + domThemeFold + domPopFold + extraDomFold + domFestFold;
+    return domNo1Section + domQuickBar + domValFold + domThemeFold + domPopFold + domFestFold;
   }
 
   /* =========================================================================
@@ -7769,26 +8074,23 @@
           </div>
           <div>
             <div class="tt-price ${isReal ? '' : 'ok'}">${fmtWon(d.p)}</div>
-            <div style="font-size:9.3px;color:var(--muted);text-align:right;margin-top:2px;">수집 ${ttAtShort} 블록가</div>
+            <div style="font-size:9.3px;color:var(--muted);text-align:right;margin-top:2px;">1인 왕복 · ${ttAtShort}</div>
           </div>
         </div>
         <div class="tt-badges">
-          <span class="tt-seat ${isLow ? 'low' : 'mid'}">🪑 수집시 ${d.s}석</span>
+          <span class="tt-seat ${isLow ? 'low' : 'mid'}">🪑 잔여 ${d.s}석</span>
           ${isLim ? `<span class="badge bad" style="font-size:10px;">⏰ ${dTag} 마감임박</span>` : `<span class="badge" style="font-size:10px;">${dTag}</span>`}
-          <span class="badge ${isReal ? 'good' : ''}" style="font-size:10px;">${isReal ? '블록 특가(수집)' : '공동구매(수집)'}</span>
+          <span class="badge ${isReal ? 'good' : ''}" style="font-size:10px;">${isReal ? '땡처리 특가' : '공동구매 특가'}</span>
           ${d.bm ? `<span class="badge good" style="font-size:10px;">월최저 돌파</span>` : ''}
           ${d.mp > 1 ? `<span class="badge warn" style="font-size:10px;">${d.mp}인↑ 필수</span>` : ''}
           ${!d.m ? `<span class="badge" style="font-size:10px;">${esc(d.dep_ko)} 출발</span>` : ''}
         </div>
-        <div style="font-size:10px;color:var(--muted);margin-top:-2px;">
-          📌 위 가격은 <strong>원본(땡처리닷컴)</strong> 블록 기준이며(수집 ${ttAtShort}), 소진 시 매진될 수 있습니다. <strong>네이버 일반가</strong>는 일반 항공권이라 가격이 다릅니다.
-        </div>
         <div class="tt-actions">
           ${d.app && slotIdx >= 0
             ? `<button class="btn primary sm" data-tt-pick="${slotIdx}" type="button" style="flex:1;min-width:108px;justify-content:center;padding:0 8px;">✨ 자동일정 짜기</button>`
-            : `<a class="btn primary sm" href="${esc(naverTtangUrl)}" target="_blank" rel="noopener noreferrer" style="flex:1;min-width:108px;justify-content:center;padding:0 8px;">네이버 일반가 ↗</a>`}
-          <a class="btn soft sm" href="${esc(altBook.url)}" target="_blank" rel="noopener noreferrer">${altBook.label}</a>
-          <a class="btn sm" href="${esc(deepUrl)}" target="_blank" rel="noopener noreferrer" title="위 블록가 원본 · 같은 Wi-Fi에서 Request rejected가 뜨면 5G/LTE로 전환하세요">원본(블록) ↗</a>
+            : `<a class="btn primary sm" href="${esc(naverTtangUrl)}" target="_blank" rel="noopener noreferrer" style="flex:1;min-width:108px;justify-content:center;padding:0 8px;">네이버 검색 ↗</a>`}
+          <a class="btn soft sm" href="${esc(deepUrl)}" target="_blank" rel="noopener noreferrer">예약하기 ↗</a>
+          <a class="btn sm" href="${esc(altBook.url)}" target="_blank" rel="noopener noreferrer">${altBook.label}</a>
           ${!d.app ? `<a class="btn sm" href="${esc(bonusStayUrl)}" target="_blank" rel="noopener noreferrer">🏨 숙소</a>` : ''}
           ${!compact && d.app ? `<button class="btn sm" data-add-plan="${addPayload}" type="button">+ 담기</button>` : ''}
         </div>
@@ -7803,7 +8105,7 @@
           <strong style="font-size:13.5px;">🔗 국내 주요 땡처리 · 공동구매 10곳 바로가기</strong>
         </div>
         <div style="font-size:10.8px;color:var(--muted);margin-top:3px;line-height:1.4;">
-          모두투어·하나투어·노랑풍선 등 자체 페이지는 실시간 인증/토큰이 필요해 1탭 바로가기로 연결합니다. (땡처리닷컴 공개 피드에 주요 제휴사 블록 좌석도 함께 집계됩니다.)
+          모두투어·하나투어·노랑풍선 등 자체 페이지는 실시간 인증/토큰이 필요해 1탭 바로가기로 연결합니다. (땡처리닷컴 공개 피드에 주요 제휴사 특가 좌석도 함께 집계됩니다.)
         </div>
         <div class="tt-agencies">
           ${TTANG_AGENCIES.map((ag) => `
@@ -7834,47 +8136,53 @@
       { k: 'CN', l: '🇨🇳 중국' },
       { k: 'PAC', l: '🏝 괌·사이판' },
     ];
+    const activeFilterCnt = (S.ttangDep && S.ttangDep !== 'all' ? 1 : 0) + (S.ttangReg && S.ttangReg !== 'all' ? 1 : 0) + (S.ttangPax > 0 ? 1 : 0) + (!S.ttangStealOnly ? 1 : 0);
     return `
-      <div class="tt-hero">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+      <div class="tt-hero" style="padding:11px 14px;margin-bottom:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
           <div style="min-width:0;">
-            <div style="font-size:16px;font-weight:900;">🔥 나는 땡처리가...좋다...</div>
-            <div style="font-size:11px;opacity:.92;margin-top:2px;">클릭 시 가격이 뛰는 실시간 동적가(SB/SM)·편도·대기·마감 <strong>전부 제외</strong> · 1인 왕복 유류·제세 포함</div>
+            <div style="font-size:15.5px;font-weight:900;">🔥 나는 땡처리가...좋다...</div>
+            <div style="font-size:11px;opacity:.92;margin-top:2px;">잔여석 1석↑ 확정 특가 · 1인 왕복 (유류·세금 포함) · 하루 4회 갱신</div>
           </div>
-          ${meta.at ? `<span style="flex:none;align-self:flex-start;font-size:10px;font-weight:800;padding:3px 7px;border-radius:999px;background:rgba(255,255,255,.22);white-space:nowrap;">${meta.stale ? '⚠ 이전 ' : ''}${esc(meta.at.slice(5, 16))}</span>` : ''}
-        </div>
-        <div style="font-size:10.5px;opacity:.9;margin-top:6px;">
-          ${TTANG_DEALS.length ? `21일내 땡처리 <strong>${realSteals.length}건</strong> · 공동구매 특가 ${groupSteals.length}건 (하루 4회 자동 갱신 · 갱신 사이 소진/매진 가능)` : '수집 대기 중 · 1일 4회 자동 갱신되며 아래 10곳 바로가기에서 즉시 실시간 조회 가능합니다.'}
-        </div>
-        <div style="font-size:9.8px;opacity:.88;margin-top:5px;padding-top:5px;border-top:1px dashed rgba(255,255,255,.3);">
-          ※ 공용 Wi-Fi에서 땡처리닷컴 <strong>Request rejected</strong>가 뜨면 5G/LTE로 전환하거나 카드 옆 <strong>모두투어·하나투어·네이버</strong> 버튼으로 확인하세요.
+          ${meta.at ? `<span style="flex:none;font-size:10px;font-weight:800;padding:3px 7px;border-radius:999px;background:rgba(255,255,255,.22);white-space:nowrap;">${esc(meta.at.slice(5, 16))}</span>` : ''}
         </div>
       </div>
 
       ${TTANG_DEALS.length ? `
-        <div class="chip-strip" style="margin-bottom:8px;">
-          <button class="chip ${scope === 'real' ? 'active' : ''}" data-ttscope="real" type="button" style="font-size:11px;padding:5px 10px;${scope === 'real' ? 'background:#f43f5e;border-color:#f43f5e;color:#fff;' : ''}">🔥 진짜 땡처리 · D-21 (${realSteals.length})</button>
-          <button class="chip brand ${scope === 'group' ? 'active' : ''}" data-ttscope="group" type="button" style="font-size:11px;padding:5px 10px;">📦 공동구매 · D-90 (${groupSteals.length})</button>
-        </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
-          <button class="chip ${S.ttangStealOnly ? 'active' : ''}" id="btnToggleTtangSteal" type="button" style="font-size:10.5px;padding:4px 9px;${S.ttangStealOnly ? 'background:#10b981;border-color:#10b981;color:#fff;' : ''}">
-            ${S.ttangStealOnly ? '✓ 초특가만' : '전체 가격'}
-          </button>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;">
           <div class="chip-strip">
-            <button class="chip ${S.ttangDep === 'all' ? 'active' : ''}" data-ttdep="all" type="button" style="font-size:10.5px;padding:4px 8px;">전체출발</button>
-            <button class="chip ${S.ttangDep === 'metro' ? 'active' : ''}" data-ttdep="metro" type="button" style="font-size:10.5px;padding:4px 8px;">인천·김포</button>
-            <button class="chip ${S.ttangDep === 'local' ? 'active' : ''}" data-ttdep="local" type="button" style="font-size:10.5px;padding:4px 8px;">부산·지방</button>
+            <button class="chip ${scope === 'real' ? 'active' : ''}" data-ttscope="real" type="button" style="font-size:11px;padding:5px 10px;${scope === 'real' ? 'background:#f43f5e;border-color:#f43f5e;color:#fff;' : ''}">🔥 땡처리 (${realSteals.length})</button>
+            <button class="chip brand ${scope === 'group' ? 'active' : ''}" data-ttscope="group" type="button" style="font-size:11px;padding:5px 10px;">📦 공동구매 (${groupSteals.length})</button>
           </div>
+          <button class="chip ${S.ttangFilterOpen || activeFilterCnt ? 'brand active' : ''}" id="btnToggleTtangFilter" type="button" style="flex:none;font-size:10.8px;padding:5px 9px;">⚙️ 필터${activeFilterCnt ? ` ${activeFilterCnt}` : ''} ${S.ttangFilterOpen ? '▲' : '▾'}</button>
         </div>
-        <div class="chip-strip" style="margin-bottom:7px;">
-          ${regs.map((r) => `<button class="chip brand ${S.ttangReg === r.k ? 'active' : ''}" data-ttreg="${r.k}" type="button" style="font-size:11px;padding:5px 9px;">${r.l}</button>`).join('')}
-        </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:10px;">
-          <span style="font-size:11px;color:var(--muted);font-weight:700;">검색 결과 <strong>${filtered.length}건</strong> (최저가순)</span>
-          <div class="chip-strip">
-            ${[{ k: 0, l: '좌석전체' }, { k: 2, l: '2인↑' }, { k: 4, l: '4인↑' }].map((px) => `<button class="chip ${S.ttangPax === px.k ? 'active' : ''}" data-ttpax="${px.k}" type="button" style="font-size:10px;padding:3px 7px;">${px.l}</button>`).join('')}
+        ${S.ttangFilterOpen ? `
+          <div class="tt-filter-drawer">
+            <div class="tt-filter-row">
+              <span class="tt-filter-lbl">출발지</span>
+              <div class="chip-strip">
+                <button class="chip ${S.ttangDep === 'all' ? 'active' : ''}" data-ttdep="all" type="button" style="font-size:10.5px;padding:4px 8px;">전체</button>
+                <button class="chip ${S.ttangDep === 'metro' ? 'active' : ''}" data-ttdep="metro" type="button" style="font-size:10.5px;padding:4px 8px;">인천·김포</button>
+                <button class="chip ${S.ttangDep === 'local' ? 'active' : ''}" data-ttdep="local" type="button" style="font-size:10.5px;padding:4px 8px;">부산·지방</button>
+              </div>
+            </div>
+            <div class="tt-filter-row" style="align-items:flex-start;">
+              <span class="tt-filter-lbl" style="padding-top:4px;">지역</span>
+              <div style="display:flex;flex-wrap:wrap;gap:5px;flex:1;justify-content:flex-end;">
+                ${regs.map((r) => `<button class="chip brand ${S.ttangReg === r.k ? 'active' : ''}" data-ttreg="${r.k}" type="button" style="font-size:10.5px;padding:3px 8px;">${r.l}</button>`).join('')}
+              </div>
+            </div>
+            <div class="tt-filter-row">
+              <span class="tt-filter-lbl">좌석·가격</span>
+              <div class="chip-strip">
+                ${[{ k: 0, l: '전체' }, { k: 2, l: '2인↑' }, { k: 4, l: '4인↑' }].map((px) => `<button class="chip ${S.ttangPax === px.k ? 'active' : ''}" data-ttpax="${px.k}" type="button" style="font-size:10px;padding:3px 7px;">${px.l}</button>`).join('')}
+                <button class="chip ${S.ttangStealOnly ? 'active' : ''}" id="btnToggleTtangSteal" type="button" style="font-size:10px;padding:3px 8px;${S.ttangStealOnly ? 'background:#10b981;border-color:#10b981;color:#fff;' : ''}">${S.ttangStealOnly ? '✓ 초특가만' : '전체가'}</button>
+              </div>
+            </div>
+            ${activeFilterCnt ? `<button class="mini-btn" id="btnResetTtangFilter" type="button" style="align-self:flex-end;">필터 초기화</button>` : ''}
           </div>
-        </div>
+        ` : ''}
+        <div style="font-size:10.8px;color:var(--muted);font-weight:700;margin-bottom:7px;">최저가순 <strong>${filtered.length}건</strong>${activeFilterCnt ? ' (필터 적용됨)' : ''}</div>
         ${shown.length ? `
           <div class="item-list">
             ${shown.map((d, idx) => renderTtangDealCard(d, false, idx)).join('')}
@@ -7883,12 +8191,12 @@
         ` : `
           <div class="empty-state" style="padding:24px 14px;">
             <div style="font-size:26px;">🪑</div>
-            <h4>조건에 맞는 확정 땡처리 좌석이 없습니다</h4>
-            <p style="font-size:12px;">${scope === 'real' ? '‘📦 공동구매 · D-90’ 탭으로 전환하거나 ' : ''}${S.ttangStealOnly ? '‘초특가만’을 해제해 ' : ''}출발지·지역 조건을 넓혀 보세요.</p>
+            <h4>조건에 맞는 특가 좌석이 없습니다</h4>
+            <p style="font-size:12px;">${scope === 'real' ? '‘공동구매’로 전환하거나 ' : ''}필터에서 출발지·지역 조건을 넓혀 보세요.</p>
           </div>
         `}
-        <div style="font-size:10.5px;color:var(--muted);margin-top:9px;line-height:1.45;">
-          ※ 수집 시점의 날짜별 블록가(fare_detail 표 직접 파싱)만 표시합니다. 갱신 사이(하루 4회) 소진·매진될 수 있으며, <strong>네이버 일반가</strong>는 일반 항공권이라 블록가와 다릅니다. 예약 페이지에서는 반드시 <strong>해당 출발일 행</strong>을 선택하세요.
+        <div style="font-size:10.2px;color:var(--muted);margin-top:10px;line-height:1.45;">
+          ※ 땡처리닷컴 특가 기준(하루 4회 갱신)이며, 갱신 사이 소진될 수 있습니다. 공용 Wi-Fi에서 연결이 지연되면 모바일 데이터로 접속하거나 옆 여행사 버튼을 이용해 주세요.
         </div>
       ` : `
         <div class="empty-state" style="padding:22px 14px;">
@@ -7902,14 +8210,8 @@
   }
 
   function renderDeals() {
-    const stealCnt = getTtangFiltered({ scope: 'real', stealOnly: true }).length;
-    const subBar = `
-      <div class="chip-strip" style="margin-bottom:12px;">
-        <button class="chip ${S.dealsSub === 'ttang' ? 'active' : ''}" data-dealssub="ttang" type="button" style="${S.dealsSub === 'ttang' ? 'background:#f43f5e;border-color:#f43f5e;color:#fff;' : ''}">🔥 땡처리 · 잔여석${stealCnt ? ` (${stealCnt})` : ''}</button>
-        <button class="chip brand ${S.dealsSub === 'monthly' ? 'active' : ''}" data-dealssub="monthly" type="button">✈ 월별 최저가 · 비교</button>
-      </div>
-    `;
-    if (S.dealsSub === 'ttang') return subBar + renderTtangSection();
+    // Stale monthly fare compare tab removed so travelers only see verified-seat clearance & group deals
+    return renderTtangSection();
 
     const rows = OVS_CODES.map((code) => ({
       code,
@@ -8373,18 +8675,27 @@
         ${budgetBoxHtml}
       </div>
 
-      <div class="day-tabs">
-        ${Array.from({ length: days }, (_, i) => {
-          const d = i + 1;
-          const cnt = S.plan.items.filter((x) => x.day === d).length;
-          const isMove = moveDay === d;
-          const dayDs = planStart ? addDays(planStart, i) : '';
-          const md = dayDs ? `${Number(dayDs.slice(5, 7))}/${Number(dayDs.slice(8, 10))}` : '';
-          const wxChip = (meta && meta.tp && meta.id && dayDs) ? wxSlotHtml(meta.tp, meta.id, dayDs, 'chip') : '';
-          return `<button class="chip brand ${S.activePlanDay === d ? 'active' : ''}" data-planday="${d}" type="button">Day ${d}${md ? ` · ${md}` : ''}${wxChip}${isMove ? ' 🧳' : ''} (${cnt}건)</button>`;
-        }).join('')}
+      <div style="display:flex;align-items:center;gap:6px;">
+        <div class="day-tabs" style="flex:1;min-width:0;">
+          ${Array.from({ length: days }, (_, i) => {
+            const d = i + 1;
+            const cnt = S.plan.items.filter((x) => x.day === d).length;
+            const isMove = moveDay === d;
+            const dayDs = planStart ? addDays(planStart, i) : '';
+            const md = dayDs ? `${Number(dayDs.slice(5, 7))}/${Number(dayDs.slice(8, 10))}` : '';
+            const wxChip = (meta && meta.tp && meta.id && dayDs) ? wxSlotHtml(meta.tp, meta.id, dayDs, 'chip') : '';
+            return `<button class="chip brand ${S.activePlanDay === d ? 'active' : ''}" data-planday="${d}" type="button">Day ${d}${md ? ` · ${md}` : ''}${wxChip}${isMove ? ' 🧳' : ''} (${cnt}건)</button>`;
+          }).join('')}
+        </div>
+        ${dayItems.length ? `<button class="chip ${S.planMapOpen ? 'brand active' : ''}" id="btnTogglePlanMap" type="button" style="flex:none;font-size:11px;padding:5px 9px;">🗺️ 지도</button>` : ''}
       </div>
       ${(meta && meta.tp && meta.id && activeDayDs) ? wxSlotHtml(meta.tp, meta.id, activeDayDs, 'bar') : ''}
+      ${(S.planMapOpen && dayItems.length) ? `
+        <div class="plan-map-wrap">
+          <div id="planDayMap" class="plan-map-canvas" style="display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--muted);">🗺️ 동선 지도를 불러오는 중…</div>
+          <div class="plan-map-bar" id="planMapStatus"><span>📍 위치 확인 중…</span></div>
+        </div>
+      ` : ''}
 
       ${dayItems.length ? `
         <div class="timeline">
@@ -8437,10 +8748,17 @@
                   <div style="font-size:15px;font-weight:800;line-height:1.25;">${esc(it.name)}</div>
                   ${foodMetaHtml}
                   ${it.note ? `<div style="font-size:12px;color:var(--muted);margin-top:3px;line-height:1.4;">${esc(it.note)}</div>` : ''}
+                  ${(it.bookRef || safeHttpUrl(it.bookUrl)) ? `
+                    <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;">
+                      ${it.bookRef ? `<span class="plan-memo-pill">🔖 ${esc(it.bookRef)}</span>` : ''}
+                      ${safeHttpUrl(it.bookUrl) ? `<a class="plan-memo-pill" href="${esc(safeHttpUrl(it.bookUrl))}" target="_blank" rel="noopener" style="text-decoration:none;">🔗 예약 확인 ↗</a>` : ''}
+                    </div>
+                  ` : ''}
                 </div>
                 <div style="display:flex;flex-direction:column;gap:4px;flex:none;">
                   <div style="display:flex;gap:4px;">
                     ${it.mapUrl && !isDomPlan ? navIcoHtml(it.mapUrl, false, curNm) : ''}
+                    <button class="btn sm" data-edit-plan="${esc(it.id)}" type="button" title="수정 · 예약 메모">📝</button>
                     <button class="btn sm" data-del-plan="${esc(it.id)}" type="button" title="삭제">✕</button>
                   </div>
                   ${canSwapFood ? `<button class="btn sm soft" data-swapfood="${esc(it.id)}" type="button" style="font-size:10.5px;padding:3px 7px;">🔄 식당변경</button>` : ''}
@@ -8796,6 +9114,7 @@
             </select>
           </div>
           <button class="btn soft" id="btnLoadCollectedCost" type="button">수집가 불러오기</button>
+          ${S.plan.items.length ? `<button class="btn" id="btnImportPlanBudget" type="button">📋 내 일정에서 가져오기</button>` : ''}
         </div>
 
         <div class="form-grid">
@@ -8882,56 +9201,42 @@
         ` : `<div style="font-size:13px;color:var(--muted);">아직 찜한 여행지나 숙소·맛집이 없습니다.</div>`}
       </div>
 
-      ${(() => {
+      <div class="sec-head">
+        <h2 class="sec-title">ℹ️ 앱 정보 · 데이터 안내</h2>
+      </div>
+      <div class="card" style="display:flex;flex-direction:column;gap:8px;font-size:12px;line-height:1.5;color:var(--ink-2);">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v7.0</span></div>
+          <button class="mini-btn" id="btnForceReload" type="button">🔄 최신 버전 새로고침</button>
+        </div>
+        <div style="font-size:11.3px;color:var(--muted);">
+          숙소·땡처리·환율·날씨는 정기적으로 자동 갱신되며, <strong>식비·일부 교통비는 1인 평균 참고치(추정)</strong>입니다. 실제 예약 시점의 요금과 잔여석이 최종 기준이며, 모든 일정·메모·정산 내역은 내 기기에만 저장됩니다.
+        </div>
+      </div>
+
+      ${S.devDebugOpen ? (() => {
         const sm = SERP_SNAP.meta || {};
         return `
-          <div class="sec-head">
-            <h2 class="sec-title">🤖 자동 데이터 수집 현황 (읽기 전용)</h2>
+          <div class="sec-head" style="margin-top:12px;">
+            <h2 class="sec-title" style="font-size:13px;">🛠️ 진단 · 데이터 수집 현황</h2>
           </div>
-          <div class="card" id="liveProxyCard" style="margin-bottom:10px;border-color:color-mix(in srgb, #10b981 36%, var(--line));">
+          <div class="card" id="liveProxyCard" style="margin-bottom:10px;border-color:color-mix(in srgb, #10b981 36%, var(--line));font-size:11px;line-height:1.5;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
-              <strong style="font-size:13.5px;">시스템 정기 자동 갱신 · 수동 차감 없음</strong>
+              <strong>시스템 정기 자동 갱신 (수동 차감 없음)</strong>
               <span class="badge good" id="liveProxyModeBadge" style="font-size:9.8px;">🛡️ 자동 전용</span>
             </div>
-            <div id="liveProxyQuota" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--surface-pill);border:1px solid var(--line);font-size:11px;line-height:1.4;">
+            <div id="liveProxyQuota" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--surface-pill);border:1px solid var(--line);">
               ${renderLiveQuotaHtml(getLivePace())}
             </div>
-            <div style="margin-top:8px;font-size:10.8px;color:var(--ink-2);line-height:1.55;">
-              • <strong>SerpApi 자동 배치:</strong> ${esc(sm.schedule || '매일 07:13 KST 자동 (일 최대 7회 · 비상 예비 10회 보호)')}<br>
-              • <strong>무료 자동 수집·검증 (0회 차감):</strong> 여기어때 직행 검증(${Number(YEOGI_LIVE.meta?.verified_count || 0)}곳) · Xotelo 멀티OTA·환율·공휴일(매일 07:13) · 땡처리 항공권(1일 4회) · 날씨/미세먼지/바다(실시간) · Wikivoyage/OSM/지도<br>
-              • <strong>차감 방지:</strong> 앱 내 SerpApi 수동 조회 버튼은 모두 제거되었습니다. 선택일 숙소 검증(여기어때·Xotelo)은 SerpApi를 전혀 쓰지 않아 0회 차감입니다.
+            <div style="margin-top:8px;color:var(--muted);">
+              • 배치: ${esc(sm.schedule || '매일 07:13 KST 자동 (일 최대 7회)')}<br>
+              • 시드 운임: ${esc(D.meta?.at || '-')} / 땡처리: ${esc(TTANG_DATA.meta?.at || '-')}<br>
+              • 여기어때: ${Number(YEOGI_LIVE.meta?.verified_count || 0)}곳 (${esc(YEOGI_LIVE.meta?.collected_at || '-')})<br>
+              • 해외 숙소: ${esc(OVS_HOTELS_META.collected_at || '-')} / 국내 숙소: ${esc(DOM_LIVE.meta?.collected_at || '-')}
             </div>
           </div>
         `;
-      })()}
-
-      <div class="sec-head">
-        <h2 class="sec-title">📊 데이터 출처 및 수집 시각</h2>
-      </div>
-      <div class="notice">
-        <div><strong>앱 버전:</strong> v6.3 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
-        <div style="margin-top:4px;"><strong>원칙:</strong> 검증·수집된 가격과 공시 통계만 표시하며, 미수집 항목은 추정·보간하지 않고 '가격 미확인'으로 표기합니다.</div>
-        <div style="margin-top:6px;">
-          • <strong>데이터 수집 시각:</strong> ${esc(D.meta?.at || '확인 불가')} ${liveApplied ? '(live.js 최신 자동갱신 적용됨)' : '(내장 검증 데이터 기준)'}<br>
-          • <strong>SerpApi 정기 스냅샷:</strong> GitHub Actions 매일 07:13 KST 자동 수집(일 최대 7회 · 비상 예비 10회 보호 · 브라우저 수동 차감 0회, API 키는 Cloudflare Worker Secret에만 보관)<br>
-          • <strong>전 세계 250개 확장 여행지 · 실시간 검색:</strong> Wikivoyage (CC BY-SA 4.0) · 한국어 위키백과 · Open-Meteo Geocoding (69개국 228개 해외 + 22개 국내 추가, 숙소·맛집·명소·좌표 기반 최적 동선)<br>
-          • <strong>땡처리 · 공동구매 항공권:</strong> 땡처리닷컴 공개 블록·공동구매 좌석 (${esc(TTANG_DATA.meta?.at || '수집 대기')}, 잔여석 1석↑ 블록·왕복 총액만 수집, 1일 4회 자동 갱신) + 주요 여행사 10곳 바로가기<br>
-          • <strong>해외 운임:</strong> 아비아세일즈 캐시 (ICN 출발 직항 1인 왕복 최저가, 실제 예약가와 차이 가능)<br>
-          • <strong>해외 숙소(13개 도시):</strong> ${esc(OVS_HOTELS_META.source || 'Xotelo API')} (${esc(OVS_HOTELS_META.collected_at || '')}, ${esc(OVS_HOTELS_META.chk_in || '')}~${esc(OVS_HOTELS_META.chk_out || '')} 표본)<br>
-          • <strong>해외 즐길거리(78곳):</strong> 13개 도시×6곳 (${esc(D.ovs_spots_meta?.verified_at || '2026-12-16')}, 입장료·운영시간은 구글맵·클룩 실시간 확인)<br>
-          • <strong>해외 교통비(대략):</strong> ${esc(D.ovs_costs_meta?.transit_source || '각 도시 공식 공항철도·지하철·1일권 요금')}<br>
-          • <strong>실시간 환율 · 30일 추이:</strong> ExchangeRate-API (실시간) · Frankfurter API / ECB (8개 통화 30일 추이, VND·TWD 미지원, 매일 07:13 갱신)<br>
-          • <strong>실시간 날씨 · 미세먼지 · 바다:</strong> Open-Meteo Forecast · Air Quality(PM10/PM2.5, 환경부 등급) · Marine(해안 12곳 파고·수온) — 35개 도시 실시간<br>
-          • <strong>공휴일 (한국·해외 6개국):</strong> Nager.Date API (KR·JP·CN·VN·PH·HK·SG, 대만·태국 미지원, 매일 07:13 갱신)<br>
-          • <strong>평년 날씨:</strong> WMO 세계기상정보서비스 · 일본 JMA · 홍콩 HKO · 대만 CWA · 필리핀 PAGASA 1991–2020 평년값<br>
-          • <strong>인기 나라:</strong> BC카드 해외 소비 통계 (2025.1~2026.6)<br>
-          • <strong>해외 맛집:</strong> Google Maps 리뷰 평점 범위 · 미슐랭 가이드(스타/빕구르망) · 디앤핑 교차 검증 (${esc(D.ovs_food_meta?.verified_at || '2026-12-16')})<br>
-          • <strong>국내 숙소 직접 예약 검증:</strong> 여기어때 직접 상세페이지 ${Number(YEOGI_LIVE.meta?.verified_count || 0)}곳 (${esc(YEOGI_LIVE.meta?.collected_at || '수집 대기')}, 세금포함 · 숙박전용/대실제외 · robots.txt Allow 준수 · 매일 07:13 KST 자동 갱신 · SerpApi 0회 차감)<br>
-          • <strong>국내 숙소/맛집/축제/사계절 테마:</strong> 여기어때 · 카카오/로컬 리뷰 · KoreaEvents · 봄/여름/가을 대표 명소 큐레이션(${esc(DOM_SEASONS.meta?.verified_at || '2026-12-16')}) / 일본 숙소: 라쿠텐 트래블<br>
-          • <strong>국내 고오오급·이색·추가 숙소:</strong> ${esc(DOM_LIVE.meta?.source || 'Xotelo API')} (${esc(DOM_LIVE.meta?.collected_at || '2026-12-16')}, ${esc(DOM_LIVE.meta?.chk_in || '')}~${esc(DOM_LIVE.meta?.chk_out || '')} 표본, 매일 07:13 KST 자동 갱신)<br>
-          • <strong>제주 렌터카:</strong> 돌하루팡 (${esc(JEJU_RENTAL.meta?.collected_at || '2026-12-16')} 수집, ${esc(JEJU_RENTAL.meta?.range_label || '72시간')} · ${esc(JEJU_RENTAL.meta?.insurance || '고급/완전자차')} 표본, 실시간 변동 가능)
-        </div>
-      </div>
+      })() : ''}
     `;
 
     return subBar + (sub === 'split' ? renderSplitTool() : sub === 'check' ? checkHtml : sub === 'saved' ? savedHtml : budgetHtml);
@@ -9032,7 +9337,6 @@
             <button class="detail-back" id="btnCloseDetail" type="button">← 뒤로</button>
             <div style="display:flex;gap:6px;">
               <button class="detail-back" id="btnDetailSave" type="button">${savedFlag ? '♥ 찜됨' : '♡ 찜'}</button>
-              <button class="detail-back" id="btnDetailCmp" type="button">${cmpFlag ? '✓ 비교중' : '+ 비교'}</button>
             </div>
           </div>
           <div class="detail-hero-title">
@@ -9046,11 +9350,11 @@
             </div>
           </div>
           ${(() => {
-            const { d1: dd1 } = defaultDatesForMonth(S.month);
-            const dr = resolvePlanDraft({ tp: 'ovs', id, date: S.date || dd1, nights: S.nights, pax: S.pax, style: 'value', stayMode: 'auto' });
-            const fEst = getFoodPerPaxDay('ovs', id, S.planFoodTier || 'normal') * S.pax * dr.days;
-            const pp = Math.round((dr.collectedTotal + fEst) / Math.max(S.pax, 1));
-            const sub = `${pp > 0 ? `1인 약 ${fmtMan(pp)}원(참고)` : '실시간 계산'}${dr.flightTotal === 0 ? '(항공별도)' : ''} · 캐시·표본·추정`;
+            const bun = getCityValueBundle(id, S.month, S.nights, S.pax);
+            const noFlt = bun.stayPerPax + bun.transitPerPax + bun.foodPerPax;
+            const pp = bun.hasFlight ? bun.totalWithFoodPerPax : (noFlt > 0 ? noFlt : 0);
+            const dtLbl = bun.isExactDate ? bun.winMd : `${bun.sampleWinMd || '표본'} 참고`;
+            const sub = `${pp > 0 ? `1인 약 ${fmtWon(pp)}` : '실시간 계산'}${!bun.hasFlight ? ' (항공별도)' : ''} · ${dtLbl}`;
             return `<button class="ai-plan-cta" id="btnDetailAutoPlan" type="button">
               <span class="ai-plan-cta-main">
                 <span class="ai-plan-cta-title">✨ ${esc(c.name)} ${S.nights}박 ${S.nights + 1}일</span>
@@ -9069,7 +9373,7 @@
         { k: 'summary', l: '📋 한눈에' },
         { k: 'flight', l: '✈ 항공권' },
         { k: 'act', l: `⭐ 즐길거리 (${ovsSpotCnt})` },
-        { k: 'stay', l: `🏨 숙소 3종 (${ovsHotelCnt})` },
+        { k: 'stay', l: `🏨 숙소 (${ovsHotelCnt})` },
         { k: 'guide', l: `🍜 맛집 (${ovsFoodCnt})` },
         { k: 'climate', l: '☀ 날씨' },
       ];
@@ -9163,11 +9467,10 @@
             </div>
           </div>
           ${(() => {
-            const { d1: dd1 } = defaultDatesForMonth(S.month);
-            const dr = resolvePlanDraft({ tp: 'dom', id, date: S.date || dd1, nights: S.nights, pax: S.pax, style: 'value', stayMode: 'auto' });
-            const fEst = getFoodPerPaxDay('dom', id, S.planFoodTier || 'normal') * S.pax * dr.days;
-            const pp = Math.round((dr.collectedTotal + fEst) / Math.max(S.pax, 1));
-            const sub = `${pp > 0 ? `1인 약 ${fmtMan(pp)}원(참고)` : '실시간 계산'}(${id === '제주' ? '항공별도' : '교통별도'}) · 숙소 표본·식비 추정`;
+            const bun = getDomValueBundle(id, S.nights, S.pax);
+            const pp = bun.hasStay ? bun.totalAllInPerPax : 0;
+            const dtLbl = bun.isExactDate ? bun.winMd : `${bun.sampleWinMd || '표본'} 참고`;
+            const sub = `${pp > 0 ? `1인 약 ${fmtWon(pp)}` : '실시간 계산'} (${id === '제주' ? '항공별도' : '교통별도'}) · ${dtLbl}`;
             return `<button class="ai-plan-cta" id="btnDetailAutoPlan" type="button">
               <span class="ai-plan-cta-main">
                 <span class="ai-plan-cta-title">✨ ${esc(id)} ${S.nights}박 ${S.nights + 1}일</span>
@@ -9186,7 +9489,7 @@
       const domSpots = getDomesticSpots(id);
       const tabs = [
         { k: 'summary', l: '📋 한눈에' },
-        { k: 'stay', l: `🏨 숙소 3종 (${totalStayCnt})` },
+        { k: 'stay', l: `🏨 숙소 (${totalStayCnt})` },
         { k: 'food', l: `🍽 맛집 (${totalFoodCnt})` },
         { k: 'act', l: `⭐ 즐길거리 (${domSpots.length})` },
         ...(id === '제주' ? [{ k: 'rental', l: `🚗 렌터카` }] : []),
@@ -9614,7 +9917,9 @@
     const altDates = findNearestFlightSchedules(code, chosenDate, S.nights, 3);
     const seedMd = fmtShortMd((D.meta?.at || '').slice(0, 10)) || '12/04';
     const isFreshExactSerp = Boolean(lastF && lastF.d1 === chosenDate && lastF.d2 === chosenEnd && (Date.now() - lastF.ts) < 15 * 60 * 1000);
-    let heroMainHtml = `<div style="font-size:14.5px;font-weight:900;color:var(--muted);line-height:1.15;">운임 미확인 ↗</div><div style="font-size:10px;color:var(--muted);margin-top:2px;">성인 ${S.pax}명 · 왕복</div>`;
+    const depCode = S.depAirport || 'ICN';
+    const depNote = depCode !== 'ICN' ? ' · 수집가는 인천 출발 기준' : '';
+    let heroMainHtml = `<div style="font-size:14.5px;font-weight:900;color:var(--muted);line-height:1.15;">실시간 조회 ↗</div><div style="font-size:10px;color:var(--muted);margin-top:2px;">${esc(depCode)}→${esc(arrCode)} · 왕복</div>`;
     let addFlightCost = 0;
     let addFlightNote = `${chosenDate}~${chosenEnd} (${S.nights}박)`;
     let subNoteTxt = '';
@@ -9623,26 +9928,26 @@
       const col = isFreshExactSerp ? '#10b981' : '#38bdf8';
       const tag = isFreshExactSerp ? '<span class="lp-live-tag">LIVE</span>' : '';
       const rangeLbl = (lastF.d1 && lastF.d2) ? ` · ${fmtShortMd(lastF.d1)}~${fmtShortMd(lastF.d2)}` : '';
-      heroMainHtml = `<div style="font-size:15.5px;font-weight:900;color:${col};line-height:1.15;">${tag}${fmtKrw(totEst)}</div><div style="font-size:10px;color:var(--muted);margin-top:2px;">1인 약 ${fmtKrw(lastF.perPax)} · 확인 ${esc(lastF.at)}${rangeLbl}</div>`;
+      heroMainHtml = `<div style="font-size:15.5px;font-weight:900;color:${col};line-height:1.15;">${tag}1인 약 ${fmtKrw(lastF.perPax)}</div><div style="font-size:10px;color:var(--muted);margin-top:2px;">${S.pax > 1 ? `${S.pax}명 합계 ${fmtKrw(totEst)} · ` : ''}확인 ${esc(lastF.at)}</div>`;
       addFlightCost = lastF.perPax;
       addFlightNote = `${chosenDate}~${chosenEnd} (${S.nights}박 · 1인 약 ${fmtKrw(lastF.perPax)} · 확인 ${lastF.at})`;
-      subNoteTxt = `최근 확인가 (Google Flights · ${esc(lastF.at)}${rangeLbl}${lastF.airline ? ` · ${esc(lastF.airline)}` : ''}) · 예약 시 변동 가능`;
+      subNoteTxt = `최근 확인가 (${esc(lastF.at)}${rangeLbl}${lastF.airline ? ` · ${esc(lastF.airline)}` : ''})${depNote} · 예약 시 변동 가능`;
     } else if (exactFare > 0) {
       const totEst = exactFare * S.pax;
-      heroMainHtml = `<div style="font-size:15.5px;font-weight:900;color:var(--brand);line-height:1.15;">약 ${fmtKrw(totEst)}</div><div style="font-size:10px;color:var(--muted);margin-top:2px;">1인 약 ${fmtKrw(exactFare)} · 확인 ${seedMd}</div>`;
+      heroMainHtml = `<div style="font-size:15.5px;font-weight:900;color:var(--brand);line-height:1.15;">1인 약 ${fmtKrw(exactFare)}</div><div style="font-size:10px;color:var(--muted);margin-top:2px;">${S.pax > 1 ? `${S.pax}명 합계 ${fmtKrw(totEst)} · ` : ''}${seedMd} 참고</div>`;
       addFlightCost = exactFare;
-      addFlightNote = `${chosenDate}~${chosenEnd} (${S.nights}박 · 1인 약 ${fmtKrw(exactFare)} · 확인 ${seedMd} 캐시)`;
-      subNoteTxt = `최근 확인 캐시 (${seedMd} 수집 · 1인 직항 왕복 기준 · 귀국일/잔여석에 따라 변동 가능)`;
+      addFlightNote = `${chosenDate}~${chosenEnd} (${S.nights}박 · 1인 약 ${fmtKrw(exactFare)} · ${seedMd} 참고)`;
+      subNoteTxt = `최근 수집 참고가 (${seedMd} 기준 · 직항 왕복${depNote}) · 아래 버튼에서 최신 운임을 확인하세요`;
     } else if (altDates.length) {
       const a0 = altDates[0];
-      heroMainHtml = `<div style="font-size:15px;font-weight:900;color:var(--brand);line-height:1.15;">약 ${fmtKrw(a0.price * S.pax)}</div><div style="font-size:10px;color:var(--muted);margin-top:2px;">추천일 ${fmtShortMd(a0.d1)} · 1인 ${fmtKrw(a0.price)}</div>`;
+      heroMainHtml = `<div style="font-size:14.8px;font-weight:900;color:var(--muted);line-height:1.15;">1인 참고 ${fmtKrw(a0.price)}</div><div style="font-size:10px;color:var(--muted);margin-top:2px;">인접 ${fmtShortMd(a0.d1)} 기준${S.pax > 1 ? ` · ${S.pax}명 ${fmtKrw(a0.price * S.pax)}` : ''}</div>`;
       addFlightCost = a0.price;
-      addFlightNote = `${a0.d1}~${a0.d2} (${a0.nights}박 추천일 · 1인 약 ${fmtKrw(a0.price)} · 확인 ${seedMd})`;
-      subNoteTxt = `선택일 운임 없음 · 시작일 기준 가장 가까운 추천일(${fmtDateShort(a0.d1)}) 최근 확인가 (${seedMd} 기준)`;
+      addFlightNote = `${a0.d1}~${a0.d2} (${a0.nights}박 · 1인 참고 ${fmtKrw(a0.price)})`;
+      subNoteTxt = `${fmtDateShort(chosenDate)} 수집 운임이 없어 인접일(${fmtDateShort(a0.d1)}) 참고가를 표시합니다 (${seedMd} 기준${depNote}). 실제 운항편은 아래 실시간 검색에서 확인하세요`;
     }
     const noRouteAltHtml = (!exactFare && altDates.length) ? `
       <div class="lp-alt-box">
-        <div style="font-size:11px;font-weight:800;color:#f59e0b;">📅 ${fmtDateShort(chosenDate)} 노선·운임 없음 → 시작일 기준 추천 일정</div>
+        <div style="font-size:11px;font-weight:800;color:#f59e0b;">📅 ${fmtDateShort(chosenDate)} 수집 운임 미등록 → 참고 가능한 인접 일정</div>
         ${altDates.map((a) => `
           <div class="lp-alt-row">
             <span style="min-width:0;"><strong>${fmtDateShort(a.d1)} → ${fmtDateShort(a.d2)}</strong> (${a.nights}박${a.src !== '캐시' ? ` · ${esc(a.src)}` : ''}) · <strong style="color:#10b981;">1인 약 ${fmtKrw(a.price)}</strong></span>
@@ -9672,7 +9977,7 @@
         <div id="liveFlightSlot" data-d1="${chosenDate}" data-d2="${chosenEnd}" data-pax="${S.pax}"></div>
         ${subNoteTxt ? `<div style="margin-top:5px;font-size:10px;color:var(--muted);line-height:1.35;">※ ${subNoteTxt}</div>` : ''}
         ${noRouteAltHtml}
-        ${exactTtang ? `<div style="margin-top:7px;padding:6px 9px;border-radius:10px;background:rgba(244,63,94,.12);border:1px solid rgba(244,63,94,.3);font-size:11px;font-weight:800;color:#fb7185;">🔥 같은 날 땡처리 블록 (수집 ${esc((TTANG_DATA.meta?.at || '').slice(5, 16))} 기준): ${esc(exactTtang.dep_ko)}→${esc(c.name)} ${fmtWon(exactTtang.p)} (${exactTtang.s}석 · ${exactTtang.n}박 · 소진/변동 가능)</div>` : ''}
+        ${exactTtang ? `<div style="margin-top:7px;padding:6px 9px;border-radius:10px;background:rgba(244,63,94,.12);border:1px solid rgba(244,63,94,.3);font-size:11px;font-weight:800;color:#fb7185;">🔥 같은 날 땡처리 특가 (${esc((TTANG_DATA.meta?.at || '').slice(5, 16))} 기준): ${esc(exactTtang.dep_ko)}→${esc(c.name)} ${fmtWon(exactTtang.p)} (${exactTtang.s}석 · ${exactTtang.n}박)</div>` : ''}
         ${(() => {
           const tip = getCheapestTripTip('ovs', code, chosenDate, S.nights, S.pax);
           return (tip && (tip.date !== chosenDate || tip.nights !== S.nights)) ? `<button type="button" data-apply-trip="${esc(tip.date)}:${tip.nights}" style="margin-top:6px;width:100%;text-align:left;padding:5px 8px;border-radius:9px;border:1px solid rgba(16,185,129,.35);background:rgba(16,185,129,.1);color:#34d399;font-size:10.3px;font-weight:800;cursor:pointer;line-height:1.3;">${esc(tip.text)} <span style="opacity:.8;float:right;">적용</span></button>` : '';
@@ -9744,7 +10049,7 @@
         ${(krMonthHols.length || locMonthHols.length || locUnsupported) ? `
           <div style="margin-top:10px;font-size:11.5px;color:var(--muted);line-height:1.5;padding:8px 10px;border-radius:10px;background:var(--surface-pill);border:1px solid var(--line);">
             ${krMonthHols.length ? `<div><strong style="color:#f43f5e;">🇰🇷 한국 공휴일:</strong> ${krMonthHols.map((h) => `${Number(h.d.slice(8))}일 ${esc(h.n)}`).join(' · ')}</div>` : ''}
-            ${locMonthHols.length ? `<div><strong style="color:#f59e0b;">🌏 현지 공휴일 (${esc(c.country)}):</strong> ${locMonthHols.map((h) => `${Number(h.d.slice(8))}일 ${esc(h.n)}`).join(' · ')} <span style="font-size:10.5px;">(혼잡·휴무 주의)</span></div>` : (locUnsupported ? `<div><strong>🌏 현지 공휴일:</strong> ${esc(c.country)}은 Nager.Date 미지원</div>` : '')}
+            ${locMonthHols.length ? `<div><strong style="color:#f59e0b;">🌏 현지 공휴일 (${esc(c.country)}):</strong> ${locMonthHols.map((h) => `${Number(h.d.slice(8))}일 ${esc(h.n)}`).join(' · ')} <span style="font-size:10.5px;">(혼잡·휴무 주의)</span></div>` : (locUnsupported ? `<div><strong>🌏 현지 공휴일:</strong> ${esc(c.country)} 공휴일 정보 미제공</div>` : '')}
           </div>
         ` : ''}
         <div class="notice" style="margin-top:12px;">
@@ -9766,10 +10071,10 @@
     const dc = DOM_COORDS[key];
     return `
       <div id="liveWeatherBox" class="card" style="margin-bottom:12px;">
-        <div style="font-size:13px;color:var(--muted);">🌤 ${esc(key)} 실시간 날씨·미세먼지·5일 예보를 불러오는 중... (Open-Meteo)</div>
+        <div style="font-size:13px;color:var(--muted);">🌤 ${esc(key)} 실시간 날씨·미세먼지·5일 예보를 불러오는 중...</div>
       </div>
       <p class="sec-sub" style="margin:0;font-size:11px;">
-        출처: Open-Meteo Forecast · Air Quality${dc && dc.marine ? ' · Marine (해안 파고·수온)' : ''} · 미세먼지 등급은 대한민국 환경부 기준(PM10/PM2.5).
+        출처: 기상 예보 · 대기질${dc && dc.marine ? ' · 해상(파고·수온)' : ''} · 미세먼지 등급은 대한민국 환경부 기준(PM10/PM2.5).
       </p>
     `;
   }
@@ -9796,7 +10101,7 @@
 
     return `
       <div id="liveWeatherBox" class="card" style="margin-bottom:14px;">
-        <div style="font-size:13px;color:var(--muted);">🌤 실시간 현지 날씨·미세먼지·5일 예보를 불러오는 중... (Open-Meteo)</div>
+        <div style="font-size:13px;color:var(--muted);">🌤 실시간 현지 날씨·미세먼지·5일 예보를 불러오는 중...</div>
       </div>
       ${infoCard}
 
@@ -9899,7 +10204,7 @@
     const seedMd = fmtShortMd((D.meta?.at || '').slice(0, 10)) || '12/04';
     const sampleMd = (sampleIn && sampleOut) ? `${fmtShortMd(sampleIn)}~${fmtShortMd(sampleOut)}` : '';
     const shortRange = `${fmtDateShort(d1).replace(/\([^)]*\)/, '')}~${fmtDateShort(d2).replace(/\([^)]*\)/, '')}`;
-    const metaSub = `Xotelo(TripAdvisor) · 확인 ${xotMd}${sampleMd ? ` (표본 ${sampleMd} · 세전)` : ''}`;
+    const metaSub = `TripAdvisor · 확인 ${xotMd}${sampleMd ? ` (표본 ${sampleMd} · 세전)` : ''}`;
     const ovsThemeCounts = new Map();
     for (const h of hotels) for (const t of inferStayThemesJs(h, false, code)) ovsThemeCounts.set(t, (ovsThemeCounts.get(t) || 0) + 1);
 
@@ -10225,9 +10530,11 @@
       <p class="sec-sub" style="margin:0 0 8px;">Google Maps 리뷰 평점 범위 · 미슐랭 가이드 교차 검증 (${esc(verifiedAt)})</p>
       ${allFoods.length ? `
         ${renderFoodFilterBarHtml({ scope: 'ovs', cityName: c.name, isDom: false, items: allFoods, q: S.detailFoodQ || '', cuisine: S.detailFoodCuisine || 'all', price: S.detailFoodPrice || 'all', area: S.detailFoodArea || 'all', sort: S.detailFoodSort || 'rec', areas, quickKws: CITY_FOOD_QUICK_KW[code] || [] })}
-        <div class="chip-strip" style="margin-bottom:10px;">
-          ${cats.map((ct) => `<button class="chip brand ${S.ovsFoodCat === ct ? 'active' : ''}" data-ovsfoodcat="${esc(ct)}" type="button">${esc(ct)}</button>`).join('')}
-        </div>
+        ${cats.length > 2 && allFoods.length >= 10 ? `
+          <div class="chip-strip" style="margin-bottom:10px;">
+            ${cats.map((ct) => `<button class="chip brand ${S.ovsFoodCat === ct ? 'active' : ''}" data-ovsfoodcat="${esc(ct)}" type="button">${esc(ct)}</button>`).join('')}
+          </div>
+        ` : ''}
         <div class="item-list" id="ovsFoodListWrap" style="margin-bottom:14px;">
           ${renderCards(filtered, S.detailFoodQ || '')}
         </div>
@@ -10353,7 +10660,7 @@
         <div class="sec-head" style="margin-top:6px;">
           <div>
             <h3 style="margin:0;font-size:15.5px;font-weight:800;">💎 1. 고오오급 (럭셔리 · 5성급 · 하이엔드)</h3>
-            <p class="sec-sub">여기어때 직행 검증 (${esc(fmtShortMd((YEOGI_LIVE.meta?.collected_at || '').slice(0, 10)) || '오늘')} · 세금포함)${DOM_LIVE.meta?.chk_in ? ` · Xotelo 표본 (${esc(fmtWinMd(DOM_LIVE.meta.chk_in, DOM_LIVE.meta.chk_out))} · 세전)` : ''}</p>
+            <p class="sec-sub">여기어때 직행 검증 (${esc(fmtShortMd((YEOGI_LIVE.meta?.collected_at || '').slice(0, 10)) || '오늘')} · 세금포함)${DOM_LIVE.meta?.chk_in ? ` · 타 OTA 표본 (${esc(fmtWinMd(DOM_LIVE.meta.chk_in, DOM_LIVE.meta.chk_out))} · 세전)` : ''}</p>
           </div>
         </div>
         <div class="item-list" style="margin-bottom:14px;">
@@ -10368,7 +10675,7 @@
         <div class="sec-head" style="margin-top:6px;">
           <div>
             <h3 style="margin:0;font-size:15px;font-weight:800;">💰 2. 가성비 숙소${S.domStayTier === 'all' && sorted.length > 12 ? ` (TOP 12 / 총 ${sorted.length})` : ''}</h3>
-            <p class="sec-sub">여기어때 직행 검증 (${esc(fmtShortMd((YEOGI_LIVE.meta?.collected_at || '').slice(0, 10)) || '오늘')}) · Xotelo (${esc(xotMd)}) · ${has9 ? '평점 9.0↑ 우선' : '고평점 우선'}</p>
+            <p class="sec-sub">여기어때 직행 검증 (${esc(fmtShortMd((YEOGI_LIVE.meta?.collected_at || '').slice(0, 10)) || '오늘')}) · 타 OTA (${esc(xotMd)}) · ${has9 ? '평점 9.0↑ 우선' : '고평점 우선'}</p>
           </div>
           ${S.domStayTier === 'value' ? `
             <div class="chip-strip">
@@ -10853,7 +11160,7 @@
         </div>
 
         <div>
-          <div style="font-size:14px;font-weight:900;margin-bottom:7px;">🏨 ${esc(matched)} 추천 숙소 3종 (${fmtDateShort(d1)}~${fmtDateShort(d2)})</div>
+          <div style="font-size:14px;font-weight:900;margin-bottom:7px;">🏨 ${esc(matched)} 추천 숙소 (${fmtDateShort(d1)}~${fmtDateShort(d2)})</div>
           <div class="item-list">
             ${curSt.luxury?.[0] ? (() => {
               const s = curSt.luxury[0];
@@ -11183,13 +11490,7 @@
 
   function updateCompareBar() {
     const bar = $('#compareBar');
-    if (S.compare.length > 0) {
-      const names = S.compare.map((cd) => `${CLIMATE[cd]?.flag || ''}${CLIMATE[cd]?.name || cd}`).join(' · ');
-      $('#compareBarText').textContent = `비교함 (${S.compare.length}/3): ${names}`;
-      bar.classList.add('show');
-    } else {
-      bar.classList.remove('show');
-    }
+    if (bar) bar.classList.remove('show');
   }
 
   function updateHeaderBadges() {
@@ -11243,6 +11544,8 @@
     bindMainEvents();
     hydrateWeatherSlots(main);
     if (S.tab === 'explore') hydrateHomeBudgets(main);
+    if (S.tab === 'plan' && S.planMapOpen) renderPlanDayMap();
+    else destroyPlanDayMap();
   }
 
   function renderAll() {
@@ -11426,9 +11729,27 @@
     if (goTtang) {
       goTtang.onclick = () => { S.tab = 'deals'; S.dealsSub = 'ttang'; renderMain(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
     }
-    main.querySelectorAll('[data-dealssub]').forEach((b) => {
-      b.onclick = () => { S.dealsSub = b.dataset.dealssub; renderMain(); };
+    // dealsSub monthly tab retired in v7.0 (always ttang)
+    main.querySelectorAll('[data-open-search-q]').forEach((b) => {
+      b.onclick = () => openSearchSheet('search');
     });
+    if ($('#valDepSel')) {
+      $('#valDepSel').onchange = (e) => {
+        const v = e.target.value;
+        if (DEP_AIRPORTS.some((a) => a.k === v)) {
+          S.depAirport = v;
+          const info = DEP_AIRPORTS.find((a) => a.k === v);
+          if (info && info.tdep) S.ttangDep = info.tdep;
+          persist();
+          renderMain();
+          showToast(`해외 출발 공항: ${info ? info.full : v}`);
+        }
+      };
+    }
+    const togTtF = $('#btnToggleTtangFilter');
+    if (togTtF) togTtF.onclick = () => { S.ttangFilterOpen = !S.ttangFilterOpen; renderMain(); };
+    const rstTtF = $('#btnResetTtangFilter');
+    if (rstTtF) rstTtF.onclick = () => { S.ttangDep = 'all'; S.ttangReg = 'all'; S.ttangPax = 0; S.ttangStealOnly = true; renderMain(); };
     main.querySelectorAll('[data-ttscope]').forEach((b) => {
       b.onclick = () => { S.ttangScope = b.dataset.ttscope; S.ttangShowAll = false; renderMain(); };
     });
@@ -11583,6 +11904,19 @@
     main.querySelectorAll('[data-swapfood]').forEach((b) => {
       b.onclick = () => openSwapFoodModal(b.dataset.swapfood);
     });
+    main.querySelectorAll('[data-edit-plan]').forEach((b) => {
+      b.onclick = () => {
+        const it = S.plan.items.find((x) => x.id === b.dataset.editPlan);
+        if (it) openAddToPlanModal({ ...it, editId: it.id });
+      };
+    });
+    const mapToggleBtn = $('#btnTogglePlanMap');
+    if (mapToggleBtn) {
+      mapToggleBtn.onclick = () => {
+        S.planMapOpen = !S.planMapOpen;
+        renderMain();
+      };
+    }
     main.querySelectorAll('[data-del-plan]').forEach((b) => {
       b.onclick = () => {
         S.plan.items = S.plan.items.filter((x) => x.id !== b.dataset.delPlan);
@@ -11732,6 +12066,27 @@
         loadBundleToBudget(val.slice(0, sep), val.slice(sep + 1), { openTab: false, triggerBtn: loadCostBtn });
       };
     }
+    const importPlanBtn = $('#btnImportPlanBudget');
+    if (importPlanBtn) {
+      importPlanBtn.onclick = () => {
+        const bd = computePlanBudget(S.plan);
+        const m = S.plan.meta || null;
+        if (m && (m.tp === 'ovs' || m.tp === 'dom') && m.id) {
+          S.budget.cityKey = `${m.tp}:${m.id}`;
+        }
+        const lbl = '내 일정 연동';
+        S.budget.flightPerPax = bd.pax > 0 ? Math.round(bd.flight / bd.pax) : 0;
+        S.budget.flightSource = bd.flight > 0 ? lbl : '미포함';
+        S.budget.stayTotal = Math.round(bd.stay || 0);
+        S.budget.staySource = bd.stay > 0 ? lbl : '미포함';
+        S.budget.foodPerDay = Math.round(bd.foodPerPaxDay || 0);
+        S.budget.transportTotal = Math.round(bd.transit || 0);
+        S.budget.etcTotal = Math.round(bd.other || 0);
+        persist();
+        renderMain();
+        showToast('📋 내 일정 예산을 계산기에 불러왔습니다');
+      };
+    }
 
     main.querySelectorAll('.budget-inp').forEach((inp) => {
       inp.onchange = () => {
@@ -11796,15 +12151,24 @@
         location.replace(location.pathname + '?v=' + Date.now());
       };
     }
-    bindLiveProxySettings();
-    if (S.tab === 'deals' && S.dealsSub === 'monthly') {
-      hydrateLiveExploreSlot($('#liveExploreSlot'), {
-        dep: 'ICN',
-        month: S.month,
-        d1: S.date || '',
-        d2: S.date ? addDays(S.date, S.nights) : '',
-      });
+    const verTap = $('#appVerTap');
+    if (verTap) {
+      let taps = 0;
+      let tapTimer = null;
+      verTap.onclick = () => {
+        taps++;
+        clearTimeout(tapTimer);
+        if (taps >= 5) {
+          taps = 0;
+          S.devDebugOpen = !S.devDebugOpen;
+          renderMain();
+          showToast(S.devDebugOpen ? '진단 패널을 열었습니다' : '진단 패널을 숨겼습니다');
+        } else {
+          tapTimer = setTimeout(() => { taps = 0; }, 2500);
+        }
+      };
     }
+    if (S.devDebugOpen) bindLiveProxySettings();
   }
 
   /* =========================================================================
@@ -12050,10 +12414,11 @@
         else other += c;
       }
     }
+    const hasContent = Boolean((p.items && p.items.length) || (meta && Array.isArray(meta.stays) && meta.stays.length));
     const rawTier = overrideFoodTier || S.planFoodTier;
     const foodTier = ['none', 'save', 'normal', 'rich'].includes(rawTier) ? rawTier : 'normal';
-    const foodPerPaxDay = getFoodPerPaxDay(tp, id, foodTier);
-    const foodEst = foodPerPaxDay * pax * days;
+    const foodPerPaxDay = hasContent ? getFoodPerPaxDay(tp, id, foodTier) : 0;
+    const foodEst = hasContent ? (foodPerPaxDay * pax * days) : 0;
     const collectedTotal = flight + stay + transit + other;
     const grandTotal = collectedTotal + foodEst;
     const perPax = pax > 0 ? Math.round(grandTotal / pax) : 0;
@@ -12492,7 +12857,7 @@
           ttBanner.style.justifyContent = 'space-between';
           ttBanner.style.alignItems = 'center';
           ttBanner.style.gap = '8px';
-          ttBanner.innerHTML = `<div><strong style="color:#f43f5e;">🔥 땡처리 블록 적용 중 (수집시점)</strong><br>${esc(activeTtang.dep_ko)}→${esc(activeTtang.city)} (${esc(activeTtang.air)}) · <strong>1인 ${fmtWon(activeTtang.p)}</strong> · 수집시 ${activeTtang.s}석${activeTtang.mp > 1 ? ` · ${activeTtang.mp}인↑ 필수` : ''} · 예약 시 매진 여부 확인</div><button type="button" id="btnClearApTtang" class="mini-btn" style="flex:none;">해제</button>`;
+          ttBanner.innerHTML = `<div><strong style="color:#f43f5e;">🔥 땡처리 특가 적용 중 (수집시점)</strong><br>${esc(activeTtang.dep_ko)}→${esc(activeTtang.city)} (${esc(activeTtang.air)}) · <strong>1인 ${fmtWon(activeTtang.p)}</strong> · 수집시 ${activeTtang.s}석${activeTtang.mp > 1 ? ` · ${activeTtang.mp}인↑ 필수` : ''} · 예약 시 매진 여부 확인</div><button type="button" id="btnClearApTtang" class="mini-btn" style="flex:none;">해제</button>`;
           const clr = $('#btnClearApTtang');
           if (clr) clr.onclick = () => { activeTtang = null; updatePreview(true); };
         } else {
@@ -13069,9 +13434,9 @@
       const flightUrl = useTt ? ttangDeepUrl(useTt) : linkNaverFlights(id, date, endDate, pax);
       const flightTitle = useTt
         ? `🔥 [땡처리] ${useTt.dep_ko}(${useTt.dep}) 출발 → ${c.name}(${useTt.arr}) (${useTt.air})`
-        : `인천공항(ICN) 출발 → ${c.name}(${c.airport})`;
+        : `${(DEP_AIRPORTS.find((a) => a.k === S.depAirport)?.full || '인천 (ICN)')} 출발 → ${c.name}(${c.airport})`;
       const flightNote = useTt
-        ? `${date}~${endDate} · ${useTt.air} · ${useTt.dir ? '직항' : '경유'} 왕복 블록(수집시점) 1인 ${fmtWon(useTt.p)} (유류·제세 포함 · 수집시 ${useTt.s}석 · 소진/변동 가능)`
+        ? `${date}~${endDate} · ${useTt.air} · ${useTt.dir ? '직항' : '경유'} 왕복 특가(수집시점) 1인 ${fmtWon(useTt.p)} (유류·제세 포함 · 수집시 ${useTt.s}석 · 소진/변동 가능)`
         : (fare.picked
           ? `${date}~${endDate} · ICN→${c.airport} 과거 캐시 참고 ${fmtWon(fare.picked)}/인 (${esc((D.meta?.at || '').slice(0, 10))} 수집 · 실시간 아님 · 네이버/구글항공에서 재확인)`
           : `${date}~${endDate} · ICN→${c.airport} (최근 확인가 참고)`);
@@ -13622,7 +13987,7 @@
       const info = WMO_INFO(rec.c);
       const tStr = (rec.lo != null && rec.hi != null) ? `${rec.lo}°/${rec.hi}°` : (rec.hi != null ? `${rec.hi}°` : '');
       const popStr = (rec.pop != null && rec.pop >= 20) ? ` · 강수 ${rec.pop}%` : '';
-      const tip = `${fmtDateShort(ds)} ${info.l}${tStr ? ` ${tStr}` : ''}${popStr} (Open-Meteo 예보)`;
+      const tip = `${fmtDateShort(ds)} ${info.l}${tStr ? ` ${tStr}` : ''}${popStr} (날씨 예보)`;
       el.title = tip;
       if (mode === 'icon') {
         el.textContent = info.e;
@@ -13631,7 +13996,7 @@
       } else if (mode === 'chip') {
         el.textContent = rec.hi != null ? `${info.e} ${rec.hi}°` : info.e;
       } else if (mode === 'bar') {
-        el.innerHTML = `<div class="wx-day-bar"><div class="wx-day-bar-main"><span class="wx-day-bar-ico">${info.e}</span><span><strong>${fmtDateShort(ds)}${nm ? ` ${esc(nm)}` : ''}</strong> · ${info.l}${tStr ? ` <strong>${tStr}</strong>` : ''}${rec.pop != null && rec.pop >= 20 ? ` · 💧${rec.pop}%` : ''}</span></div><span style="font-size:9.5px;color:var(--muted);white-space:nowrap;flex:none;">Open-Meteo 예보</span></div>`;
+        el.innerHTML = `<div class="wx-day-bar"><div class="wx-day-bar-main"><span class="wx-day-bar-ico">${info.e}</span><span><strong>${fmtDateShort(ds)}${nm ? ` ${esc(nm)}` : ''}</strong> · ${info.l}${tStr ? ` <strong>${tStr}</strong>` : ''}${rec.pop != null && rec.pop >= 20 ? ` · 💧${rec.pop}%` : ''}</span></div><span style="font-size:9.5px;color:var(--muted);white-space:nowrap;flex:none;">날씨 예보</span></div>`;
       }
       const cell = el.closest('.cal-cell');
       if (cell && !cell.dataset.wxTipDone) {
@@ -13736,7 +14101,7 @@
       el.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:9px;">
           <div>
-            <div style="font-size:11px;color:var(--good);font-weight:800;">● 실시간 ${opts.isOvs ? '현지 ' : ''}날씨 · 대기질 (Open-Meteo)</div>
+            <div style="font-size:11px;color:var(--good);font-weight:800;">● 실시간 ${opts.isOvs ? '현지 ' : ''}날씨 · 대기질</div>
             <div style="font-size:21px;font-weight:900;">${Math.round(cur.temperature_2m)}°C · ${WMO_ICON(cur.weather_code)}</div>
           </div>
           <span class="badge good">5일 예보</span>
@@ -14193,7 +14558,7 @@
     if (WIZ.step === 'gate') {
       shell.innerHTML = `
         <div class="ob-gate-center">
-          <span class="ob-logo-pill">✈️ 여행 길잡이 <span class="badge brand" style="font-size:9.5px;">v6.3</span></span>
+          <span class="ob-logo-pill">✈️ 여행 길잡이</span>
           <h1 class="ob-h1">이번 여행,<br>어떻게 시작할까요?</h1>
           <p class="ob-sub">질문 5개만 톡톡 고르면 일정·가용 예산·테마에 딱 맞는 <strong>AI PICK TOP 3</strong>와 <strong>TOP 5</strong>를 바로 조합해 드립니다.</p>
           <div class="ob-stack" style="margin-top:8px;">
@@ -14227,13 +14592,13 @@
       const showReg = WIZ.scope === 'ovs' || WIZ.scope === 'both';
       shell.innerHTML = `
         ${topBar('gate', '1 / 5')}
-        <h1 class="ob-h1">1. 어디로 가고 싶어?</h1>
-        <p class="ob-sub" style="margin:6px 0 14px;">국내·해외를 고르고, 해외면 끌리는 나라를 콕 찍어줘요 (안 골라도 OK!).</p>
+        <h1 class="ob-h1">1. 어디로 가고 싶으세요?</h1>
+        <p class="ob-sub" style="margin:6px 0 14px;">국내·해외를 고르고, 해외면 끌리는 나라를 선택해 주세요 (미선택 시 전체).</p>
         <div class="ob-stack">
           ${[
-            { k: 'dom', i: '🇰🇷', t: '국내 여행', d: '정밀 22 + 추가 22 (총 44곳) · 울릉도·거제·안동·순천까지' },
+            { k: 'dom', i: '🇰🇷', t: '국내 여행', d: '주요 22 + 추가 22 (총 44곳) · 울릉도·거제·안동·순천까지' },
             { k: 'ovs', i: '✈️', t: '해외 여행', d: '전 세계 69개국 241곳+ · 숙소·맛집·동선·AI PICK 완비' },
-            { k: 'both', i: '🎲', t: '둘 다 상관없어', d: '국내와 해외를 함께 비교해서 최고의 가성비·테마 조합' },
+            { k: 'both', i: '🎲', t: '둘 다 상관없어요', d: '국내와 해외를 함께 비교해서 최고의 가성비·테마 조합' },
           ].map((o) => `
             <button class="ob-choice ${WIZ.scope === o.k ? 'active' : ''}" type="button" data-wscope="${o.k}">
               <span class="ob-choice-ico">${o.i}</span>
@@ -14277,8 +14642,8 @@
       const hint = fmtWizBudgetHint(cap);
       shell.innerHTML = `
         ${topBar('where', '2 / 5')}
-        <h1 class="ob-h1">2. 일정과 가용 예산은?</h1>
-        <p class="ob-sub" style="margin:6px 0 14px;">날짜·인원과 대략적인 예산을 알려주면 <strong>예산 안의 최적 여행지</strong>를 먼저 골라줘요.</p>
+        <h1 class="ob-h1">2. 일정과 가용 예산은요?</h1>
+        <p class="ob-sub" style="margin:6px 0 14px;">날짜·인원과 대략적인 예산을 알려주시면 <strong>예산 안의 최적 여행지</strong>를 먼저 골라드려요.</p>
         <div class="card" style="display:flex;flex-direction:column;gap:12px;">
           <div class="form-grid">
             <div class="field">
@@ -14400,8 +14765,8 @@
       const wPax = WIZ.pax || 2;
       shell.innerHTML = `
         ${topBar('dates', '3 / 5')}
-        <h1 class="ob-h1">3. 너의 지갑 두께는?</h1>
-        <p class="ob-sub" style="margin:6px 0 12px;">솔직하게 골라줘요. 숙소 등급과 식비 수준·땡처리 비중까지 맞춰줄게요.</p>
+        <h1 class="ob-h1">3. 여행 예산 스타일은요?</h1>
+        <p class="ob-sub" style="margin:6px 0 12px;">편하게 골라주세요. 숙소 등급과 식비 수준·땡처리 비중까지 맞춰드릴게요.</p>
         ${wCap > 0 ? `<div class="ob-budget-pill"><span>💰 설정 예산: 1인 ${fmtMan(wCap)}${wPax > 1 ? ` (${wPax}명 총 ${fmtMan(wCap * wPax)})` : ''}</span><button class="mini-btn" id="obEditBudget" type="button" style="font-size:10.5px;">수정</button></div>` : ''}
         <div class="ob-stack">
           ${[
@@ -14430,16 +14795,16 @@
     if (WIZ.step === 'hasPlan') {
       shell.innerHTML = `
         ${topBar('wallet', '4 / 5')}
-        <h1 class="ob-h1">4. 일정표 생각해놓은 건 없지?</h1>
-        <p class="ob-sub" style="margin:6px 0 16px;">없으면 AI가 테마까지 물어보고 TOP 5를 뽑아주고, 있으면 직접 숙소·맛집·명소를 고를 수 있어요.</p>
+        <h1 class="ob-h1">4. 미리 생각해 둔 일정이 있나요?</h1>
+        <p class="ob-sub" style="margin:6px 0 16px;">없으면 AI가 테마까지 물어보고 TOP 5를 뽑아드리고, 있으면 직접 숙소·맛집·명소를 고르실 수 있어요.</p>
         <div class="ob-stack">
           <button class="ob-choice primary" id="obNoPlan" type="button">
             <span class="ob-choice-ico">😅</span>
-            <span><div class="ob-choice-title">없어! AI가 추천해 줘</div><div class="ob-choice-desc">다음 단계에서 테마만 고르면 AI PICK TOP 3 + TOP 5 완성</div></span>
+            <span><div class="ob-choice-title">없어요! AI가 추천해 주세요</div><div class="ob-choice-desc">다음 단계에서 테마만 고르면 AI PICK TOP 3 + TOP 5 완성</div></span>
           </button>
           <button class="ob-choice" id="obHasPlan" type="button">
             <span class="ob-choice-ico">😎</span>
-            <span><div class="ob-choice-title">있어! 내가 직접 고를래</div><div class="ob-choice-desc">앞에서 고른 조건에 맞는 숙소·맛집·즐길거리를 직접 체크해서 조립</div></span>
+            <span><div class="ob-choice-title">있어요! 직접 고를래요</div><div class="ob-choice-desc">앞에서 고른 조건에 맞는 숙소·맛집·즐길거리를 직접 체크해서 조립</div></span>
           </button>
         </div>
       `;
@@ -14470,7 +14835,7 @@
         else hs.sort((a, b) => (a.min_usd || 0) - (b.min_usd || 0));
         stayOpts = hs.slice(0, 6).map((h) => {
           const pn = Math.round((h.min_usd * usdKrw) / 100) * 100;
-          return { name: h.name, perNight: pn, sub: `★${h.rating} · 확인 ${fmtShortMd((OVS_HOTELS_META.collected_at || '').slice(0, 10)) || '12/17'} 약 ${fmtMan(pn)}`, ota: 'Xotelo' };
+          return { name: h.name, perNight: pn, sub: `★${h.rating} · 확인 ${fmtShortMd((OVS_HOTELS_META.collected_at || '').slice(0, 10)) || '12/17'} 약 ${fmtMan(pn)}`, ota: '타 OTA' };
         });
         foodOpts = ((D.ovs_food && D.ovs_food[pid]) || []).slice(0, 8).map((f) => ({ name: f.name, sub: f.menu || f.cat }));
         spotOpts = (OVS_SPOTS_DATA[pid] || []).slice(0, 8).map((s) => ({ name: s.name, sub: s.cat }));
@@ -14487,7 +14852,7 @@
 
       shell.innerHTML = `
         ${topBar('hasPlan', '일정 직접 고르기')}
-        <h1 class="ob-h1" style="font-size:21px;">원하는 곳을 콕콕 골라봐요</h1>
+        <h1 class="ob-h1" style="font-size:21px;">원하는 곳을 콕콕 골라보세요</h1>
         <p class="ob-sub" style="margin:4px 0 12px;font-size:12px;">고른 숙소·맛집·명소를 우선 배치하고, 빈 시간은 AI가 알맞게 채워줍니다.</p>
         ${pool.length ? `
           <div style="font-size:11.5px;font-weight:800;color:var(--muted);margin-bottom:6px;">1) 여행지 선택</div>
@@ -14552,8 +14917,8 @@
     if (WIZ.step === 'theme') {
       shell.innerHTML = `
         ${topBar('hasPlan', '5 / 5')}
-        <h1 class="ob-h1">5. 이번 여행의 테마는?</h1>
-        <p class="ob-sub" style="margin:6px 0 16px;">마지막! 고르면 바로 <strong>AI PICK TOP 3 + TOP 5</strong>를 계산할게요.</p>
+        <h1 class="ob-h1">5. 이번 여행의 테마는요?</h1>
+        <p class="ob-sub" style="margin:6px 0 16px;">마지막 단계예요! 고르시면 바로 <strong>AI PICK TOP 3 + TOP 5</strong>를 계산해 드릴게요.</p>
         <div class="ob-stack">
           ${[
             { k: 'relax', i: '🌿', t: '한적하게 Relax', d: '온천 · 바다 · 휴양 · 카페에서 푹 쉬기' },
@@ -14709,7 +15074,7 @@
   $('#fxBar').onclick = () => openFxModal();
   $('#fxBar').onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openFxModal(); } };
   $('#btnHomeLogo').onclick = () => { closeDetail(); S.tab = 'explore'; renderAll(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
-  $('#btnOpenSearch').onclick = () => openSearchSheet();
+  $('#btnOpenSearch').onclick = (e) => openSearchSheet(e.target.closest('#pillTag') ? 'date' : 'search');
   $('#btnThemeToggle').onclick = () => { S.themeMode = S.themeMode === 'dark' ? 'light' : 'dark'; persist(); applyTheme(); };
   $('#btnShareApp').onclick = () => openShareModal();
   $('#btnSavedQuick').onclick = () => { closeDetail(); S.tab = 'tools'; S.toolsSub = 'saved'; persist(); renderAll(); };
