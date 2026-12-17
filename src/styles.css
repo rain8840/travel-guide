@@ -3366,7 +3366,7 @@ a { color: inherit; text-decoration: none; }
 }
 .lp-last-px.is-live strong { color: #10b981; }
 .lp-last-px.is-serp strong { color: #38bdf8; }
-.lp-last-px span {
+.lp-last-px > span {
   display: block;
   font-size: 9.6px;
   color: var(--muted);
