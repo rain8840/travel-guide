@@ -1276,14 +1276,20 @@
       return { ok: true, blocked: true, available: null, httpStatus: 0, rates: [] };
     }
   }
-  async function verifyOneStaySpan({ yeogiId = '', hotelKey = '', d1, d2, pax = 2, freeEps = [], allowBundled = true }) {
+  async function verifyOneStaySpan({ yeogiId = '', hotelKey = '', d1, d2, pax = 2, freeEps = [], allowBundled = true, fastYeogiFirst = false }) {
     const base = getLiveProxyUrl();
     const yid = /^\d{1,8}$/.test(String(yeogiId || '')) ? String(yeogiId) : '';
     const hkey = /^g\d+-d\d+$/.test(String(hotelKey || '')) ? String(hotelKey) : '';
     const p = Math.max(1, Math.min(6, Number(pax) || 2));
-    const ck = `${base}|${yid}|${hkey}|${d1}|${d2}|${p}`;
-    const cached = getVerifyStayCached(ck);
-    if (cached) return cached;
+    const fullCk = `${base}|${yid}|${hkey}|${d1}|${d2}|${p}`;
+    const ck = (fastYeogiFirst && yid && hkey) ? `${fullCk}|fy` : fullCk;
+    const cachedFull = getVerifyStayCached(fullCk);
+    if (cachedFull) return cachedFull;
+    if (ck !== fullCk) {
+      const cachedFast = getVerifyStayCached(ck);
+      if (cachedFast) return cachedFast;
+    }
+    if (verifyStayInflight.has(fullCk)) return verifyStayInflight.get(fullCk);
     if (verifyStayInflight.has(ck)) return verifyStayInflight.get(ck);
 
     const run = (async () => {
@@ -1315,12 +1321,20 @@
           };
         }
       }
-      const [liveY, liveX] = await Promise.all([
-        (!yRes && canY) ? fetchFreeYeogi(yid, d1, d2, p) : Promise.resolve(null),
-        canX ? fetchFreeXotelo(hkey, d1, d2) : Promise.resolve(null),
-      ]);
-      if (liveY) yRes = liveY;
-      const xRes = liveX;
+      let xRes = null;
+      if (fastYeogiFirst && canY) {
+        if (!yRes) yRes = await fetchFreeYeogi(yid, d1, d2, p);
+        if (canX && !(yRes && !yRes.blocked && yRes.available === true)) {
+          xRes = await fetchFreeXotelo(hkey, d1, d2);
+        }
+      } else {
+        const [liveY, liveX] = await Promise.all([
+          (!yRes && canY) ? fetchFreeYeogi(yid, d1, d2, p) : Promise.resolve(null),
+          canX ? fetchFreeXotelo(hkey, d1, d2) : Promise.resolve(null),
+        ]);
+        if (liveY) yRes = liveY;
+        xRes = liveX;
+      }
 
       const otas = [];
       if (yRes && !yRes.blocked && yRes.available === true && yRes.cheapest?.eff > 0) {
@@ -1412,15 +1426,112 @@
     }
     return { avail, gaps };
   }
-  async function resolveSplitStay(item, d1, d2, pax, siblings, freeEps, isAlive) {
+  function buildCityStaySiblings(isDom, id) {
+    if (!isDom) {
+      return ((OVS_HOTELS && OVS_HOTELS[id]) || []).map((h) => ({
+        name: h.name, yeogiId: '', hotelKey: getStayHotelKey(h), taUrl: safeHttpUrl(h.ta_url), tier: h.tier || 'value', grade: '',
+      }));
+    }
+    const curSt = getDomesticStayCurated(id);
+    const stays = getDomesticStays(id);
+    const extSt = getDomesticThemedExtras(id);
+    const mk = (x, tier) => {
+      const yid = extractYeogiId(x);
+      return {
+        name: x.name, yeogiId: yid, hotelKey: getStayHotelKey(x),
+        taUrl: safeHttpUrl(x.ta_url), tier, grade: getYeogiRecord(yid)?.grade || '',
+      };
+    };
+    return [
+      ...(curSt.luxury || []).map((x) => mk(x, 'luxury')),
+      ...(curSt.unique || []).map((x) => mk(x, 'unique')),
+      ...stays.map((x) => mk(x, 'value')),
+      ...extSt.all.map((x) => mk(x, x.tier || 'value')),
+    ];
+  }
+  function pickSplitCandidates(item, siblings, freeEps, limit = 6) {
+    const itemGrade = item.grade || getYeogiRecord(item.yeogiId)?.grade || '';
+    const preferNonMotel = item.isDom && (item.tier === 'luxury' || item.tier === 'unique' || (itemGrade && itemGrade !== '모텔'));
+    const seen = new Set();
+    return (Array.isArray(siblings) ? siblings : [])
+      .filter((sb) => {
+        if (!sb || !sb.name) return false;
+        if (item.yeogiId && sb.yeogiId && String(item.yeogiId) === String(sb.yeogiId)) return false;
+        if (item.hotelKey && sb.hotelKey && item.hotelKey === sb.hotelKey) return false;
+        if (isSameHotelName(item.name, sb.name)) return false;
+        const can = Boolean((sb.yeogiId && freeEps.includes('yeogi')) || (sb.hotelKey && freeEps.includes('xotelo')));
+        if (!can) return false;
+        const dk = sb.yeogiId || sb.hotelKey || normHotelName(sb.name).strict;
+        if (seen.has(dk)) return false;
+        seen.add(dk);
+        return true;
+      })
+      .sort((a, b) => {
+        const am = (a.grade || getYeogiRecord(a.yeogiId)?.grade || '') === '모텔' ? 1 : 0;
+        const bm = (b.grade || getYeogiRecord(b.yeogiId)?.grade || '') === '모텔' ? 1 : 0;
+        if (preferNonMotel && am !== bm) return am - bm;
+        const at = a.tier === item.tier ? 1 : 0;
+        const bt = b.tier === item.tier ? 1 : 0;
+        if (bt !== at) return bt - at;
+        // Prefer direct Yeogi ID for fast verification & instant booking link
+        const ay = a.yeogiId ? 1 : 0;
+        const by = b.yeogiId ? 1 : 0;
+        return by - ay;
+      })
+      .slice(0, limit);
+  }
+  async function findGapAlternatives(item, candPool, start, end, nights, pax, freeEps, isAlive, limit = 3) {
+    const checked = await runPool(candPool, 5, async (sb) => {
+      if (!isAlive()) return null;
+      const r = await verifyOneStaySpan({
+        yeogiId: sb.yeogiId, hotelKey: sb.hotelKey, d1: start, d2: end, pax, freeEps,
+        allowBundled: true, fastYeogiFirst: true,
+      });
+      if (!r || r.available !== true) return null;
+      const yOta = r.otas.find((o) => o.ota === '여기어때' && o.taxIncl) || null;
+      const best = yOta || r.best;
+      const directUrl = (item.isDom && sb.yeogiId && yOta)
+        ? (yOta.url || getYeogiBookingInfo(sb, start, end, pax).url)
+        : '';
+      const otaUrl = (r.best && r.best !== yOta)
+        ? (r.best.url || getOtaBookUrl(r.best.ota, sb, item.cityName, start, end, pax, item.isDom))
+        : (safeHttpUrl(sb.taUrl) || '');
+      const url = directUrl || otaUrl || (item.isDom ? getYeogiBookingInfo(sb, start, end, pax).url : linkBooking(`${sb.name} ${item.cityName}`, start, end, pax));
+      return {
+        name: sb.name,
+        yeogiId: sb.yeogiId || '',
+        grade: sb.grade || r.yeogi?.grade || getYeogiRecord(sb.yeogiId)?.grade || '',
+        tier: sb.tier || 'value',
+        best,
+        krw: best?.krw || 0,
+        totKrw: best?.totKrw || (best?.krw || 0) * nights,
+        ota: best?.ota || (item.isDom ? '여기어때' : 'Booking'),
+        taxIncl: Boolean(best?.taxIncl),
+        cheaperOta: (r.best && yOta && r.best.ota !== '여기어때' && r.best.krw < yOta.krw) ? { ota: r.best.ota, krw: r.best.krw, url: otaUrl } : null,
+        url,
+        direct: Boolean(directUrl),
+      };
+    });
+    const itemGrade = item.grade || getYeogiRecord(item.yeogiId)?.grade || '';
+    const preferNonMotel = item.isDom && (item.tier === 'luxury' || item.tier === 'unique' || (itemGrade && itemGrade !== '모텔'));
+    return checked.filter(Boolean).sort((a, b) => {
+      if (preferNonMotel) {
+        const am = a.grade === '모텔' ? 1 : 0;
+        const bm = b.grade === '모텔' ? 1 : 0;
+        if (am !== bm) return am - bm;
+      }
+      return (a.krw || 9e9) - (b.krw || 9e9);
+    }).slice(0, limit);
+  }
+  async function resolveSplitStay(item, d1, d2, pax, siblings, freeEps, isAlive, onProgress) {
     const nights = diffNights(d1, d2);
-    if (nights < 2 || nights > 7) return null;
+    if (nights < 2 || nights > 10) return null;
     const canY = Boolean(item.yeogiId && freeEps.includes('yeogi'));
     const canX = Boolean(item.hotelKey && freeEps.includes('xotelo'));
     if (!canY && !canX) return null;
 
     const nightIndices = Array.from({ length: nights }, (_, i) => i);
-    const nightRes = await runPool(nightIndices, 3, async (i) => {
+    const nightRes = await runPool(nightIndices, 5, async (i) => {
       if (!isAlive()) return null;
       return verifyOneStaySpan({
         yeogiId: item.yeogiId,
@@ -1430,104 +1541,176 @@
         pax,
         freeEps,
         allowBundled: true,
+        fastYeogiFirst: true,
       });
     });
     if (!isAlive()) return null;
     if (nightRes.every((r) => !r || r.available === null)) return null;
 
+    const candPool = pickSplitCandidates(item, siblings, freeEps, 6);
     const flags = nightRes.map((r) => r?.available === true);
     const { avail, gaps } = computeSplitBlocks(flags, d1);
-    if (avail.length === 0) return { kind: 'full_out', nights, avail: [], gaps };
-    if (gaps.length === 0) return { kind: 'all_in', nights, avail, gaps: [] };
 
-    for (const blk of avail) {
+    if (avail.length === 0) {
+      if (typeof onProgress === 'function') {
+        onProgress({ kind: 'full_out', nights, d1, d2, avail: [], gaps, alts: null });
+      }
+      const alts = candPool.length ? await findGapAlternatives(item, candPool, d1, d2, nights, pax, freeEps, isAlive, 3) : [];
       if (!isAlive()) return null;
-      const br = blk.nights === 1
-        ? nightRes[blk.startIdx]
-        : await verifyOneStaySpan({ yeogiId: item.yeogiId, hotelKey: item.hotelKey, d1: blk.start, d2: blk.end, pax, freeEps, allowBundled: true });
+      return { kind: 'full_out', nights, d1, d2, avail: [], gaps, alts };
+    }
+
+    const attachBlockPrice = (blk, br) => {
+      const yOta = br?.otas?.find((o) => o.ota === '여기어때' && o.taxIncl) || null;
       const sumNightTot = nightRes.slice(blk.startIdx, blk.startIdx + blk.nights).reduce((acc, r) => acc + (r?.best?.krw || 0), 0);
-      blk.best = (br && br.available && br.best) ? br.best : (nightRes[blk.startIdx]?.best || null);
-      blk.totKrw = (br && br.available && br.best?.totKrw) ? br.best.totKrw : sumNightTot;
-      blk.url = blk.best
-        ? (blk.best.url || getOtaBookUrl(blk.best.ota, item, item.cityName, blk.start, blk.end, pax, item.isDom))
-        : (item.isDom ? getYeogiBookingInfo(item, blk.start, blk.end, pax).url : linkBooking(`${item.name} ${item.cityName}`, blk.start, blk.end, pax));
-      blk.direct = Boolean(blk.best?.direct || (item.isDom && item.yeogiId && (!blk.best || blk.best.ota === '여기어때')));
-    }
+      const best = yOta || (br && br.available && br.best) || (nightRes[blk.startIdx]?.best || null);
+      const directUrl = (item.isDom && item.yeogiId && yOta)
+        ? (yOta.url || getYeogiBookingInfo(item, blk.start, blk.end, pax).url)
+        : '';
+      const otaUrl = (br?.best && br.best !== yOta)
+        ? (br.best.url || getOtaBookUrl(br.best.ota, item, item.cityName, blk.start, blk.end, pax, item.isDom))
+        : (safeHttpUrl(item.taUrl) || '');
+      blk.best = best;
+      blk.totKrw = best?.totKrw || (best?.krw ? best.krw * blk.nights : sumNightTot);
+      blk.url = directUrl || otaUrl || (item.isDom ? getYeogiBookingInfo(item, blk.start, blk.end, pax).url : linkBooking(`${item.name} ${item.cityName}`, blk.start, blk.end, pax));
+      blk.direct = Boolean(directUrl);
+      blk.cheaperOta = (br?.best && yOta && br.best.ota !== '여기어때' && br.best.krw < yOta.krw) ? { ota: br.best.ota, krw: br.best.krw, url: otaUrl } : null;
+    };
 
-    const candPool = (Array.isArray(siblings) ? siblings : [])
-      .filter((sb) => {
-        if (!sb || !sb.name) return false;
-        if (item.yeogiId && sb.yeogiId && String(item.yeogiId) === String(sb.yeogiId)) return false;
-        if (item.hotelKey && sb.hotelKey && item.hotelKey === sb.hotelKey) return false;
-        if (isSameHotelName(item.name, sb.name)) return false;
-        return Boolean((sb.yeogiId && freeEps.includes('yeogi')) || (sb.hotelKey && freeEps.includes('xotelo')));
-      })
-      .sort((a, b) => ((b.tier === item.tier) ? 1 : 0) - ((a.tier === item.tier) ? 1 : 0))
-      .slice(0, 5);
-
-    for (const gap of gaps) {
-      if (!isAlive()) return null;
-      const checked = await runPool(candPool, 3, async (sb) => {
-        if (!isAlive()) return null;
-        const r = await verifyOneStaySpan({ yeogiId: sb.yeogiId, hotelKey: sb.hotelKey, d1: gap.start, d2: gap.end, pax, freeEps, allowBundled: true });
-        if (!r || r.available !== true) return null;
-        const best = r.best;
-        const url = best
-          ? (best.url || getOtaBookUrl(best.ota, sb, item.cityName, gap.start, gap.end, pax, item.isDom))
-          : (item.isDom ? getYeogiBookingInfo(sb, gap.start, gap.end, pax).url : linkBooking(`${sb.name} ${item.cityName}`, gap.start, gap.end, pax));
-        return {
-          name: sb.name,
-          yeogiId: sb.yeogiId || '',
-          best,
-          krw: best?.krw || 0,
-          totKrw: best?.totKrw || (best?.krw || 0) * gap.nights,
-          ota: best?.ota || (item.isDom ? '여기어때' : 'Booking'),
-          taxIncl: Boolean(best?.taxIncl),
-          url,
-          direct: Boolean(best?.direct || (item.isDom && sb.yeogiId && (!best || best.ota === '여기어때'))),
-        };
+    if (gaps.length === 0) {
+      const perNights = nightIndices.map((i) => {
+        const blk = { start: addDays(d1, i), end: addDays(d1, i + 1), nights: 1, startIdx: i };
+        attachBlockPrice(blk, nightRes[i]);
+        return blk;
       });
-      gap.alts = checked.filter(Boolean).sort((a, b) => (a.krw || 9e9) - (b.krw || 9e9)).slice(0, 3);
+      return { kind: 'all_in', nights, d1, d2, avail, gaps: [], perNights };
     }
 
+    // Immediate progressive preview using night-by-night prices before gap alt lookups complete
+    for (const blk of avail) attachBlockPrice(blk, nightRes[blk.startIdx]);
     const availTotal = avail.reduce((s, b) => s + b.nights, 0);
     const gapTotal = gaps.reduce((s, g) => s + g.nights, 0);
-    return { kind: 'partial', nights, avail, gaps, availTotal, gapTotal };
+    if (typeof onProgress === 'function') {
+      onProgress({ kind: 'partial', nights, d1, d2, avail, gaps: gaps.map((g) => ({ ...g, alts: null })), availTotal, gapTotal });
+    }
+
+    // In parallel: verify multi-night available blocks + find gap alternatives
+    await Promise.all([
+      ...avail.filter((b) => b.nights > 1).map(async (blk) => {
+        if (!isAlive()) return;
+        const br = await verifyOneStaySpan({
+          yeogiId: item.yeogiId, hotelKey: item.hotelKey, d1: blk.start, d2: blk.end, pax, freeEps,
+          allowBundled: true, fastYeogiFirst: true,
+        });
+        if (isAlive()) attachBlockPrice(blk, br);
+      }),
+      ...gaps.map(async (gap) => {
+        if (!isAlive()) return;
+        gap.alts = candPool.length ? await findGapAlternatives(item, candPool, gap.start, gap.end, gap.nights, pax, freeEps, isAlive, 3) : [];
+      }),
+    ]);
+    if (!isAlive()) return null;
+    return { kind: 'partial', nights, d1, d2, avail, gaps, availTotal, gapTotal };
   }
   function renderSplitStayBoxHtml(item, split, pax) {
     if (!split) return '';
     if (split.kind === 'full_out') {
-      return `<div class="split-stay-box is-hint">⛔ ${split.nights}박 기간 내 박수별로 확인해도 예약 가능한 날짜가 없습니다. 아래 다른 숙소를 확인하세요.</div>`;
+      if (split.alts === null) {
+        return `<div class="split-stay-box is-hint">⛔ ${split.nights}박 기간 내 박수별로도 모두 매진 — 같은 기간(${esc(fmtWinMd(split.d1, split.d2))}) 예약 가능한 다른 숙소를 찾는 중…</div>`;
+      }
+      if (!split.alts.length) {
+        const fbU = item.isDom
+          ? `https://www.yeogi.com/domestic-accommodations?keyword=${encodeURIComponent(item.cityName)}&checkIn=${split.d1}&checkOut=${split.d2}&personal=${pax}`
+          : linkBooking(item.cityName, split.d1, split.d2, pax);
+        return `<div class="split-stay-box is-hint">⛔ ${split.nights}박 기간 내 박수별로도 모두 매진이며 인근 등록 숙소 빈 방을 찾지 못했습니다. <a href="${esc(fbU)}" target="_blank" rel="noopener noreferrer" style="color:var(--brand);font-weight:700;">전체 검색 ↗</a></div>`;
+      }
+      const rows = split.alts.map((alt) => {
+        const payload = esc(JSON.stringify({ cityName: item.cityName, nights: split.nights, pax, legs: [{ start: split.d1, end: split.d2, nights: split.nights, startIdx: 0, name: alt.name, ota: alt.ota, totKrw: alt.totKrw || 0, url: alt.url }] }));
+        const pxTxt = alt.krw ? `1박 ${fmtKrw(alt.krw)}${alt.taxIncl ? '(세금포함)' : '(세전)'}${split.nights > 1 && alt.totKrw ? ` · 총 ${fmtKrw(alt.totKrw)}` : ''}` : '예약처 확인';
+        return `
+          <div class="split-alt-row">
+            <div style="min-width:0;">
+              <strong>${esc(alt.name)}</strong> ${gradeBadgeHtml(alt.grade)}
+              <div style="font-size:9.8px;color:var(--muted);">${esc(pxTxt)} · ${esc(alt.ota)}</div>
+            </div>
+            <div class="split-alt-acts">
+              <a class="mini-btn" href="${esc(alt.url)}" target="_blank" rel="noopener noreferrer">${alt.direct ? '바로 예약 ↗' : '예약 ↗'}</a>
+              <button class="mini-btn" type="button" data-add-split-plan="${payload}" style="background:var(--brand);color:#fff;border-color:var(--brand);">✨ 일정 담기</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      return `
+        <div class="split-stay-box">
+          <div class="split-stay-hd">⛔ ${split.nights}박 모두 매진 (박수별 불가) → 같은 기간 예약 가능 추천</div>
+          ${rows}
+        </div>
+      `;
     }
     if (split.kind === 'all_in') {
-      return `<div class="split-stay-box is-hint">ℹ️ ${split.nights}박 동일 객실 연박은 불가하지만 박수별 개별 예약은 가능한 날이 있습니다. 예약처에서 날짜를 나눠 확인하세요.</div>`;
+      const pns = Array.isArray(split.perNights) ? split.perNights : [];
+      const rows = pns.map((b) => {
+        const pxTxt = b.best?.krw ? `${fmtKrw(b.best.krw)}${b.best.taxIncl ? '(세금포함)' : '(세전)'}` : '예약처 확인';
+        return `
+          <div class="split-leg is-avail">
+            <div style="min-width:0;">
+              <strong style="color:#10b981;">Day ${b.startIdx + 1} · ${esc(fmtWinMd(b.start, b.end))} (1박)</strong>
+              <span style="font-size:9.8px;color:var(--muted);margin-left:4px;">${esc(pxTxt)}</span>
+            </div>
+            <a class="mini-btn" href="${esc(b.url)}" target="_blank" rel="noopener noreferrer">${b.direct ? '바로 예약 ↗' : '예약 ↗'}</a>
+          </div>
+        `;
+      }).join('');
+      return `
+        <div class="split-stay-box">
+          <div class="split-stay-hd" style="color:#10b981;">ℹ️ ${split.nights}박 연박 객실은 없으나 1박씩 나눠 예약 가능</div>
+          ${rows}
+        </div>
+      `;
     }
+
     const baseLegs = split.avail.map((b) => ({
       start: b.start, end: b.end, nights: b.nights, startIdx: b.startIdx,
       name: item.name, ota: b.best?.ota || '', totKrw: b.totKrw || 0, url: b.url,
     }));
-    const defaultGapAlts = split.gaps.map((g) => g.alts[0] || null);
-    const availHtml = split.avail.map((b) => {
-      const pxTxt = b.best?.krw
-        ? `1박 ${fmtKrw(b.best.krw)}${b.best.taxIncl ? '' : '(세전)'}${b.nights > 1 && b.totKrw ? ` · 총 ${fmtKrw(b.totKrw)}` : ''}`
-        : '예약처 확인';
-      return `
-        <div class="split-leg is-avail">
-          <div style="min-width:0;">
-            <strong style="color:#10b981;">✓ ${esc(fmtWinMd(b.start, b.end))} (${b.nights}박)</strong> · ${esc(item.name)}
-            <div style="font-size:9.8px;color:var(--muted);">${esc(pxTxt)}${b.best?.ota ? ` · ${esc(b.best.ota)}` : ''}</div>
+    const defaultGapAlts = split.gaps.map((g) => (Array.isArray(g.alts) && g.alts[0]) || null);
+    const timeline = [
+      ...split.avail.map((b) => ({ kind: 'avail', startIdx: b.startIdx, data: b })),
+      ...split.gaps.map((g, gi) => ({ kind: 'gap', startIdx: g.startIdx, gi, data: g })),
+    ].sort((a, b) => a.startIdx - b.startIdx);
+
+    const bodyHtml = timeline.map((seg) => {
+      if (seg.kind === 'avail') {
+        const b = seg.data;
+        const dayLbl = `Day ${b.startIdx + 1}~${b.startIdx + b.nights + 1}`;
+        const pxTxt = b.best?.krw
+          ? `1박 ${fmtKrw(b.best.krw)}${b.best.taxIncl ? '(세금포함)' : '(세전)'}${b.nights > 1 && b.totKrw ? ` · 총 ${fmtKrw(b.totKrw)}` : ''}`
+          : '예약처 확인';
+        return `
+          <div class="split-leg is-avail">
+            <div style="min-width:0;">
+              <strong style="color:#10b981;">✓ ${dayLbl} · ${esc(fmtWinMd(b.start, b.end))} (${b.nights}박)</strong> · ${esc(item.name)}
+              <div style="font-size:9.8px;color:var(--muted);">${esc(pxTxt)}${b.best?.ota ? ` · ${esc(b.best.ota)}` : ''}</div>
+            </div>
+            <div class="split-alt-acts">
+              <a class="mini-btn" href="${esc(b.url)}" target="_blank" rel="noopener noreferrer">${b.direct ? '바로 예약 ↗' : '예약 ↗'}</a>
+              ${b.cheaperOta?.url ? `<a class="mini-btn" href="${esc(b.cheaperOta.url)}" target="_blank" rel="noopener noreferrer">${esc(b.cheaperOta.ota)} 약 ${fmtKrw(b.cheaperOta.krw)} ↗</a>` : ''}
+            </div>
           </div>
-          <a class="mini-btn" href="${esc(b.url)}" target="_blank" rel="noopener noreferrer">${b.direct ? '바로 예약 ↗' : '예약 ↗'}</a>
-        </div>
-      `;
-    }).join('');
-    const gapsHtml = split.gaps.map((g, gi) => {
-      const hd = `<div class="split-gap-hd">🔄 남은 일정 ${esc(fmtWinMd(g.start, g.end))} (${g.nights}박 ${g.nights + 1}일) — 예약 가능 추천 숙소</div>`;
+        `;
+      }
+      const g = seg.data;
+      const gi = seg.gi;
+      const dayLbl = `Day ${g.startIdx + 1}~${g.startIdx + g.nights + 1}`;
+      const hd = `<div class="split-gap-hd">🔄 ${dayLbl} · 남은 ${esc(fmtWinMd(g.start, g.end))} (${g.nights}박 ${g.nights + 1}일) — 추천 숙소</div>`;
+      if (g.alts === null) {
+        return `${hd}<div class="split-alt-row"><span style="color:var(--muted);">⏳ 해당 날짜 예약 가능한 주변 숙소 확인 중…</span></div>`;
+      }
       if (!g.alts.length) {
         const fbU = item.isDom
           ? `https://www.yeogi.com/domestic-accommodations?keyword=${encodeURIComponent(item.cityName)}&checkIn=${g.start}&checkOut=${g.end}&personal=${pax}`
           : linkBooking(item.cityName, g.start, g.end, pax);
-        return `${hd}<div class="split-alt-row"><span style="color:var(--muted);">인근 등록 숙소에서 빈 방 미확인</span><a class="mini-btn" href="${esc(fbU)}" target="_blank" rel="noopener noreferrer">${item.isDom ? '여기어때 검색 ↗' : 'Booking 검색 ↗'}</a></div>`;
+        return `${hd}<div class="split-alt-row"><span style="color:var(--muted);">인근 등록 숙소 빈 방 미확인</span><a class="mini-btn" href="${esc(fbU)}" target="_blank" rel="noopener noreferrer">${item.isDom ? '여기어때 검색 ↗' : 'Booking 검색 ↗'}</a></div>`;
       }
       const rows = g.alts.map((alt) => {
         const legs = [...baseLegs];
@@ -1548,7 +1731,7 @@
         return `
           <div class="split-alt-row">
             <div style="min-width:0;">
-              <strong>${esc(alt.name)}</strong>
+              <strong>${esc(alt.name)}</strong> ${gradeBadgeHtml(alt.grade)}
               <div style="font-size:9.8px;color:var(--muted);">${esc(pxTxt)} · ${esc(alt.ota)}</div>
             </div>
             <div class="split-alt-acts">
@@ -1562,13 +1745,12 @@
     }).join('');
     return `
       <div class="split-stay-box">
-        <div class="split-stay-hd">⚠️ 전 일정(${split.nights}박) 불가 → ${split.availTotal}박만 가능 + 남은 ${split.gapTotal}박 추천</div>
-        ${availHtml}
-        ${gapsHtml}
+        <div class="split-stay-hd">⚠️ 전 일정(${split.nights}박) 불가 → ${split.availTotal}박 가능 + 남은 ${split.gapTotal}박 추천</div>
+        ${bodyHtml}
       </div>
     `;
   }
-  function bindSplitPlanButtons(root) {
+  function bindSplitPlanButtons(root, onAdded) {
     root.querySelectorAll('[data-add-split-plan]').forEach((btn) => {
       if (btn.dataset.boundSplit) return;
       btn.dataset.boundSplit = '1';
@@ -1604,6 +1786,7 @@
         btn.textContent = '✓ 담김';
         showToast(`✨ 분할 숙박 ${data.legs.length}건을 내 일정에 담았습니다`);
         if (S.tab === 'plan') renderMain();
+        if (typeof onAdded === 'function') onAdded(data);
       });
     });
   }
@@ -1804,22 +1987,32 @@
       else cntOther++;
       renderBanner();
 
-      if (res.available === false && nights >= 2 && nights <= 7) {
+      if (res.available === false && nights >= 2 && nights <= 10) {
         const splitSlot = card.querySelector('.v-split-slot');
-        if (splitSlot) {
-          splitSlot.innerHTML = `<div class="split-stay-box is-hint">🔍 ${nights}박 전 일정 매진 — 박수별 가능일과 남은 일정 추천 숙소를 탐색 중…</div>`;
-        }
-        const split = await resolveSplitStay(item, d1, d2, pax, siblings, freeEps, isAlive);
-        if (!isAlive()) return;
-        if (splitSlot) {
-          splitSlot.innerHTML = renderSplitStayBoxHtml(item, split, pax);
+        const paintSplit = (sp) => {
+          if (!isAlive() || !splitSlot || !sp) return;
+          splitSlot.innerHTML = renderSplitStayBoxHtml(item, sp, pax);
           bindSplitPlanButtons(splitSlot);
+          if (sp.kind === 'partial' || sp.kind === 'all_in') {
+            const pEl = card.querySelector('.place-price');
+            if (pEl) {
+              pEl.className = 'place-price lp-last-px v-px-sold';
+              pEl.innerHTML = sp.kind === 'partial'
+                ? `<strong>⚠️ ${sp.availTotal}/${nights}박 가능</strong><span>남은 ${sp.gapTotal}박 아래 추천 ↓</span>`
+                : `<strong>ℹ️ 연박 불가</strong><span>1박씩 분할 가능 ↓</span>`;
+            }
+          }
+        };
+        if (splitSlot) {
+          splitSlot.innerHTML = `<div class="split-stay-box is-hint">🔍 ${nights}박 전 일정 매진 — 되는 날짜와 남은 일정 추천 숙소 확인 중…</div>`;
         }
+        // Run split lookup asynchronously so other cards finish verifying without waiting
+        resolveSplitStay(item, d1, d2, pax, siblings, freeEps, isAlive, paintSplit).then(paintSplit);
       }
     };
 
     const pump = () => {
-      while (inFlight < 3 && queue.length > 0 && isAlive()) {
+      while (inFlight < 5 && queue.length > 0 && isAlive()) {
         const next = queue.shift();
         inFlight++;
         renderBanner();
@@ -7816,7 +8009,7 @@
         <h2 class="sec-title">📊 데이터 출처 및 수집 시각</h2>
       </div>
       <div class="notice">
-        <div><strong>앱 버전:</strong> v5.6 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
+        <div><strong>앱 버전:</strong> v5.7 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
         <div style="margin-top:4px;"><strong>원칙:</strong> 검증·수집된 가격과 공시 통계만 표시하며, 미수집 항목은 추정·보간하지 않고 '가격 미확인'으로 표기합니다.</div>
         <div style="margin-top:6px;">
           • <strong>데이터 수집 시각:</strong> ${esc(D.meta?.at || '확인 불가')} ${liveApplied ? '(live.js 최신 자동갱신 적용됨)' : '(내장 검증 데이터 기준)'}<br>
@@ -8024,18 +8217,12 @@
             matchRoot: bodyEl,
           });
         }
-        const ovsSibs = ((OVS_HOTELS && OVS_HOTELS[id]) || []).map((h) => ({
-          name: h.name, yeogiId: '', hotelKey: getStayHotelKey(h), taUrl: safeHttpUrl(h.ta_url), tier: h.tier || 'value',
-        }));
-        hydrateStayVerifications(bodyEl, { d1: sd1, d2: sd2, pax: S.pax, isDom: false, cityName: c.name, siblings: ovsSibs });
+        hydrateStayVerifications(bodyEl, { d1: sd1, d2: sd2, pax: S.pax, isDom: false, cityName: c.name, siblings: buildCityStaySiblings(false, id) });
       } else if (subtab === 'summary') {
         const { d1: sd1 } = defaultDatesForMonth(S.month);
         const sumStart = S.date || fs.pickedDate || sd1;
         const sumEnd = addDays(sumStart, S.nights);
-        const ovsSibs = ((OVS_HOTELS && OVS_HOTELS[id]) || []).map((h) => ({
-          name: h.name, yeogiId: '', hotelKey: getStayHotelKey(h), taUrl: safeHttpUrl(h.ta_url), tier: h.tier || 'value',
-        }));
-        hydrateStayVerifications(bodyEl, { d1: sumStart, d2: sumEnd, pax: S.pax, isDom: false, cityName: c.name, siblings: ovsSibs });
+        hydrateStayVerifications(bodyEl, { d1: sumStart, d2: sumEnd, pax: S.pax, isDom: false, cityName: c.name, siblings: buildCityStaySiblings(false, id) });
       } else if (subtab === 'act') {
         const ll = (typeof c.lat === 'number' && typeof c.lng === 'number') ? `@${c.lat},${c.lng},13z` : '';
         hydrateLivePlacesSlot($('#liveOvsPlacesSpotSlot'), { q: `${c.name} 관광 명소`, ll, kind: 'spot', cityName: c.name, snapKey: `spot:${id}` });
@@ -8133,24 +8320,12 @@
             matchRoot: bodyEl,
           });
         }
-        const domSibs = [
-          ...(curSt.luxury || []).map((x) => ({ name: x.name, yeogiId: extractYeogiId(x), hotelKey: getStayHotelKey(x), taUrl: safeHttpUrl(x.ta_url), tier: 'luxury' })),
-          ...(curSt.unique || []).map((x) => ({ name: x.name, yeogiId: extractYeogiId(x), hotelKey: getStayHotelKey(x), taUrl: safeHttpUrl(x.ta_url), tier: 'unique' })),
-          ...stays.map((x) => ({ name: x.name, yeogiId: extractYeogiId(x), hotelKey: getStayHotelKey(x), taUrl: safeHttpUrl(x.ta_url), tier: 'value' })),
-          ...extSt.all.map((x) => ({ name: x.name, yeogiId: extractYeogiId(x), hotelKey: getStayHotelKey(x), taUrl: safeHttpUrl(x.ta_url), tier: x.tier || 'value' })),
-        ];
-        hydrateStayVerifications(bodyEl, { d1: dd1, d2: dd2, pax: S.pax, isDom: true, cityName: id, siblings: domSibs });
+        hydrateStayVerifications(bodyEl, { d1: dd1, d2: dd2, pax: S.pax, isDom: true, cityName: id, siblings: buildCityStaySiblings(true, id) });
       } else if (activeDomTab === 'summary') {
         const { d1: dd1 } = defaultDatesForMonth(S.month);
         const sumStart = S.date || dd1;
         const sumEnd = addDays(sumStart, S.nights);
-        const domSibs = [
-          ...(curSt.luxury || []).map((x) => ({ name: x.name, yeogiId: extractYeogiId(x), hotelKey: getStayHotelKey(x), taUrl: safeHttpUrl(x.ta_url), tier: 'luxury' })),
-          ...(curSt.unique || []).map((x) => ({ name: x.name, yeogiId: extractYeogiId(x), hotelKey: getStayHotelKey(x), taUrl: safeHttpUrl(x.ta_url), tier: 'unique' })),
-          ...stays.map((x) => ({ name: x.name, yeogiId: extractYeogiId(x), hotelKey: getStayHotelKey(x), taUrl: safeHttpUrl(x.ta_url), tier: 'value' })),
-          ...extSt.all.map((x) => ({ name: x.name, yeogiId: extractYeogiId(x), hotelKey: getStayHotelKey(x), taUrl: safeHttpUrl(x.ta_url), tier: x.tier || 'value' })),
-        ];
-        hydrateStayVerifications(bodyEl, { d1: sumStart, d2: sumEnd, pax: S.pax, isDom: true, cityName: id, siblings: domSibs });
+        hydrateStayVerifications(bodyEl, { d1: sumStart, d2: sumEnd, pax: S.pax, isDom: true, cityName: id, siblings: buildCityStaySiblings(true, id) });
       } else if (activeDomTab === 'food') {
         bindFoodFilterEvents(bodyEl, 'dom');
         const dc = DOM_COORDS[id];
@@ -8247,7 +8422,7 @@
               <div class="v-meta-slot"></div>
               <div class="v-split-slot"></div>
               <div style="display:flex;gap:5px;flex-wrap:wrap;">
-                <button class="btn sm primary" type="button" data-plan-stay="${esc(JSON.stringify({ tp: 'ovs', id: code, name: h.name, perNight: px.dispPn, area: c.name, ota: px.otaLbl, tier: kind, url: taU || bkU }))}">✨ 이 숙소로 일정</button>
+                <button class="btn sm primary" type="button" data-plan-stay="${esc(JSON.stringify({ tp: 'ovs', id: code, name: h.name, perNight: px.dispPn, area: c.name, ota: px.otaLbl, tier: kind, url: taU || bkU, yeogiId: '', hotelKey: hKey, taUrl: taU }))}">✨ 이 숙소로 일정</button>
                 <a class="btn sm soft" href="${bkU}" target="_blank" rel="noopener noreferrer">Booking ↗</a>
                 <a class="btn sm" href="${linkTripCom(`${h.name} ${c.name}`, chosenDate, chosenEnd, S.pax)}" target="_blank" rel="noopener noreferrer">Trip.com ↗</a>
                 ${taU ? `<a class="btn sm" href="${esc(taU)}" target="_blank" rel="noopener noreferrer">전 OTA 비교 ↗</a>` : ''}
@@ -8405,7 +8580,7 @@
               <div class="v-meta-slot">${rmLine}</div>
               <div class="v-split-slot"></div>
               <div style="display:flex;gap:5px;flex-wrap:wrap;">
-                <button class="btn sm primary" type="button" data-plan-stay="${esc(JSON.stringify({ tp: 'dom', id: key, name: it.raw.name, perNight: px.dispPn, area: it.area, ota: px.otaLbl, tier: it.kind, url: yb.url, isXot: !yb.direct }))}">✨ 이 숙소로 일정</button>
+                <button class="btn sm primary" type="button" data-plan-stay="${esc(JSON.stringify({ tp: 'dom', id: key, name: it.raw.name, perNight: px.dispPn, area: it.area, ota: px.otaLbl, tier: it.kind, url: yb.url, isXot: !yb.direct, yeogiId: yb.id, hotelKey: getStayHotelKey(it.raw), taUrl: taU }))}">✨ 이 숙소로 일정</button>
                 <a class="btn sm coral" href="${esc(yb.url)}" target="_blank" rel="noopener noreferrer" data-v-primary-book>${yb.direct ? '바로 예약 (여기어때) ↗' : '여기어때 검색 ↗'}</a>
                 <a class="btn sm soft" href="${bU}" target="_blank" rel="noopener noreferrer">Booking ↗</a>
                 ${taU ? `<a class="btn sm" href="${esc(taU)}" target="_blank" rel="noopener noreferrer">전 OTA 비교 ↗</a>` : ''}
@@ -8860,7 +9035,7 @@
             </div>
           </div>
           <div class="place-actions">
-            <button class="btn sm primary" data-plan-stay="${esc(JSON.stringify({ tp: 'ovs', id: code, name: h.name, perNight: px.dispPn, area: c.name, ota: px.otaLbl, tier: kind, url: taU || bkU }))}" type="button">✨ 이 숙소로 일정</button>
+            <button class="btn sm primary" data-plan-stay="${esc(JSON.stringify({ tp: 'ovs', id: code, name: h.name, perNight: px.dispPn, area: c.name, ota: px.otaLbl, tier: kind, url: taU || bkU, yeogiId: '', hotelKey: hKey, taUrl: taU }))}" type="button">✨ 이 숙소로 일정</button>
             <a class="btn sm soft" href="${bkU}" target="_blank" rel="noopener noreferrer">Booking ↗</a>
             <a class="btn sm" href="${trU}" target="_blank" rel="noopener noreferrer">Trip.com ↗</a>
             ${taU ? `<a class="btn sm" href="${esc(taU)}" target="_blank" rel="noopener noreferrer">전 OTA 비교 ↗</a>` : ''}
@@ -9237,7 +9412,7 @@
             </div>
           </div>
           <div class="place-actions">
-            <button class="btn sm primary" data-plan-stay="${esc(JSON.stringify({ tp: 'dom', id: key, name: st.name, perNight: px.dispPn, area: st.area || key, ota: px.otaLbl, tier: kind, url: yb.url, isXot: !yb.direct }))}" type="button">✨ 이 숙소로 일정</button>
+            <button class="btn sm primary" data-plan-stay="${esc(JSON.stringify({ tp: 'dom', id: key, name: st.name, perNight: px.dispPn, area: st.area || key, ota: px.otaLbl, tier: kind, url: yb.url, isXot: !yb.direct, yeogiId: yb.id, hotelKey: getStayHotelKey(st), taUrl: taU }))}" type="button">✨ 이 숙소로 일정</button>
             <a class="btn sm coral" href="${esc(yb.url)}" target="_blank" rel="noopener noreferrer" data-v-primary-book>${yb.direct ? '바로 예약 (여기어때) ↗' : '여기어때 검색 ↗'}</a>
             <a class="btn sm soft" href="${bkUrl}" target="_blank" rel="noopener noreferrer">Booking ↗</a>
             ${taU ? `<a class="btn sm" href="${esc(taU)}" target="_blank" rel="noopener noreferrer">전 OTA 비교 ↗</a>` : ''}
@@ -9338,7 +9513,7 @@
                   </div>
                 </div>
                 <div class="place-actions">
-                  <button class="btn sm primary" data-plan-stay="${esc(JSON.stringify({ tp: 'dom', id: key, name: st.name, perNight: px.dispPn, area: st.loc || key, ota: px.otaLbl, tier: 'value', url: yb.url, isXot: !yb.direct }))}" type="button">✨ 이 숙소로 일정</button>
+                  <button class="btn sm primary" data-plan-stay="${esc(JSON.stringify({ tp: 'dom', id: key, name: st.name, perNight: px.dispPn, area: st.loc || key, ota: px.otaLbl, tier: 'value', url: yb.url, isXot: !yb.direct, yeogiId: yb.id, hotelKey: getStayHotelKey(st), taUrl: taU }))}" type="button">✨ 이 숙소로 일정</button>
                   <a class="btn sm coral" href="${esc(yb.url)}" target="_blank" rel="noopener noreferrer" data-v-primary-book>${yb.direct ? '바로 예약 (여기어때) ↗' : '여기어때 검색 ↗'}</a>
                   <a class="btn sm soft" href="${bkUrl}" target="_blank" rel="noopener noreferrer">Booking ↗</a>
                   ${taU ? `<a class="btn sm" href="${esc(taU)}" target="_blank" rel="noopener noreferrer">전 OTA 비교 ↗</a>` : ''}
@@ -11286,6 +11461,7 @@
       </div>
       <div id="apTtangBanner" style="display:none;padding:9px 11px;border-radius:12px;background:rgba(244,63,94,.14);border:1.5px solid rgba(244,63,94,.45);font-size:11.5px;margin-bottom:8px;line-height:1.4;"></div>
       <div id="apStayBanner" style="display:none;padding:9px 11px;border-radius:12px;background:rgba(16,185,129,.13);border:1.5px solid rgba(16,185,129,.42);font-size:11.5px;margin-bottom:8px;line-height:1.4;"></div>
+      <div id="apStayAvailSlot" style="margin-bottom:8px;"></div>
       <form id="autoPlanForm" style="display:flex;flex-direction:column;gap:10px;">
         <div class="field">
           <label>여행지 선택</label>
@@ -11359,8 +11535,50 @@
     const mvWrap = $('#apMoveDayWrap');
     const mvSel = $('#apMoveDaySel');
     let lastMvKey = '';
+    let apAvailSeq = 0;
+    const checkApStayAvail = async (tp, id, date, nights, pax, stay) => {
+      const slot = $('#apStayAvailSlot');
+      const mySeq = ++apAvailSeq;
+      if (!slot || !stay || !(stay.yeogiId || stay.hotelKey)) {
+        if (slot) slot.innerHTML = '';
+        return;
+      }
+      const d2 = addDays(date, nights);
+      const isDom = tp === 'dom';
+      const cityName = isDom ? id : (CLIMATE[id]?.name || id);
+      const freeEps = await ensureWorkerFreeEndpoints();
+      if (mySeq !== apAvailSeq || !document.body.contains(slot)) return;
+      if (!freeEps.length) { slot.innerHTML = ''; return; }
+      slot.innerHTML = `<div class="split-stay-box is-hint">⏳ ${esc(fmtWinMd(date, d2))} (${nights}박) 예약 가능 여부 확인 중…</div>`;
+      const res = await verifyOneStaySpan({ yeogiId: stay.yeogiId, hotelKey: stay.hotelKey, d1: date, d2, pax, freeEps, allowBundled: true });
+      if (mySeq !== apAvailSeq || !document.body.contains(slot)) return;
+      if (res.available === true && res.best) {
+        slot.innerHTML = `<div class="split-stay-box is-hint" style="border-color:rgba(16,185,129,.4);color:#10b981;">✓ ${esc(fmtWinMd(date, d2))} 전 일정 예약 가능 · ${esc(res.best.ota)} 1박 ${res.best.taxIncl ? '' : '약 '}${fmtKrw(res.best.krw)} (${res.best.taxIncl ? '세금포함' : '세전'})</div>`;
+        return;
+      }
+      if (res.available === false) {
+        if (nights < 2 || nights > 10) {
+          slot.innerHTML = `<div class="split-stay-box is-hint" style="color:#fb7185;">⛔ ${esc(fmtWinMd(date, d2))} (${nights}박) 선택 숙소 매진 — 다른 날짜 또는 숙소를 선택하세요.</div>`;
+          return;
+        }
+        const item = { name: stay.name, yeogiId: stay.yeogiId || '', hotelKey: stay.hotelKey || '', taUrl: stay.taUrl || '', tier: stay.tier || 'value', isDom, cityName };
+        const siblings = buildCityStaySiblings(isDom, id);
+        const isAlive = () => mySeq === apAvailSeq && document.body.contains(slot);
+        const paint = (sp) => {
+          if (!isAlive() || !sp) return;
+          slot.innerHTML = renderSplitStayBoxHtml(item, sp, pax);
+          bindSplitPlanButtons(slot, () => { closeModal(); });
+        };
+        slot.innerHTML = `<div class="split-stay-box is-hint">🔍 ${nights}박 전 일정 매진 — 되는 날짜와 남은 일정 추천 숙소 확인 중…</div>`;
+        const split = await resolveSplitStay(item, date, d2, pax, siblings, freeEps, isAlive, paint);
+        paint(split);
+      } else {
+        slot.innerHTML = '';
+      }
+    };
     const updatePreview = (keepMove = false) => {
       const [tp, id] = dSel.value.split(':');
+      const pax = Number($('#apPaxSel').value) || 2;
       const opt = sSel.querySelector('option[value="unique"]');
       if (opt) opt.textContent = tp === 'dom' ? '✨ 이색 숙소 (한옥·힐링)' : '⭐ 인기·고평점';
       const date = $('#apDateInp').value || d1;
@@ -11391,7 +11609,6 @@
           apTipEl.style.display = 'none';
         }
       }
-      const pax = Number($('#apPaxSel').value) || 2;
       const style = sSel.value || 'value';
       const stayMode = $('#apStayModeSel').value || 'auto';
       const recMove = getRecommendedMoveDay(nights, date);
@@ -11443,6 +11660,7 @@
         }
       }
       const dr = resolvePlanDraft({ tp, id, date, nights, pax, style, stayMode, splitN1: chosenN1, ttang: activeTtang, presetStay: activeStay });
+      checkApStayAvail(tp, id, date, nights, pax, activeStay);
       if (mvWrap) mvWrap.style.display = (dr.splitUsed && nights >= 2) ? '' : 'none';
       const foodTier = ['none', 'save', 'normal', 'rich'].includes(S.planFoodTier) ? S.planFoodTier : 'normal';
       const foodEst = getFoodPerPaxDay(tp, id, foodTier) * pax * dr.days;
@@ -12920,7 +13138,7 @@
     if (WIZ.step === 'gate') {
       shell.innerHTML = `
         <div class="ob-gate-center">
-          <span class="ob-logo-pill">✈️ 여행 길잡이 <span class="badge brand" style="font-size:9.5px;">v5.6</span></span>
+          <span class="ob-logo-pill">✈️ 여행 길잡이 <span class="badge brand" style="font-size:9.5px;">v5.7</span></span>
           <h1 class="ob-h1">이번 여행,<br>어떻게 시작할까요?</h1>
           <p class="ob-sub">질문 5개만 톡톡 고르면 예산·일정·테마에 딱 맞는 <strong>AI PICK TOP 3</strong>와 <strong>TOP 5</strong>를 바로 조합해 드립니다.</p>
           <div class="ob-stack" style="margin-top:8px;">
