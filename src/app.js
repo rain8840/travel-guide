@@ -148,7 +148,7 @@
 
   // ===== Live Flight & Hotel Price Proxy Client (SerpApi via Cloudflare Worker, v5.1) =====
   // NOTE: Never put SERPAPI_KEY here. API key stays strictly inside Cloudflare Worker Secrets.
-  const DEFAULT_LIVE_PROXY = '';
+  const DEFAULT_LIVE_PROXY = 'https://travel-guide-live.rain8840.workers.dev';
   const LIVE_PROXY_LS = 'tg_live_proxy_url';
   const LIVE_AUTO_LS = 'tg_live_auto_v1';
   const LIVE_API_LS = 'tg_live_api_v1';
