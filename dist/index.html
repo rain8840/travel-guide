@@ -2976,6 +2976,20 @@ a { color: inherit; text-decoration: none; }
 .ob-choice-desc { font-size: 12px; color: var(--muted); line-height: 1.4; margin-top: 2px; word-break: keep-all; }
 .ob-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
 .ob-stack { display: flex; flex-direction: column; gap: 10px; }
+.ob-budget-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.ob-budget-seg { display: inline-flex; padding: 2px; border-radius: 9px; background: var(--surface-pill); border: 1px solid var(--line); }
+.ob-budget-seg button { border: 0; background: transparent; color: var(--muted); font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 7px; cursor: pointer; }
+.ob-budget-seg button.active { background: var(--surface); color: var(--brand); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.ob-budget-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ob-budget-inp-row { display: flex; align-items: center; gap: 6px; }
+.ob-budget-inp-row .input { flex: 1; min-width: 0; }
+.ob-budget-unit { font-size: 12.5px; font-weight: 800; color: var(--ink-2); white-space: nowrap; }
+.ob-budget-hint { font-size: 11.2px; color: var(--muted); line-height: 1.4; padding: 7px 10px; border-radius: 10px; background: var(--surface-pill); }
+.ob-budget-hint.ok { color: #059669; background: rgba(16,185,129,.1); }
+.ob-budget-hint.warn { color: #b45309; background: rgba(245,158,11,.12); }
+:root[data-theme="dark"] .ob-budget-hint.ok { color: #34d399; }
+:root[data-theme="dark"] .ob-budget-hint.warn { color: #fbbf24; }
+.ob-budget-pill { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 11px; border-radius: 11px; background: var(--brand-soft); color: var(--brand-ink); font-size: 11.8px; font-weight: 800; margin-bottom: 10px; }
 .ob-foot {
   margin-top: auto;
   padding-top: 16px;
@@ -3857,7 +3871,7 @@ a { color: inherit; text-decoration: none; }
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>
             </span>
             <span class="brand-name">여행 길잡이</span>
-            <span style="font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:999px;background:var(--brand-soft);color:var(--brand);">v6.1</span>
+            <span style="font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:999px;background:var(--brand-soft);color:var(--brand);">v6.2</span>
           </button>
           <div class="brand-actions">
             <button class="icon-btn" id="btnSavedQuick" type="button" title="찜한 여행지" aria-label="찜한 여행지">
@@ -8279,6 +8293,7 @@ a { color: inherit; text-decoration: none; }
     openFolds: {},               // folded explore BEST sections by default for minimal scroll
     planExpandedId: null,        // null = all saved trip banners collapsed by default
     wizResult: Array.isArray(saved.wizResult) ? saved.wizResult : [],
+    wizBudget: Number(saved.wizBudget) > 0 ? Math.round(Number(saved.wizBudget)) : 0,
     themeMode: saved.themeMode || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
     savedCities: Array.isArray(saved.savedCities) ? saved.savedCities : [], // [{type:'ovs'|'dom', id, name}]
     savedPlaces: Array.isArray(saved.savedPlaces) ? saved.savedPlaces : [], // [{id, kind, name, city, price, url}]
@@ -8336,6 +8351,7 @@ a { color: inherit; text-decoration: none; }
         savedPlaces: S.savedPlaces,
         compare: S.compare,
         wizResult: S.wizResult,
+        wizBudget: S.wizBudget || 0,
         plan: S.plan,
         planFoodTier: S.planFoodTier,
         savedPlans: S.savedPlans,
@@ -8849,10 +8865,10 @@ a { color: inherit; text-decoration: none; }
     return Math.round(raw / 100) * 100;
   }
 
-  function getSelectedTripWindow(nights = S.nights, pax = S.pax) {
+  function getSelectedTripWindow(nights = S.nights, pax = S.pax, d1Override = '') {
     const n = Math.max(1, Math.min(10, Number(nights) || Number(S.nights) || 3));
     const p = Math.max(1, Math.min(6, Number(pax) || Number(S.pax) || 2));
-    const { d1 } = defaultDatesForMonth(S.month);
+    const d1 = (d1Override && /^\d{4}-\d{2}-\d{2}$/.test(d1Override)) ? d1Override : defaultDatesForMonth(S.month).d1;
     const d2 = addDays(d1, n);
     return { d1, d2, nights: n, pax: p, ym: d1.slice(0, 7), winMd: fmtWinMd(d1, d2) };
   }
@@ -9498,8 +9514,8 @@ a { color: inherit; text-decoration: none; }
   }
 
   // Real-time Best-Value Cost Estimator per Overseas City (Flight + Selected-Date Median Stay + Airport/City Transit + Normal Food)
-  function getCityValueBundle(code, ym, nights = S.nights, pax = S.pax) {
-    const win = getSelectedTripWindow(nights, pax);
+  function getCityValueBundle(code, ym, nights = S.nights, pax = S.pax, d1Override = '') {
+    const win = getSelectedTripWindow(nights, pax, d1Override);
     const fareYm = win.ym || ym;
     const city = CLIMATE[code];
     const climate = getCityClimate(code, fareYm);
@@ -10500,7 +10516,7 @@ a { color: inherit; text-decoration: none; }
     const wizBar = (S.wizResult && S.wizResult.length) ? `
       <div class="wiz-home-bar" aria-label="내 맞춤 AI PICK TOP 3">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-          <span style="font-size:11.5px;font-weight:900;color:var(--ink);"><em class="no1-ai-tag" style="margin-right:4px;">✦ AI PICK</em>내 맞춤 TOP 3</span>
+          <span style="font-size:11.5px;font-weight:900;color:var(--ink);"><em class="no1-ai-tag" style="margin-right:4px;">✦ AI PICK</em>내 맞춤 TOP 3${S.wizBudget > 0 ? ` <small style="font-weight:700;color:var(--muted);">· 1인 ~${fmtMan(S.wizBudget)}</small>` : ''}</span>
           <div style="display:flex;gap:4px;">
             <button class="mini-btn" id="btnOpenWizRes" type="button" style="font-size:10px;">TOP 5</button>
             <button class="mini-btn" id="btnRedoWiz" type="button" style="font-size:10px;">다시 조사</button>
@@ -11065,8 +11081,8 @@ a { color: inherit; text-decoration: none; }
     return no1Section + quickBar + ttTeaser + valueFold + ovsThemeFold + worldFold + recFold + allFold;
   }
 
-  function getDomValueBundle(key, nights = S.nights, pax = S.pax) {
-    const win = getSelectedTripWindow(nights, pax);
+  function getDomValueBundle(key, nights = S.nights, pax = S.pax, d1Override = '') {
+    const win = getSelectedTripWindow(nights, pax, d1Override);
     const col = collectCityStayPrices(true, key, win.d1, win.d2, win.pax);
     const pool = (col.isExactDate ? col.exactPool : col.fallbackPool).slice().sort((a, b) => a._pn - b._pn || b._rt - a._rt);
     if (!pool.length) {
@@ -12820,7 +12836,7 @@ a { color: inherit; text-decoration: none; }
         <h2 class="sec-title">📊 데이터 출처 및 수집 시각</h2>
       </div>
       <div class="notice">
-        <div><strong>앱 버전:</strong> v6.1 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
+        <div><strong>앱 버전:</strong> v6.2 (자동 업데이트 활성화) · <button class="mini-btn" id="btnForceReload" type="button" style="margin-left:4px;">🔄 최신 버전 강제 새로고침</button></div>
         <div style="margin-top:4px;"><strong>원칙:</strong> 검증·수집된 가격과 공시 통계만 표시하며, 미수집 항목은 추정·보간하지 않고 '가격 미확인'으로 표기합니다.</div>
         <div style="margin-top:6px;">
           • <strong>데이터 수집 시각:</strong> ${esc(D.meta?.at || '확인 불가')} ${liveApplied ? '(live.js 최신 자동갱신 적용됨)' : '(내장 검증 데이터 기준)'}<br>
@@ -17724,6 +17740,8 @@ a { color: inherit; text-decoration: none; }
     start: '',
     end: '',
     pax: 2,
+    budgetPerPax: 0,  // KRW per person across entire trip (0 = no cap)
+    budgetMode: 'pax', // pax | total
     wallet: 'normal', // save | normal | rich
     hasPlan: false,
     theme: 'relax',   // relax | act | fest | food | hocance
@@ -17746,58 +17764,187 @@ a { color: inherit; text-decoration: none; }
     S.pax = WIZ.pax || 2;
     if (WIZ.start && MONTHS.includes(WIZ.start.slice(0, 7))) S.month = WIZ.start.slice(0, 7);
     S.planFoodTier = WIZ.wallet === 'rich' ? 'rich' : (WIZ.wallet === 'save' ? 'save' : 'normal');
+    S.wizBudget = Number(WIZ.budgetPerPax) > 0 ? Math.round(Number(WIZ.budgetPerPax)) : 0;
     if (WIZ.scope === 'dom' || WIZ.scope === 'ovs') S.scope = WIZ.scope;
     persist();
     updateSearchPill();
   }
+  function wizBudgetPresetsMan() {
+    if (WIZ.scope === 'dom') return [20, 30, 50, 80, 100];
+    if (WIZ.scope === 'ovs') return [50, 80, 100, 150, 200];
+    return [30, 50, 80, 120, 150];
+  }
+  function countWizInBudget(cap) {
+    if (!(cap > 0)) return { inCnt: 0, domIn: 0, ovsIn: 0, minP: 0, anyRef: false };
+    const start = WIZ.start || defaultDatesForMonth(S.month).d1;
+    const nights = wizGetNights();
+    const pax = WIZ.pax || 2;
+    const ym = start.slice(0, 7);
+    const rooms = Math.max(1, Math.ceil(pax / 2));
+    const days = nights + 1;
+    let domIn = 0, ovsIn = 0, minP = 0, anyRef = false;
+    const pushP = (p, isDom, exact) => {
+      if (!(p > 0)) return;
+      if (!exact) anyRef = true;
+      if (!minP || p < minP) minP = p;
+      if (p <= cap) { if (isDom) domIn++; else ovsIn++; }
+    };
+    if (WIZ.scope === 'ovs' || WIZ.scope === 'both') {
+      for (const code of OVS_CODES) {
+        const c = CLIMATE[code];
+        if (!c || (WIZ.regions.length && !WIZ.regions.includes(c.country))) continue;
+        const b = getCityValueBundle(code, ym, nights, pax, start);
+        if (!b.hasFlight) continue;
+        const stayPP = (WIZ.wallet === 'save' && b.minPerNight > 0) ? Math.round((b.minPerNight * nights * rooms) / pax) : b.stayPerPax;
+        pushP(b.flightPerPax + stayPP + b.transitPerPax + b.foodPerPax, false, b.isExactDate);
+      }
+    }
+    if ((WIZ.scope === 'dom' || WIZ.scope === 'both') && !WIZ.regions.length) {
+      for (const dk of getAllDomesticKeys()) {
+        const b = getDomValueBundle(dk, nights, pax, start);
+        if (!b.hasStay) continue;
+        const stayPP = (WIZ.wallet === 'save' && b.minPerNight > 0) ? Math.round((b.minPerNight * nights * rooms) / pax) : b.perPax;
+        pushP(stayPP + b.foodPerPax + (b.rentalPerPax || 0), true, b.isExactDate);
+      }
+    }
+    return { inCnt: domIn + ovsIn, domIn, ovsIn, minP, anyRef, days };
+  }
+  function fmtWizBudgetHint(cap) {
+    const pax = WIZ.pax || 2;
+    if (!(cap > 0)) {
+      return { cls: '', html: '미입력 시 예산 제한 없이 전체에서 최적 조합을 추천해요. (선택 항목)' };
+    }
+    const totNote = pax > 1 ? ` · <strong>${pax}명 합계 약 ${fmtMan(cap * pax)}</strong>` : '';
+    const st = countWizInBudget(cap);
+    const basis = WIZ.scope === 'dom' ? '숙소·식비 1인 기준(교통 별도)' : '항공(해외)·숙소·식비·교통 1인 총액 기준';
+    if (st.inCnt > 0) {
+      const split = (WIZ.scope === 'both' && !WIZ.regions.length) ? ` (국내 ${st.domIn} · 해외 ${st.ovsIn})` : '';
+      return {
+        cls: 'ok',
+        html: `✓ 1인 <strong>${fmtMan(cap)}</strong>${totNote} — 예산 내 <strong>${st.inCnt}곳</strong> 추천 가능${split}${st.anyRef ? ' · 참고가 포함' : ''}<br><span style="opacity:.82;font-size:10.3px;">${basis}</span>`,
+      };
+    }
+    if (st.minP > 0) {
+      return {
+        cls: 'warn',
+        html: `⚠️ 1인 ${fmtMan(cap)}${totNote} 내 수집된 추천지가 없어요 (최저 약 ${fmtMan(st.minP)}). 결과에서 가장 가까운 곳을 보여드릴게요.`,
+      };
+    }
+    return { cls: '', html: `💰 1인 <strong>${fmtMan(cap)}</strong>${totNote} · ${basis}` };
+  }
+  let _wizHydrateGen = 0;
+  let _wizHydratedKey = '';
+  let _wizCanHydrate = false;
+  function saveWizResultFromTop5(top5) {
+    S.wizResult = top5.map((x) => ({
+      tp: x.tp, id: x.id, name: x.name, sub: x.sub, flag: x.flag,
+      price: x.price, score: x.score, reasons: x.reasons, line: x.line,
+      isExactDate: Boolean(x.isExactDate), sampleWinMd: x.sampleWinMd || '', winMd: x.winMd || '',
+      needsLiveMedian: Boolean(x.needsLiveMedian),
+      inBudget: x.inBudget, budgetStatus: x.budgetStatus || 'none', budgetLabel: x.budgetLabel || '',
+      isWorld: !!x.isWorld, worldObj: x.worldObj || null, tt: x.tt || null,
+    }));
+  }
+  async function hydrateWizResults() {
+    const start = WIZ.start || defaultDatesForMonth(S.month).d1;
+    const nights = wizGetNights();
+    const pax = WIZ.pax || 2;
+    const hKey = `${WIZ.scope}|${WIZ.regions.join(',')}|${start}|${nights}|${pax}|${WIZ.wallet}|${WIZ.theme}|${WIZ.budgetPerPax || 0}`;
+    if (_wizHydratedKey === hKey) return;
+    const targets = (S.wizResult || []).filter((r) => !r.isWorld && r.needsLiveMedian).slice(0, 5);
+    if (!targets.length) return;
+    _wizHydratedKey = hKey;
+    const gen = ++_wizHydrateGen;
+    const isAlive = () => gen === _wizHydrateGen && WIZ.step === 'result' && Boolean($('#onboardOverlay')?.classList.contains('open'));
+    const freeEps = await ensureWorkerFreeEndpoints();
+    if (!isAlive() || !freeEps.length) {
+      const hint = $('#obLiveHint');
+      if (hint) hint.remove();
+      return;
+    }
+    const d2 = addDays(start, nights);
+    await runPool(targets, 3, async (r) => {
+      if (!isAlive()) return;
+      await hydrateCityMedian(r.tp === 'dom', r.id, start, d2, pax, freeEps, { isAlive });
+    });
+    if (!isAlive()) return;
+    _wizCanHydrate = false;
+    const fresh = computeWizTop5(5);
+    saveWizResultFromTop5(fresh);
+    persist();
+    renderOnboard();
+  }
   function computeWizTop5(limit = 5) {
     const start = WIZ.start || defaultDatesForMonth(S.month).d1;
     const nights = wizGetNights();
-    const ym = MONTHS.includes(start.slice(0, 7)) ? start.slice(0, 7) : S.month;
+    const d2 = addDays(start, nights);
+    const winMd = fmtWinMd(start, d2);
+    const ym = start.slice(0, 7);
     const pax = WIZ.pax || 2;
+    const rooms = Math.max(1, Math.ceil(pax / 2));
     const days = nights + 1;
     const fTier = WIZ.wallet === 'rich' ? 'rich' : (WIZ.wallet === 'save' ? 'save' : 'normal');
+    const cap = Number(WIZ.budgetPerPax) > 0 ? Math.round(Number(WIZ.budgetPerPax)) : 0;
     const cands = [];
 
     if (WIZ.scope === 'ovs' || WIZ.scope === 'both') {
       const ovsBundles = OVS_CODES.map((code) => {
         const c = CLIMATE[code];
         if (WIZ.regions.length && !WIZ.regions.includes(c.country)) return null;
-        const b = getCityValueBundle(code, ym, nights, pax);
-        const fs = getCityFareSummary(code, ym, start);
-        const flight = fs.picked || b.flightPerPax || 0;
-        const dr = resolvePlanDraft({ tp: 'ovs', id: code, date: start, nights, pax, style: wizWalletToStyle(), stayMode: WIZ.theme === 'hocance' ? 'single' : 'auto' });
-        const stayPP = Math.round(dr.stayTotal / pax);
+        const b = getCityValueBundle(code, ym, nights, pax, start);
+        const flight = b.flightPerPax || 0;
+        let stayPP = b.stayPerPax;
+        let transitPP = b.transitPerPax;
+        if (WIZ.wallet === 'save' && b.minPerNight > 0) {
+          stayPP = Math.round((b.minPerNight * nights * rooms) / pax);
+        } else if (WIZ.wallet === 'rich' || WIZ.theme === 'hocance') {
+          const dr = resolvePlanDraft({ tp: 'ovs', id: code, date: start, nights, pax, style: 'luxury', stayMode: WIZ.theme === 'hocance' ? 'single' : 'auto' });
+          if (dr.stayTotal > 0) stayPP = Math.round(dr.stayTotal / pax);
+          if (dr.transitTotal > 0) transitPP = Math.round(dr.transitTotal / pax);
+        }
         const foodPP = getFoodPerPaxDay('ovs', code, fTier) * days;
-        const transitPP = Math.round(dr.transitTotal / pax);
         const price = flight > 0 ? (flight + stayPP + transitPP + foodPP) : 0;
         const cl = getCityClimate(code, ym) || {};
         const tt = getTtangFiltered({ scope: 'real', stealOnly: true, app: code })[0] || null;
-        return { tp: 'ovs', id: code, name: c.name, sub: c.country, flag: c.flag, price, flight, cl, tt, th: WIZ_OVS_THEMES[code] || [], line: NO1_COPY[code] || WIT[code] || c.tagline, isWorld: false };
+        return {
+          tp: 'ovs', id: code, name: c.name, sub: c.country, flag: c.flag, price, flight, cl, tt,
+          isExactDate: Boolean(b.isExactDate), sampleWinMd: b.sampleWinMd || '', winMd, needsLiveMedian: Boolean(b.needsLiveMedian),
+          th: WIZ_OVS_THEMES[code] || [], line: NO1_COPY[code] || WIT[code] || c.tagline, isWorld: false,
+        };
       }).filter(Boolean);
       cands.push(...ovsBundles);
 
       for (const w of WORLD_INDEX) {
         if (w.dom) continue;
         if (WIZ.regions.length && !WIZ.regions.includes(w.reg)) continue;
-        cands.push({ tp: 'world', id: w.id, name: w.name, sub: w.ctry, flag: w.flag, price: 0, flight: 0, cl: {}, tt: null, th: w.th || [], line: w.tag, isWorld: true, worldObj: w });
+        cands.push({ tp: 'world', id: w.id, name: w.name, sub: w.ctry, flag: w.flag, price: 0, flight: 0, cl: {}, tt: null, isExactDate: false, sampleWinMd: '', winMd, needsLiveMedian: false, th: w.th || [], line: w.tag, isWorld: true, worldObj: w });
       }
     }
 
     if ((WIZ.scope === 'dom' || WIZ.scope === 'both') && !WIZ.regions.length) {
       for (const dk of getAllDomesticKeys()) {
         const meta = DOM_META[dk] || { badge: '국내', tag: '' };
-        const dr = resolvePlanDraft({ tp: 'dom', id: dk, date: start, nights, pax, style: wizWalletToStyle(), stayMode: WIZ.theme === 'hocance' ? 'single' : 'auto' });
-        const stayPP = Math.round(dr.stayTotal / pax);
+        const b = getDomValueBundle(dk, nights, pax, start);
+        let stayPP = b.hasStay ? b.perPax : 0;
+        if (b.hasStay && WIZ.wallet === 'save' && b.minPerNight > 0) {
+          stayPP = Math.round((b.minPerNight * nights * rooms) / pax);
+        } else if (WIZ.wallet === 'rich' || WIZ.theme === 'hocance') {
+          const dr = resolvePlanDraft({ tp: 'dom', id: dk, date: start, nights, pax, style: 'luxury', stayMode: WIZ.theme === 'hocance' ? 'single' : 'auto' });
+          if (dr.stayTotal > 0) stayPP = Math.round(dr.stayTotal / pax);
+        }
         const foodPP = getFoodPerPaxDay('dom', dk, fTier) * days;
-        const transitPP = Math.round(dr.transitTotal / pax);
-        const price = stayPP > 0 ? (stayPP + transitPP + foodPP) : 0;
-        const fests = getDomesticFestivals(dk, ym);
-        cands.push({ tp: 'dom', id: dk, name: dk, sub: meta.badge || '국내', flag: '📍', price, flight: 0, cl: { ideal: true }, tt: null, festCnt: fests.length, th: WIZ_DOM_THEMES[dk] || [], line: NO1_COPY[dk] || WIT[dk] || meta.tag, isWorld: false });
+        const rentalPP = b.hasStay ? (b.rentalPerPax || 0) : 0;
+        const price = stayPP > 0 ? (stayPP + rentalPP + foodPP) : 0;
+        const fests = getDomesticFestivals(dk, MONTHS.includes(ym) ? ym : S.month);
+        cands.push({
+          tp: 'dom', id: dk, name: dk, sub: meta.badge || '국내', flag: '📍', price, flight: 0, cl: { ideal: true }, tt: null, festCnt: fests.length,
+          isExactDate: Boolean(b.isExactDate), sampleWinMd: b.sampleWinMd || '', winMd, needsLiveMedian: Boolean(b.needsLiveMedian),
+          th: WIZ_DOM_THEMES[dk] || [], line: NO1_COPY[dk] || WIT[dk] || meta.tag, isWorld: false,
+        });
       }
       for (const w of WORLD_INDEX) {
         if (!w.dom) continue;
-        cands.push({ tp: 'world', id: w.id, name: w.name, sub: '국내 확장', flag: '📍', price: 0, flight: 0, cl: { ideal: true }, tt: null, festCnt: 0, th: w.th || [], line: w.tag, isWorld: true, worldObj: w });
+        cands.push({ tp: 'world', id: w.id, name: w.name, sub: '국내 확장', flag: '📍', price: 0, flight: 0, cl: { ideal: true }, tt: null, festCnt: 0, isExactDate: false, sampleWinMd: '', winMd, needsLiveMedian: false, th: w.th || [], line: w.tag, isWorld: true, worldObj: w });
       }
     }
 
@@ -17809,6 +17956,9 @@ a { color: inherit; text-decoration: none; }
     for (const x of cands) {
       const reasons = [];
       let score = 0;
+      x.inBudget = null;
+      x.budgetStatus = 'none';
+      x.budgetLabel = '';
       if (x.th.includes(WIZ.theme)) {
         score += (x.th[0] === WIZ.theme ? 38 : 30);
         const tLbl = { relax: '힐링·휴양', act: '액티비티', fest: '축제·야경', food: '미식·맛집', hocance: '호캉스' }[WIZ.theme];
@@ -17816,7 +17966,41 @@ a { color: inherit; text-decoration: none; }
       } else {
         score += 12;
       }
-      if (x.price > 0) {
+      if (cap > 0 && x.price > 0) {
+        const diff = cap - x.price;
+        if (diff >= 0) {
+          x.inBudget = true;
+          x.budgetStatus = 'ok';
+          x.budgetLabel = diff < 30000 ? '예산 딱 맞춤' : `예산 내 · ${fmtMan(diff)} 여유`;
+          const usedRatio = x.price / cap;
+          if (WIZ.wallet === 'save') {
+            score += 24 + Math.round((1 - usedRatio) * 14);
+            if (usedRatio <= 0.7) reasons.push('초가성비');
+          } else if (WIZ.wallet === 'rich') {
+            score += 20 + Math.round(usedRatio * 18);
+            if (x.th.includes('hocance')) { score += 4; reasons.push('프리미엄'); }
+          } else {
+            // Normal: reward sweet spot near 70~95% of budget without wasting user's headroom
+            score += 22 + Math.round((1 - Math.min(1, Math.abs(usedRatio - 0.8) / 0.8)) * 16);
+          }
+        } else {
+          const over = x.price - cap;
+          const overPct = over / cap;
+          x.inBudget = false;
+          x.budgetLabel = over < 10000 ? `예산 +${fmtWon(over)}` : `예산 +${fmtMan(over)} 초과`;
+          if (overPct <= 0.15) {
+            x.budgetStatus = 'near';
+            score += 6;
+          } else {
+            x.budgetStatus = 'over';
+            score -= Math.min(28, 12 + Math.round(overPct * 16));
+          }
+        }
+      } else if (cap > 0 && x.isWorld) {
+        x.budgetStatus = 'world';
+        x.budgetLabel = '가격 미확정';
+        score += 10;
+      } else if (x.price > 0) {
         const ratio = (x.price - pMin) / span;
         if (WIZ.wallet === 'save') {
           score += Math.round((1 - ratio) * 32);
@@ -17844,21 +18028,47 @@ a { color: inherit; text-decoration: none; }
       } else if (x.isWorld) {
         score += 10;
       }
-      x.score = Math.min(99, Math.max(40, Math.round(score)));
-      x.reasons = reasons.slice(0, 3);
+      x.score = Math.min(99, Math.max(25, Math.round(score)));
+      x.reasons = reasons.slice(0, cap > 0 ? 2 : 3);
     }
 
-    cands.sort((a, b) => b.score - a.score || (a.price || 9e9) - (b.price || 9e9));
+    const tierOf = (x) => {
+      if (cap <= 0) return 0;
+      if (x.inBudget === true) return 0;
+      if (x.budgetStatus === 'near') return 1;
+      if (x.budgetStatus === 'over') return 2;
+      return 3; // unpriced world expansion stays after priced matches when budget cap is active
+    };
+    const anyInBudget = cap > 0 && cands.some((x) => x.inBudget === true);
+    cands.sort((a, b) => {
+      const ta = tierOf(a), tb = tierOf(b);
+      if (ta !== tb) return ta - tb;
+      // When nothing fits the budget, order over-budget options by closest price first
+      if (cap > 0 && !anyInBudget && a.price > 0 && b.price > 0 && a.price !== b.price) return a.price - b.price;
+      return b.score - a.score || (a.price || 9e9) - (b.price || 9e9);
+    });
+
     if (WIZ.scope === 'both' && !WIZ.regions.length) {
-      const ovs = cands.filter((x) => x.tp === 'ovs' || (x.tp === 'world' && !x.worldObj?.dom));
-      const dom = cands.filter((x) => x.tp === 'dom' || (x.tp === 'world' && x.worldObj?.dom));
-      const mix = [];
-      let oi = 0, di = 0;
-      while (mix.length < limit && (oi < ovs.length || di < dom.length)) {
-        if (oi < ovs.length && (di >= dom.length || mix.length % 2 === 0)) mix.push(ovs[oi++]);
-        else if (di < dom.length) mix.push(dom[di++]);
+      const interleave = (arr, maxLen) => {
+        const ovs = arr.filter((x) => x.tp === 'ovs' || (x.tp === 'world' && !x.worldObj?.dom));
+        const dom = arr.filter((x) => x.tp === 'dom' || (x.tp === 'world' && x.worldObj?.dom));
+        const mix = [];
+        let oi = 0, di = 0;
+        while (mix.length < maxLen && (oi < ovs.length || di < dom.length)) {
+          if (oi < ovs.length && (di >= dom.length || mix.length % 2 === 0)) mix.push(ovs[oi++]);
+          else if (di < dom.length) mix.push(dom[di++]);
+        }
+        return mix;
+      };
+      if (cap > 0) {
+        // Never push an over-budget city ahead of an in-budget city just to force 1:1 overseas/domestic alternation
+        const inB = cands.filter((x) => x.inBudget === true);
+        const rest = cands.filter((x) => x.inBudget !== true);
+        const out = interleave(inB, limit);
+        if (out.length < limit) out.push(...rest.slice(0, limit - out.length));
+        return out;
       }
-      return mix;
+      return interleave(cands, limit);
     }
     return cands.slice(0, limit);
   }
@@ -17871,6 +18081,7 @@ a { color: inherit; text-decoration: none; }
       WIZ.start = S.date || d1;
       WIZ.end = addDays(WIZ.start, S.nights || 3);
       WIZ.pax = S.pax || 2;
+      if (S.wizBudget > 0 && !WIZ.budgetPerPax) WIZ.budgetPerPax = S.wizBudget;
     }
     WIZ.step = step;
     if (step === 'result' && !(S.wizResult && S.wizResult.length)) WIZ.step = 'where';
@@ -17882,6 +18093,8 @@ a { color: inherit; text-decoration: none; }
   }
 
   function closeOnboard() {
+    _wizHydrateGen++;
+    _wizCanHydrate = false;
     const ov = $('#onboardOverlay');
     if (!ov) return;
     ov.classList.remove('open');
@@ -17907,9 +18120,9 @@ a { color: inherit; text-decoration: none; }
     if (WIZ.step === 'gate') {
       shell.innerHTML = `
         <div class="ob-gate-center">
-          <span class="ob-logo-pill">✈️ 여행 길잡이 <span class="badge brand" style="font-size:9.5px;">v6.1</span></span>
+          <span class="ob-logo-pill">✈️ 여행 길잡이 <span class="badge brand" style="font-size:9.5px;">v6.2</span></span>
           <h1 class="ob-h1">이번 여행,<br>어떻게 시작할까요?</h1>
-          <p class="ob-sub">질문 5개만 톡톡 고르면 예산·일정·테마에 딱 맞는 <strong>AI PICK TOP 3</strong>와 <strong>TOP 5</strong>를 바로 조합해 드립니다.</p>
+          <p class="ob-sub">질문 5개만 톡톡 고르면 일정·가용 예산·테마에 딱 맞는 <strong>AI PICK TOP 3</strong>와 <strong>TOP 5</strong>를 바로 조합해 드립니다.</p>
           <div class="ob-stack" style="margin-top:8px;">
             <button class="ob-choice primary" id="obStartWiz" type="button">
               <span class="ob-choice-ico">🧭</span>
@@ -17964,7 +18177,7 @@ a { color: inherit; text-decoration: none; }
           </div>
         ` : ''}
         <div class="ob-foot">
-          <button class="btn primary full" id="obNext" type="button" style="min-height:46px;font-size:14.5px;">다음 (일정 선택) →</button>
+          <button class="btn primary full" id="obNext" type="button" style="min-height:46px;font-size:14.5px;">다음 (일정·예산) →</button>
         </div>
       `;
       $('#obBack').onclick = () => { WIZ.step = 'gate'; renderOnboard(); };
@@ -17983,10 +18196,16 @@ a { color: inherit; text-decoration: none; }
 
     if (WIZ.step === 'dates') {
       const n = wizGetNights();
+      const pax = WIZ.pax || 2;
+      const cap = Number(WIZ.budgetPerPax) > 0 ? Math.round(Number(WIZ.budgetPerPax)) : 0;
+      const isTotMode = WIZ.budgetMode === 'total' && pax > 1;
+      const presets = wizBudgetPresetsMan();
+      const inpValMan = cap > 0 ? Math.round((isTotMode ? cap * pax : cap) / 10000) : '';
+      const hint = fmtWizBudgetHint(cap);
       shell.innerHTML = `
         ${topBar('where', '2 / 5')}
-        <h1 class="ob-h1">2. 언제부터 언제까지?</h1>
-        <p class="ob-sub" style="margin:6px 0 16px;">출발일과 귀국일을 고르면 <strong>N박 N+1일</strong>이 자동으로 계산돼요.</p>
+        <h1 class="ob-h1">2. 일정과 가용 예산은?</h1>
+        <p class="ob-sub" style="margin:6px 0 14px;">날짜·인원과 대략적인 예산을 알려주면 <strong>예산 안의 최적 여행지</strong>를 먼저 골라줘요.</p>
         <div class="card" style="display:flex;flex-direction:column;gap:12px;">
           <div class="form-grid">
             <div class="field">
@@ -17998,20 +18217,56 @@ a { color: inherit; text-decoration: none; }
               <input class="input" id="obEnd" type="date" min="${esc(addDays(WIZ.start, 1))}" value="${esc(WIZ.end)}">
             </div>
           </div>
-          <div style="padding:9px 12px;border-radius:11px;background:var(--brand-soft);color:var(--brand-ink);font-size:13px;font-weight:900;text-align:center;">
+          <div style="padding:8px 12px;border-radius:11px;background:var(--brand-soft);color:var(--brand-ink);font-size:12.8px;font-weight:900;text-align:center;">
             🗓️ ${fmtDateDot(WIZ.start)} ~ ${fmtDateDot(WIZ.end)} · ${n}박 ${n + 1}일
           </div>
           <div class="field">
             <label>함께 가는 인원</label>
             <select class="select" id="obPax">
-              ${[1, 2, 3, 4, 5, 6].map((p) => `<option value="${p}" ${WIZ.pax === p ? 'selected' : ''}>성인 ${p}명</option>`).join('')}
+              ${[1, 2, 3, 4, 5, 6].map((p) => `<option value="${p}" ${pax === p ? 'selected' : ''}>성인 ${p}명</option>`).join('')}
             </select>
+          </div>
+          <div style="border-top:1px solid var(--line);padding-top:11px;display:flex;flex-direction:column;gap:8px;">
+            <div class="ob-budget-head">
+              <label for="obBudgetInp" style="font-size:12.2px;font-weight:800;color:var(--ink-2);">💰 가용 예산액 <span style="font-weight:600;color:var(--muted);font-size:11px;">(선택 · 전체 일정)</span></label>
+              ${pax > 1 ? `
+                <div class="ob-budget-seg" role="group" aria-label="예산 기준">
+                  <button type="button" data-wbmode="pax" class="${!isTotMode ? 'active' : ''}">1인 기준</button>
+                  <button type="button" data-wbmode="total" class="${isTotMode ? 'active' : ''}">전체 ${pax}명</button>
+                </div>
+              ` : '<span style="font-size:10.8px;color:var(--muted);font-weight:700;">1인 기준</span>'}
+            </div>
+            <div class="ob-budget-chips">
+              <button class="chip ${cap === 0 ? 'brand active' : ''}" type="button" data-wbudget="0" style="font-size:11.2px;padding:5px 9px;">상관없음</button>
+              ${presets.map((m) => {
+                const disp = isTotMode ? m * pax : m;
+                const active = cap > 0 && Math.abs(cap - m * 10000) < 5000;
+                return `<button class="chip ${active ? 'brand active' : ''}" type="button" data-wbudget="${m}" style="font-size:11.2px;padding:5px 9px;">~${disp}만</button>`;
+              }).join('')}
+            </div>
+            <div class="ob-budget-inp-row">
+              <input class="input" id="obBudgetInp" type="number" inputmode="numeric" min="0" max="5000" step="5" placeholder="${isTotMode ? `직접 입력 (예: ${(WIZ.scope === 'dom' ? 30 : 80) * pax})` : `직접 입력 (예: ${WIZ.scope === 'dom' ? 30 : 80})`}" value="${inpValMan}">
+              <span class="ob-budget-unit">만원 (${isTotMode ? `${pax}명 합계` : '1인'})</span>
+            </div>
+            <div class="ob-budget-hint ${hint.cls}" id="obBudgetHint">${hint.html}</div>
           </div>
         </div>
         <div class="ob-foot">
-          <button class="btn primary full" id="obNext" type="button" style="min-height:46px;font-size:14.5px;">다음 (지갑 두께) →</button>
+          <button class="btn primary full" id="obNext" type="button" style="min-height:46px;font-size:14.5px;">다음 (여행 스타일) →</button>
         </div>
       `;
+      const syncHintAndChips = () => {
+        const curCap = Number(WIZ.budgetPerPax) > 0 ? Math.round(Number(WIZ.budgetPerPax)) : 0;
+        const h = fmtWizBudgetHint(curCap);
+        const hEl = $('#obBudgetHint');
+        if (hEl) { hEl.className = `ob-budget-hint ${h.cls}`.trim(); hEl.innerHTML = h.html; }
+        shell.querySelectorAll('[data-wbudget]').forEach((b) => {
+          const m = Number(b.dataset.wbudget) || 0;
+          const act = m === 0 ? curCap === 0 : (curCap > 0 && Math.abs(curCap - m * 10000) < 5000);
+          b.classList.toggle('brand', act);
+          b.classList.toggle('active', act);
+        });
+      };
       $('#obBack').onclick = () => { WIZ.step = 'where'; renderOnboard(); };
       $('#obSkip').onclick = () => closeOnboard();
       $('#obStart').onchange = (e) => {
@@ -18028,16 +18283,53 @@ a { color: inherit; text-decoration: none; }
         WIZ.end = addDays(WIZ.start, calcNights(WIZ.start, en, 1, 10));
         renderOnboard();
       };
-      $('#obPax').onchange = (e) => { WIZ.pax = Number(e.target.value) || 2; };
+      $('#obPax').onchange = (e) => {
+        const prevPax = WIZ.pax || 2;
+        const prevTot = (WIZ.budgetPerPax || 0) * prevPax;
+        WIZ.pax = Number(e.target.value) || 2;
+        if (WIZ.pax === 1) WIZ.budgetMode = 'pax';
+        else if (WIZ.budgetMode === 'total' && prevTot > 0) {
+          WIZ.budgetPerPax = Math.max(10000, Math.round(prevTot / WIZ.pax / 10000) * 10000);
+        }
+        renderOnboard();
+      };
+      shell.querySelectorAll('[data-wbmode]').forEach((b) => {
+        b.onclick = () => { WIZ.budgetMode = b.dataset.wbmode === 'total' ? 'total' : 'pax'; renderOnboard(); };
+      });
+      shell.querySelectorAll('[data-wbudget]').forEach((b) => {
+        b.onclick = () => {
+          const m = Number(b.dataset.wbudget) || 0;
+          WIZ.budgetPerPax = m > 0 ? m * 10000 : 0;
+          const inp = $('#obBudgetInp');
+          if (inp) inp.value = m > 0 ? String(isTotMode ? m * pax : m) : '';
+          syncHintAndChips();
+        };
+      });
+      const bInp = $('#obBudgetInp');
+      if (bInp) {
+        bInp.oninput = (e) => {
+          const raw = Number(String(e.target.value || '').trim());
+          if (!Number.isFinite(raw) || raw <= 0) {
+            WIZ.budgetPerPax = 0;
+          } else {
+            const man = Math.min(5000, Math.round(raw));
+            WIZ.budgetPerPax = isTotMode ? Math.max(10000, Math.round((man * 10000) / pax)) : man * 10000;
+          }
+          syncHintAndChips();
+        };
+      }
       $('#obNext').onclick = () => { WIZ.step = 'wallet'; renderOnboard(); };
       return;
     }
 
     if (WIZ.step === 'wallet') {
+      const wCap = Number(WIZ.budgetPerPax) > 0 ? Math.round(Number(WIZ.budgetPerPax)) : 0;
+      const wPax = WIZ.pax || 2;
       shell.innerHTML = `
         ${topBar('dates', '3 / 5')}
         <h1 class="ob-h1">3. 너의 지갑 두께는?</h1>
-        <p class="ob-sub" style="margin:6px 0 16px;">솔직하게 골라줘요. 숙소 등급과 식비 수준·땡처리 비중까지 맞춰줄게요.</p>
+        <p class="ob-sub" style="margin:6px 0 12px;">솔직하게 골라줘요. 숙소 등급과 식비 수준·땡처리 비중까지 맞춰줄게요.</p>
+        ${wCap > 0 ? `<div class="ob-budget-pill"><span>💰 설정 예산: 1인 ${fmtMan(wCap)}${wPax > 1 ? ` (${wPax}명 총 ${fmtMan(wCap * wPax)})` : ''}</span><button class="mini-btn" id="obEditBudget" type="button" style="font-size:10.5px;">수정</button></div>` : ''}
         <div class="ob-stack">
           ${[
             { k: 'save', i: '🪙', t: '빈털털 (초가성비)', d: '최저가 숙소 · 절약 식비 · 땡처리 항공권 우선 탐색' },
@@ -18055,6 +18347,7 @@ a { color: inherit; text-decoration: none; }
         </div>
       `;
       $('#obBack').onclick = () => { WIZ.step = 'dates'; renderOnboard(); };
+      if ($('#obEditBudget')) $('#obEditBudget').onclick = () => { WIZ.step = 'dates'; renderOnboard(); };
       $('#obSkip').onclick = () => closeOnboard();
       shell.querySelectorAll('[data-wwallet]').forEach((b) => { b.onclick = () => { WIZ.wallet = b.dataset.wwallet; renderOnboard(); }; });
       $('#obNext').onclick = () => { WIZ.step = 'hasPlan'; renderOnboard(); };
@@ -18211,12 +18504,9 @@ a { color: inherit; text-decoration: none; }
       shell.querySelectorAll('[data-wtheme]').forEach((b) => { b.onclick = () => { WIZ.theme = b.dataset.wtheme; renderOnboard(); }; });
       $('#obFinish').onclick = () => {
         wizApplyPrefsToState();
-        const top5 = computeWizTop5(5);
-        S.wizResult = top5.map((x) => ({
-          tp: x.tp, id: x.id, name: x.name, sub: x.sub, flag: x.flag,
-          price: x.price, score: x.score, reasons: x.reasons, line: x.line,
-          isWorld: !!x.isWorld, worldObj: x.worldObj || null, tt: x.tt || null,
-        }));
+        _wizHydratedKey = '';
+        _wizCanHydrate = true;
+        saveWizResultFromTop5(computeWizTop5(5));
         persist();
         WIZ.step = 'result';
         renderOnboard();
@@ -18226,14 +18516,40 @@ a { color: inherit; text-decoration: none; }
 
     const top5 = S.wizResult || [];
     const n = wizGetNights();
+    const resCap = Number(WIZ.budgetPerPax || S.wizBudget) > 0 ? Math.round(Number(WIZ.budgetPerPax || S.wizBudget)) : 0;
+    const anyInB = resCap > 0 && top5.some((r) => r.inBudget === true);
+    const hasPendingLive = _wizCanHydrate && top5.some((r) => !r.isWorld && r.needsLiveMedian);
+    const resWinMd = fmtWinMd(WIZ.start, WIZ.end);
     shell.innerHTML = `
       ${topBar('theme', '✦ AI 맞춤 추천 결과')}
       <h1 class="ob-h1" style="font-size:22px;">당신을 위한 <span style="color:#f59e0b;">AI PICK</span> TOP 5</h1>
-      <p class="ob-sub" style="margin:4px 0 14px;font-size:12px;">${fmtDateDot(WIZ.start)} ~ ${fmtDateDot(WIZ.end)} (${n}박 ${n + 1}일 · ${WIZ.pax}명) · 1~3위는 홈 화면에도 고정됩니다.</p>
+      <p class="ob-sub" style="margin:4px 0 12px;font-size:12px;">${fmtDateDot(WIZ.start)} ~ ${fmtDateDot(WIZ.end)} (${n}박 ${n + 1}일 · ${WIZ.pax}명${resCap > 0 ? ` · <strong>1인 예산 ${fmtMan(resCap)}</strong>` : ''}) · 1~3위는 홈 화면에도 고정됩니다.</p>
+      ${resCap > 0 && !anyInB && top5.some((r) => r.price > 0) ? `
+        <div class="ob-budget-hint warn" style="margin-bottom:10px;">
+          <div style="font-weight:800;margin-bottom:6px;">💡 설정 예산(1인 ${fmtMan(resCap)}) 내 추천지가 없어 가장 가까운 최저가 순으로 보여드려요.</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="mini-btn" id="obResEditBudget" type="button">예산 수정</button>
+            ${WIZ.scope === 'ovs' ? `<button class="mini-btn" id="obResAddDom" type="button">국내 포함해서 다시 보기</button>` : ''}
+          </div>
+        </div>
+      ` : ''}
+      ${hasPendingLive ? `<div id="obLiveHint" style="font-size:11px;color:var(--muted);font-weight:700;margin-bottom:8px;">⏳ 선택일(${esc(resWinMd)}) 숙소 중앙값을 실시간 확인 중입니다…</div>` : ''}
       <div class="ob-stack">
         ${top5.map((r, i) => {
           const isTop3 = i < 3;
           const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}위`;
+          const bBadge = r.budgetStatus === 'ok'
+            ? `<span class="badge good" style="font-size:9.8px;">✓ ${esc(r.budgetLabel)}</span>`
+            : r.budgetStatus === 'near'
+            ? `<span class="badge gold" style="font-size:9.8px;">▲ ${esc(r.budgetLabel)}</span>`
+            : r.budgetStatus === 'over'
+            ? `<span class="badge bad" style="font-size:9.8px;">▲ ${esc(r.budgetLabel)}</span>`
+            : r.budgetStatus === 'world'
+            ? `<span class="badge" style="font-size:9.8px;">가격 미확정</span>`
+            : '';
+          const pxSub = r.price > 0
+            ? `1인·${n}박 (${r.isExactDate ? (r.winMd || resWinMd) : `${r.sampleWinMd || '표본'} 참고`})`
+            : '실시간 · 가이드 완비';
           return `
             <div class="ob-res-card ${isTop3 ? `rank-${i + 1}` : ''}">
               <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
@@ -18246,12 +18562,13 @@ a { color: inherit; text-decoration: none; }
                   <div style="font-size:${isTop3 ? 17 : 15}px;font-weight:900;line-height:1.25;">${esc(r.flag)} ${esc(r.name)} <small style="font-size:11.5px;color:var(--muted);font-weight:700;">${esc(r.sub)}</small></div>
                 </div>
                 <div style="text-align:right;flex:none;">
-                  <div style="font-size:${isTop3 ? 16 : 14}px;font-weight:900;color:${isTop3 ? '#f59e0b' : 'var(--brand)'};">${r.price > 0 ? fmtWon(r.price) : '실시간 조회'}</div>
-                  <div style="font-size:9.5px;color:var(--muted);">${r.price > 0 ? `1인·${n}박 참고 (표본·추정)` : '실시간 · 가이드 완비'}</div>
+                  <div style="font-size:${isTop3 ? 16 : 14}px;font-weight:900;color:${r.budgetStatus === 'over' ? 'var(--muted)' : (isTop3 ? '#f59e0b' : 'var(--brand)')};">${r.price > 0 ? `${r.isExactDate ? '' : '참고 '}${fmtWon(r.price)}` : '실시간 조회'}</div>
+                  <div style="font-size:9.5px;color:var(--muted);">${esc(pxSub)}</div>
                 </div>
               </div>
               <div style="font-size:12px;color:var(--ink-2);line-height:1.4;">“${esc(r.line)}”</div>
               <div class="meta-row">
+                ${bBadge}
                 ${(r.reasons || []).map((rs) => `<span class="badge good" style="font-size:9.8px;">✓ ${esc(rs)}</span>`).join('')}
               </div>
               <div style="display:flex;gap:6px;margin-top:2px;">
@@ -18270,6 +18587,18 @@ a { color: inherit; text-decoration: none; }
       </div>
     `;
     hydrateWeatherSlots(shell);
+    if (hasPendingLive) hydrateWizResults();
+    if ($('#obResEditBudget')) $('#obResEditBudget').onclick = () => { WIZ.step = 'dates'; renderOnboard(); };
+    if ($('#obResAddDom')) $('#obResAddDom').onclick = () => {
+      WIZ.scope = 'both';
+      WIZ.regions = [];
+      wizApplyPrefsToState();
+      _wizHydratedKey = '';
+      _wizCanHydrate = true;
+      saveWizResultFromTop5(computeWizTop5(5));
+      persist();
+      renderOnboard();
+    };
     $('#obBack').onclick = () => { WIZ.step = 'theme'; renderOnboard(); };
     $('#obSkip').onclick = () => { closeOnboard(); renderAll(); };
     $('#obRedo').onclick = () => { WIZ.step = 'where'; renderOnboard(); };
