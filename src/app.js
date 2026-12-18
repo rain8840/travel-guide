@@ -7121,8 +7121,10 @@
     const optEval = evaluateHotelOptions();
     const arbHits = optEval.filter((x) => x.isArbitrage).length;
     const proStrip = `
-      <div class="pro-tool-strip pro-grid-4" aria-label="핵심 스마트 도구">
+      <div class="pro-tool-strip pro-grid-6" aria-label="핵심 스마트 도구">
         <button type="button" class="pro-pill is-ppp" id="btnOpenTravelPpp">🥊 같은돈 계급</button>
+        <button type="button" class="pro-pill" id="btnOpenValMatrix">📊 날씨×가격</button>
+        <button type="button" class="pro-pill" id="btnOpenTravelDna">🧬 내 DNA</button>
         <button type="button" class="pro-pill" id="btnOpenLeaveScanner">📅 연차·절약</button>
         <button type="button" class="pro-pill ${arbHits ? 'is-arb' : ''}" id="btnOpenQuantModal">📈 매수·옵션${arbHits ? ` <b>💰${arbHits}</b>` : (optEval.length ? ` <b>${optEval.length}</b>` : '')}</button>
         <button type="button" class="pro-pill is-sos" id="btnOpenSosBox">🛡️ 3초 비상</button>
@@ -8898,6 +8900,9 @@
             ${foodTiers.map((ft) => `<button class="chip brand ${bd.foodTier === ft.k ? 'active' : ''}" data-planfood="${ft.k}" type="button" style="font-size:10.5px;padding:4px 9px;">${ft.l}</button>`).join('')}
           </div>
         </div>
+        <div style="margin-top:7px;">
+          <button type="button" class="mini-btn" id="btnOpenRebalance" style="width:100%;padding:6px 8px;font-size:10.8px;font-weight:800;">🔒 총예산 고정 · 숙소/미식 포트폴리오 리밸런싱</button>
+        </div>
         <div style="font-size:10px;color:var(--muted);margin-top:6px;">
           ※ ${pax > 1 ? `1인 기준(${pax}명 N분의 1, 반올림 ±1원 차) · ` : ''}${meta && meta.tp === 'dom' ? (meta.id === '제주' ? '제주 왕복 항공권·유류·입장료·쇼핑 별도' : '왕복 KTX/주유·입장료·쇼핑 별도') : (bd.flight === 0 ? '왕복 항공권 미수집(별도)·쇼핑·입장료·여행자보험 별도' : '쇼핑·입장료·여행자보험 별도')} · 식비는 추정 참고치입니다.
         </div>
@@ -8973,6 +8978,7 @@
             <button type="button" class="mini-btn" data-domino="${S.activePlanDay}:30">+30분</button>
             <button type="button" class="mini-btn" data-domino="${S.activePlanDay}:60">+1시간</button>
             <button type="button" class="mini-btn" data-domino="${S.activePlanDay}:-30">-30분</button>
+            <button type="button" class="mini-btn" id="btnOpenFieldRescue" style="color:#f43f5e;font-weight:800;">🆘 1초 대안</button>
             ${S.plan && S.plan.dominoBackup ? `<button type="button" class="mini-btn" id="btnUndoDomino" style="color:var(--brand);font-weight:800;">↩ 원복</button>` : ''}
           </div>
         </div>
@@ -9532,7 +9538,7 @@
       </div>
       <div class="card" style="display:flex;flex-direction:column;gap:8px;font-size:12px;line-height:1.5;color:var(--ink-2);">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v7.6</span></div>
+          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v7.7</span></div>
           <button class="mini-btn" id="btnForceReload" type="button">🔄 최신 버전 새로고침</button>
         </div>
         <div style="font-size:11.3px;color:var(--muted);">
@@ -11938,6 +11944,10 @@
     if ($('#btnOpenReversePaste')) $('#btnOpenReversePaste').onclick = () => openReversePasteModal();
     if ($('#btnPlanReversePaste')) $('#btnPlanReversePaste').onclick = () => openReversePasteModal();
     if ($('#btnOpenTravelPpp')) $('#btnOpenTravelPpp').onclick = () => openTravelPppModal();
+    if ($('#btnOpenValMatrix')) $('#btnOpenValMatrix').onclick = () => openValuationMatrixModal();
+    if ($('#btnOpenTravelDna')) $('#btnOpenTravelDna').onclick = () => openTravelDnaModal();
+    if ($('#btnOpenRebalance')) $('#btnOpenRebalance').onclick = () => openBudgetRebalanceModal();
+    if ($('#btnOpenFieldRescue')) $('#btnOpenFieldRescue').onclick = () => openFieldRescueModal(S.plan, S.activePlanDay);
     if ($('#btnPlanRedPen')) $('#btnPlanRedPen').onclick = () => openRedPenAuditModal();
     main.querySelectorAll('[data-domino]').forEach((b) => {
       b.onclick = () => {
@@ -17016,6 +17026,7 @@
               <div class="now-next-acts">
                 <button type="button" class="btn sm primary" data-now-done="${esc(nextIt.id)}">✓ 완료 체크</button>
                 <button type="button" class="btn sm soft" data-now-taxi="${esc(nextIt.id)}">🚕 택시 카드</button>
+                <button type="button" class="btn sm" data-now-rescue style="border-color:rgba(244,63,94,.45);color:#f43f5e;">🆘 1초 대안</button>
                 ${nextIt.mapUrl ? `<a class="btn sm" href="${esc(nextIt.mapUrl)}" target="_blank" rel="noopener">🗺 길찾기</a>` : ''}
                 ${!isDom && ovsInfo && TICKET_GUIDE[ovsInfo.cc] ? `<button type="button" class="btn sm" data-now-ticket="${esc(ovsInfo.cc)}">🎫 발권</button>` : ''}
                 ${!isDom ? `<button type="button" class="btn sm" data-now-arrival>🛂 입국카드</button>` : ''}
@@ -17108,6 +17119,9 @@
       });
       $('#modalBody').querySelectorAll('[data-now-arrival]').forEach((b) => {
         b.onclick = () => openArrivalCardModal(meta.id || '', d1, Math.max(days - 1, 1));
+      });
+      $('#modalBody').querySelectorAll('[data-now-rescue]').forEach((b) => {
+        b.onclick = () => openFieldRescueModal(plan, curDay);
       });
       $('#modalBody').querySelectorAll('[data-now-domino]').forEach((b) => {
         b.onclick = () => {
@@ -19231,6 +19245,611 @@
 
     openModal('🔴 일정표 빨간펜 심사관', renderBody());
     bind();
+  }
+
+  /* =========================================================================
+     13.11 v7.7 3RD-GEN ENGINES
+           (1) Budget-Lock Portfolio Rebalancer (Zero-Sum Constraint Solver)
+           (2) 30-Second Field Rescue (GPS / Current-Item Panic Plan B)
+           (3) 6-Month x 13-City Weather x Price Valuation Quadrant (SVG)
+           (4) Zero-Survey Travel DNA Auto-Profiler & 1-Click Clone Builder
+     ========================================================================= */
+
+  // --- (1) Budget-Lock Portfolio Rebalancer ---
+  function computeBudgetRebalanceOptions(plan, lockPerPax, upgradeKind = 'stay') {
+    const bd = computePlanBudget(plan);
+    const meta = plan?.meta || {};
+    const pax = Math.max(bd.pax || S.pax || 2, 1);
+    const nights = Math.max((plan?.days || 4) - 1, 1);
+    const days = nights + 1;
+    const tp = meta.tp || 'ovs';
+    const id = meta.id || 'OSA';
+    const curPP = bd.perPax || 0;
+    const stayPP = Math.round((bd.stay || 0) / pax);
+    const foodPP = Math.round((bd.foodEst || 0) / pax);
+
+    // Estimate upgrade delta (1-person)
+    const upgradeDeltaPP = upgradeKind === 'stay'
+      ? Math.max(80000, Math.round(Math.max(stayPP, 180000) * 0.55 / 10000) * 10000)
+      : Math.max(50000, (getFoodPerPaxDay(tp, id, 'rich') - getFoodPerPaxDay(tp, id, bd.foodTier)) * days);
+    const targetRawPP = curPP + upgradeDeltaPP;
+    const needCutPP = Math.max(0, targetRawPP - lockPerPax);
+
+    const tco = computeTrueReceipt({ tp, id, d1: meta.date || S.date, nights, days, pax, flight: bd.flight, stay: bd.stay, transit: bd.transit, foodEst: bd.foodEst, other: bd.other });
+    const bagSave = tp === 'ovs' && !S.tcoOpts?.carryOnOnly ? (['DAD', 'BKK', 'CEB', 'SIN'].includes(id) ? 90000 : 70000) : 0;
+    const cardSave = tp === 'ovs' && !S.tcoOpts?.travelCard ? Math.round(Math.max(120000, foodPP + Math.round((bd.transit || 0) / pax)) * 0.025) : 0;
+    const saveFoodDelta = Math.max(0, foodPP - getFoodPerPaxDay(tp, id, 'save') * days);
+    const arb = tp === 'ovs' ? computeLocationArbitrage(id, nights, pax, meta.date || S.date) : null;
+    const arbSavePP = (arb && arb.picks[0]) ? Math.round(arb.picks[0].savedTotal / pax) : Math.round(stayPP * 0.28);
+
+    const plans = [];
+
+    // Portfolio A: Hybrid Luxury Split (Last 1 night luxury + earlier value stays)
+    if (nights >= 2 && upgradeKind === 'stay') {
+      const hybridSavePP = Math.round(upgradeDeltaPP * ((nights - 1) / nights));
+      const extraCut = Math.max(0, needCutPP - hybridSavePP);
+      const useBag = extraCut > 0 && bagSave > 0;
+      const finalPP = targetRawPP - hybridSavePP - (useBag ? bagSave : 0);
+      plans.push({
+        key: 'hybrid_split',
+        ico: '🏨',
+        title: `마지막 1박만 호캉스 + 앞 ${nights - 1}박 가성비 분할`,
+        desc: `전 일정 고급 숙소 대신 마지막 1박에만 집중 투자${useBag ? ' + 기내수하물만 절약' : ''}. 호캉스 만족도는 챙기고 총예산은 사수합니다.`,
+        cutPP: hybridSavePP + (useBag ? bagSave : 0),
+        finalPP,
+        fitsLock: finalPP <= lockPerPax,
+        actions: { splitStay: true, carryOn: useBag, foodTier: null },
+      });
+    }
+
+    // Portfolio B: Food Trade-off + TCO Levers (Keep upgraded stay, shift food to local save + carry-on/travel card)
+    {
+      const levers = [];
+      let cut = 0;
+      if (upgradeKind === 'stay' && saveFoodDelta > 0) { cut += saveFoodDelta; levers.push(`식비 ‘절약 로컬’ 전환(-${fmtMan(saveFoodDelta)})`); }
+      if (bagSave > 0) { cut += bagSave; levers.push(`기내수하물만(-${fmtMan(bagSave)})`); }
+      if (cardSave > 0) { cut += cardSave; levers.push(`트래블카드 0%(-${fmtWon(cardSave)})`); }
+      if (!levers.length) { cut += Math.round(upgradeDeltaPP * 0.6); levers.push('숙소 등급 중간 조정'); }
+      const finalPP = Math.max(0, targetRawPP - cut);
+      plans.push({
+        key: 'food_tco_trade',
+        ico: '⚖️',
+        title: upgradeKind === 'stay' ? '숙소 올인 + 로컬 식비·수하물 절약' : '미식 올인 + 1정거장 숙소·수하물 절약',
+        desc: levers.join(' + '),
+        cutPP: cut,
+        finalPP,
+        fitsLock: finalPP <= lockPerPax,
+        actions: { splitStay: false, carryOn: bagSave > 0, travelCard: cardSave > 0, foodTier: upgradeKind === 'stay' ? 'save' : 'rich' },
+      });
+    }
+
+    // Portfolio C: 1-Stop Location Arbitrage + Split/Food Balance
+    {
+      const cut = arbSavePP + (cardSave > 0 ? cardSave : 0) + (upgradeKind === 'food' && bagSave > 0 ? bagSave : 0);
+      const finalPP = Math.max(0, targetRawPP - cut);
+      plans.push({
+        key: 'location_arb',
+        ico: '📍',
+        title: arb && arb.picks[0] ? `1정거장 옆 동급 숙소(${arb.picks[0].raw.name.slice(0, 16)})로 리밸런싱` : '권역 1정거장 외곽 동급 숙소로 리밸런싱',
+        desc: `핵심 1열 프리미엄만 빼서 1인 약 ${fmtMan(arbSavePP)}원 확보 → 확보한 예산으로 ${upgradeKind === 'stay' ? '객실 등급 유지' : '여유 미식 풀코스'} 달성.`,
+        cutPP: cut,
+        finalPP,
+        fitsLock: finalPP <= lockPerPax,
+        actions: { openArb: tp === 'ovs', travelCard: cardSave > 0, foodTier: upgradeKind === 'food' ? 'rich' : null },
+      });
+    }
+
+    return { curPP, upgradeDeltaPP, targetRawPP, lockPerPax, needCutPP, plans, tp, id, nights };
+  }
+
+  function openBudgetRebalanceModal() {
+    if (!S.plan || !Array.isArray(S.plan.items) || !S.plan.items.length) {
+      showToast('먼저 일정을 1개 만들어 두면 총예산 리밸런싱을 바로 쓸 수 있어요!');
+      return;
+    }
+    const bd0 = computePlanBudget(S.plan);
+    let lockPerPax = Math.max(200000, Math.round((bd0.perPax || 800000) / 10000) * 10000);
+    let upgradeKind = 'stay';
+
+    const renderBody = () => {
+      const r = computeBudgetRebalanceOptions(S.plan, lockPerPax, upgradeKind);
+      return `
+        <div class="reb-wrap">
+          <div class="reb-lock-box">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;">
+              <span style="font-size:11.5px;font-weight:800;color:var(--muted);">🔒 1인 총예산 자물쇠 (절대 상한)</span>
+              <strong style="font-size:18px;font-weight:900;color:var(--brand);">${fmtWon(lockPerPax)}</strong>
+            </div>
+            <input type="range" id="rebLockSlider" min="${Math.max(150000, Math.round(lockPerPax * 0.5 / 50000) * 50000)}" max="${Math.max(1500000, Math.round(lockPerPax * 1.6 / 50000) * 50000)}" step="50000" value="${lockPerPax}" style="width:100%;accent-color:var(--brand);margin:6px 0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px;">
+              <span style="font-size:10.5px;color:var(--muted);">올리고 싶은 항목:</span>
+              <div class="chip-strip">
+                <button type="button" class="chip brand ${upgradeKind === 'stay' ? 'active' : ''}" data-reb-kind="stay" style="font-size:11px;padding:4px 9px;">💎 숙소 업그레이드 (+${fmtMan(r.upgradeDeltaPP)})</button>
+                <button type="button" class="chip brand ${upgradeKind === 'food' ? 'active' : ''}" data-reb-kind="food" style="font-size:11px;padding:4px 9px;">🍽 여유 미식 (+${fmtMan(r.upgradeDeltaPP)})</button>
+              </div>
+            </div>
+            <div style="font-size:10.5px;color:var(--ink-2);margin-top:6px;">
+              그냥 올리면 <strong>${fmtWon(r.targetRawPP)}</strong> (${r.needCutPP > 0 ? `<b style="color:#f43f5e;">+${fmtWon(r.needCutPP)} 초과!</b>` : '<b style="color:#10b981;">한도 이내</b>'})
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
+            ${r.plans.map((p, idx) => `
+              <div class="reb-card ${p.fitsLock ? 'is-fit' : ''}">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">
+                  <strong style="font-size:12.5px;line-height:1.3;">${p.ico} ${esc(p.title)}</strong>
+                  <span class="badge ${p.fitsLock ? 'good' : 'warn'}" style="font-size:9.8px;flex:none;">${p.fitsLock ? '🔒 한도 준수' : '근접'}</span>
+                </div>
+                <div style="font-size:11px;color:var(--muted);margin-top:3px;line-height:1.4;">${esc(p.desc)}</div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:7px;">
+                  <span style="font-size:11.5px;font-weight:900;color:${p.fitsLock ? '#10b981' : 'var(--ink)'};">리밸런싱 후 1인 ${fmtWon(p.finalPP)} <small style="font-weight:700;color:var(--muted);">(-${fmtMan(p.cutPP)})</small></span>
+                  <button type="button" class="btn sm primary" data-reb-apply="${idx}" style="font-size:10.5px;padding:4px 9px;">✨ 1초 적용</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    };
+
+    const bind = () => {
+      const sl = $('#rebLockSlider');
+      if (sl) sl.oninput = () => { lockPerPax = Number(sl.value); $('#modalBody').innerHTML = renderBody(); bind(); };
+      $('#modalBody').querySelectorAll('[data-reb-kind]').forEach((b) => {
+        b.onclick = () => { upgradeKind = b.dataset.rebKind; $('#modalBody').innerHTML = renderBody(); bind(); };
+      });
+      $('#modalBody').querySelectorAll('[data-reb-apply]').forEach((b) => {
+        b.onclick = () => {
+          const r = computeBudgetRebalanceOptions(S.plan, lockPerPax, upgradeKind);
+          const p = r.plans[Number(b.dataset.rebApply)];
+          if (!p) return;
+          const act = p.actions || {};
+          if (act.carryOn) S.tcoOpts.carryOnOnly = true;
+          if (act.travelCard) S.tcoOpts.travelCard = true;
+          if (act.foodTier && S.plan.meta) {
+            S.planFoodTier = act.foodTier;
+            applyFoodTierToPlan(S.plan, act.foodTier);
+          }
+          if (act.splitStay && S.plan.meta && (S.plan.meta.nights || 0) >= 2) {
+            const m = S.plan.meta;
+            const prevId = S.activePlanId || S.plan.id;
+            generateSmartItinerary({ tp: m.tp, id: m.id, date: m.date || S.date, nights: m.nights, pax: m.pax || S.pax, style: 'luxury', stayMode: 'split', pace: m.pace || 'normal', splitN1: Math.max(1, m.nights - 1), ttang: m.ttang || null });
+            applyFoodTierToPlan(S.plan, S.planFoodTier || 'normal');
+            upsertSavedPlan(S.plan, { setActive: true, idOverride: prevId || undefined });
+          } else {
+            syncActivePlanToSaved();
+          }
+          persist();
+          closeModal();
+          renderMain();
+          if (act.openArb && S.plan.meta?.tp === 'ovs') {
+            openQuantSignalModal(S.plan.meta.id, 'signal');
+          }
+          showToast(`🔒 '${p.title}' 리밸런싱을 일정·영수증에 즉시 반영했습니다!`);
+        };
+      });
+    };
+
+    openModal('🔒 총예산 자물쇠 · 포트폴리오 리밸런싱', renderBody());
+    bind();
+  }
+
+  // --- (2) 30-Second Field Rescue (GPS / Current-Item Panic Plan B) ---
+  function findFieldRescuePicks(plan, dayNum, anchorPt, anchorLabel) {
+    const meta = plan?.meta || {};
+    const tp = meta.tp || S.scope || 'ovs';
+    const id = meta.id || (tp === 'ovs' ? 'OSA' : '제주');
+    const isDom = tp === 'dom';
+    const cityHint = isDom ? id : (CLIMATE[id]?.name || id);
+    const usedNames = new Set((plan?.items || []).map((x) => cleanPlanPlaceName(x.name || '').toLowerCase()));
+    const isUsed = (nm) => {
+      const low = cleanPlanPlaceName(nm || '').toLowerCase();
+      if (!low) return true;
+      for (const u of usedNames) {
+        if (u && (u.includes(low.slice(0, 6)) || low.includes(u.slice(0, 6)))) return true;
+      }
+      return false;
+    };
+    const distFrom = (rawName) => {
+      const pt = lookupSpotCoordOffline(tp, id, rawName);
+      if (anchorPt && pt) return haversineKm(anchorPt, pt);
+      return null;
+    };
+    const mapFor = (nm) => isDom ? linkNaverMap(`${nm} ${cityHint}`) : linkGoogleMap(`${nm} ${cityHint}`);
+
+    // 1. Plan-B Nearby Food
+    const rawFoods = isDom ? getDomesticFoods(id) : ((D.ovs_food && D.ovs_food[id]) || []);
+    const foodCand = rawFoods
+      .filter((f) => f && f.name && !isUsed(f.name))
+      .map((f) => ({
+        role: '🍽 대안 맛집 (휴업·웨이팅 구출)',
+        cat: 'food',
+        name: f.name,
+        sub: `${f.area || cityHint} · ${f.menu || f.cat || '현지 인기 맛집'}`,
+        dist: distFrom(`${f.name} ${f.area || ''}`),
+        mapUrl: mapFor(f.name),
+      }))
+      .sort((a, b) => (a.dist ?? 99) - (b.dist ?? 99))[0] || null;
+
+    // 2. Indoor Rest / Cafe / Shelter Spot
+    const indoorList = (INDOOR_PLANB_POOL[id] || []).filter((x) => !isUsed(x.name));
+    const indoorPick = indoorList
+      .map((x) => ({
+        role: '☔ 실내 휴식 · 2시간 공백 구출',
+        cat: 'act',
+        name: x.name,
+        sub: `${x.area} · ${x.desc}`,
+        dist: distFrom(`${x.name} ${x.area}`),
+        mapUrl: mapFor(x.name),
+      }))
+      .sort((a, b) => (a.dist ?? 99) - (b.dist ?? 99))[0] || null;
+
+    // 3. Unvisited Nearby Sightseeing Detour
+    const rawSpots = isDom ? (DOM_SPOTS_DATA[id] || []) : (OVS_SPOTS_DATA[id] || []);
+    const spotPick = rawSpots
+      .map((s) => ({ name: s.name || s.t || '', area: s.area || cityHint, desc: s.desc || s.d || '' }))
+      .filter((s) => s.name && !isUsed(s.name))
+      .map((s) => ({
+        role: '🧭 바로 이어지는 우회 명소',
+        cat: 'act',
+        name: s.name,
+        sub: `${s.area} · ${s.desc.slice(0, 48)}`,
+        dist: distFrom(`${s.name} ${s.area}`),
+        mapUrl: mapFor(s.name),
+      }))
+      .sort((a, b) => (a.dist ?? 99) - (b.dist ?? 99))[0] || null;
+
+    return {
+      anchorLabel,
+      cityHint,
+      picks: [foodCand, indoorPick, spotPick].filter(Boolean),
+    };
+  }
+
+  function openFieldRescueModal(planOverride = null, dayOverride = 0) {
+    const plan = planOverride || S.plan;
+    if (!plan || !Array.isArray(plan.items) || !plan.items.length) {
+      showToast('먼저 일정을 만들어 두면 현장 구출기를 바로 쓸 수 있어요!');
+      return;
+    }
+    const meta = plan.meta || {};
+    const curDay = dayOverride || S.activePlanDay || 1;
+    const dayItems = plan.items.filter((x) => x.day === curDay).sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
+    const targetItem = dayItems.find((x) => !x.done && !isHardAnchorItem(x)) || dayItems.find((x) => !x.done) || dayItems[0] || null;
+    const cache = readPlanGeoCache();
+    const itemCoord = targetItem ? lookupPlanItemLocalCoord(targetItem, meta, cache) : null;
+    let anchorPt = (itemCoord && itemCoord.lat != null) ? { lat: itemCoord.lat, lng: itemCoord.lng } : getDestCoords(meta.tp, meta.id);
+    let anchorLabel = targetItem ? `현재 일정 기준: ${cleanPlanPlaceName(targetItem.name)}` : `${meta.id || '도시'} 중심 기준`;
+    let gpsState = 'idle'; // idle | seeking | ok | fallback
+
+    const renderBody = () => {
+      const res = findFieldRescuePicks(plan, curDay, anchorPt, anchorLabel);
+      return `
+        <div class="rsc-wrap">
+          <div class="rsc-hd">
+            <div style="min-width:0;">
+              <div style="font-size:10px;font-weight:800;color:#fb7185;">🆘 길바닥 30초 현장 구출기</div>
+              <div style="font-size:12px;font-weight:800;color:var(--ink);margin-top:2px;">${esc(res.anchorLabel)}</div>
+            </div>
+            <button type="button" class="mini-btn" id="btnRscGps" style="flex:none;">${gpsState === 'seeking' ? '📡 탐색중…' : (gpsState === 'ok' ? '📍 내 GPS 적용됨' : '📍 내 GPS 위치')}</button>
+          </div>
+          <div style="font-size:10.8px;color:var(--muted);margin:6px 0 9px;">
+            임시휴업·웨이팅 2시간·갑자기 빈 시간일 때, 내 일정과 겹치지 않는 검증 대안 딱 3개만 뽑았습니다.
+          </div>
+          ${res.picks.length ? `
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              ${res.picks.map((p, idx) => `
+                <div class="rsc-card">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                    <span class="badge brand" style="font-size:9.8px;">${esc(p.role)}</span>
+                    ${p.dist != null ? `<span style="font-size:10.5px;font-weight:800;color:#10b981;">약 ${p.dist.toFixed(1)}km · ${p.dist <= 1.2 ? `도보 ${Math.max(3, Math.round(p.dist * 14))}분` : `이동 ${Math.max(5, Math.round(p.dist * 3.5))}분`}</span>` : ''}
+                  </div>
+                  <div style="font-size:14px;font-weight:900;color:var(--ink);margin-top:4px;">${esc(p.name)}</div>
+                  <div style="font-size:11px;color:var(--muted);margin-top:2px;line-height:1.38;">${esc(p.sub)}</div>
+                  <div style="display:flex;gap:6px;margin-top:8px;">
+                    <button type="button" class="btn sm primary" data-rsc-swap="${idx}" style="flex:1;">🔄 ${targetItem ? '현재 일정 교체' : '일정에 추가'}</button>
+                    <a class="btn sm soft" href="${esc(p.mapUrl)}" target="_blank" rel="noopener">🗺 길찾기</a>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          ` : `<div class="notice">이 도시의 추가 미방문 대안이 모두 일정에 포함되어 있습니다!</div>`}
+        </div>
+      `;
+    };
+
+    const bind = () => {
+      const gpsBtn = $('#btnRscGps');
+      if (gpsBtn) {
+        gpsBtn.onclick = () => {
+          if (!navigator.geolocation) { showToast('이 브라우저는 GPS 위치를 지원하지 않습니다'); return; }
+          gpsState = 'seeking';
+          $('#modalBody').innerHTML = renderBody();
+          bind();
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              anchorPt = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+              anchorLabel = `내 현재 GPS 위치 (${pos.coords.latitude.toFixed(3)}, ${pos.coords.longitude.toFixed(3)})`;
+              gpsState = 'ok';
+              $('#modalBody').innerHTML = renderBody();
+              bind();
+              showToast('📍 현재 GPS 위치 기준으로 재정렬했습니다!');
+            },
+            () => {
+              gpsState = 'fallback';
+              $('#modalBody').innerHTML = renderBody();
+              bind();
+              showToast('GPS 권한이 없어 현재 일정 위치 기준으로 표시합니다');
+            },
+            { timeout: 3000, maximumAge: 60000 }
+          );
+        };
+      }
+      $('#modalBody').querySelectorAll('[data-rsc-swap]').forEach((b) => {
+        b.onclick = () => {
+          const res = findFieldRescuePicks(plan, curDay, anchorPt, anchorLabel);
+          const pick = res.picks[Number(b.dataset.rscSwap)];
+          if (!pick) return;
+          if (targetItem) {
+            targetItem.name = pick.name;
+            targetItem.cat = pick.cat;
+            targetItem.note = `🆘 길바닥 현장 구출 교체 · ${pick.sub}`;
+            targetItem.mapUrl = pick.mapUrl;
+          } else {
+            plan.items.push({
+              id: 'rsc_' + Date.now(), day: curDay, time: '14:00', cat: pick.cat,
+              name: pick.name, note: `🆘 현장 구출 추가 · ${pick.sub}`, cost: 0, mapUrl: pick.mapUrl,
+            });
+          }
+          if (plan === S.plan) syncActivePlanToSaved();
+          persist();
+          closeModal();
+          renderMain();
+          showToast(`🆘 '${pick.name}'으로 1초 교체 완료!`);
+        };
+      });
+    };
+
+    openModal('🆘 길바닥 30초 현장 구출기', renderBody());
+    bind();
+  }
+
+  // --- (3) 6-Month x 13-City Weather x Price Valuation Quadrant (SVG) ---
+  function computeValuationMatrix() {
+    const pts = [];
+    for (const m of MONTHS) {
+      const moNum = Number(m.split('-')[1]);
+      for (const cd of OVS_CODES) {
+        const b = getCityValueBundle(cd, m, S.nights, S.pax);
+        if (!b || !b.hasFlight || !b.totalWithFoodPerPax) continue;
+        const cl = b.climate || {};
+        // Weather comfort score (0-100): ideal 17~26°C, low rain
+        const tmax = Number(cl.tmax) || 20;
+        const rain = Number(cl.rain) || 80;
+        let wx = 92;
+        if (tmax < 16) wx -= Math.min(45, (16 - tmax) * 3.2);
+        else if (tmax > 27) wx -= Math.min(40, (tmax - 27) * 5.0);
+        if (rain > 90) wx -= Math.min(40, (rain - 90) * 0.22);
+        if (cl.ideal) wx = Math.min(98, wx + 8);
+        wx = Math.max(12, Math.min(98, Math.round(wx)));
+        pts.push({
+          code: cd, month: m, moNum, name: b.city.name, flag: b.city.flag,
+          total: b.totalWithFoodPerPax, wx, tmax: Math.round(tmax), rain: Math.round(rain),
+          ideal: !!cl.ideal,
+        });
+      }
+    }
+    if (!pts.length) return { pts: [], sweetTop: [], trapTop: [] };
+    const minP = Math.min(...pts.map((x) => x.total));
+    const maxP = Math.max(...pts.map((x) => x.total));
+    const span = Math.max(1, maxP - minP);
+    pts.forEach((p) => {
+      p.priceScore = Math.round(((maxP - p.total) / span) * 100); // 100 = cheapest
+      p.combo = Math.round(p.wx * 0.52 + p.priceScore * 0.48);
+      p.quad = (p.wx >= 55 && p.priceScore >= 50) ? 'sweet' : (p.wx < 55 && p.priceScore < 50) ? 'trap' : 'mid';
+    });
+    const sweetTop = [...pts].sort((a, b) => b.combo - a.combo).slice(0, 5);
+    const trapTop = [...pts].sort((a, b) => a.combo - b.combo).slice(0, 3);
+    return { pts, sweetTop, trapTop, minP, maxP };
+  }
+
+  function openValuationMatrixModal() {
+    const data = computeValuationMatrix();
+    let selIdx = 0;
+
+    const renderBody = () => {
+      if (!data.pts.length) return `<div class="notice">수집된 항공 운임 표본이 부족해 사분면을 계산할 수 없습니다.</div>`;
+      const W = 310;
+      const H = 200;
+      const padL = 28;
+      const padR = 12;
+      const padT = 14;
+      const padB = 22;
+      const pw = W - padL - padR;
+      const ph = H - padT - padB;
+      const xOf = (s) => padL + (s / 100) * pw;
+      const yOf = (w) => padT + ((100 - w) / 100) * ph;
+      const midX = xOf(50);
+      const midY = yOf(55);
+
+      const sel = data.sweetTop[selIdx] || data.pts[0];
+      const svg = `
+        <svg viewBox="0 0 ${W} ${H}" class="val-svg" role="img" aria-label="날씨 대 가격 밸류에이션 사분면">
+          <rect x="${midX}" y="${padT}" width="${padL + pw - midX}" height="${midY - padT}" fill="rgba(16,185,129,0.12)" />
+          <rect x="${padL}" y="${midY}" width="${midX - padL}" height="${padT + ph - midY}" fill="rgba(244,63,94,0.10)" />
+          <line x1="${midX}" y1="${padT}" x2="${midX}" y2="${padT + ph}" stroke="currentColor" stroke-opacity="0.22" stroke-dasharray="3 3" />
+          <line x1="${padL}" y1="${midY}" x2="${padL + pw}" y2="${midY}" stroke="currentColor" stroke-opacity="0.22" stroke-dasharray="3 3" />
+          <text x="${padL + pw - 3}" y="${padT + 11}" text-anchor="end" font-size="8.5" font-weight="800" fill="#10b981">🏆 Sweet Spot (날씨↑ 가격↓)</text>
+          <text x="${padL + 4}" y="${padT + ph - 5}" font-size="8.5" font-weight="800" fill="#f43f5e">⚠️ 호구 함정 (날씨↓ 가격↑)</text>
+          <text x="${W / 2}" y="${H - 4}" text-anchor="middle" font-size="8.5" fill="currentColor" opacity="0.65">← 비쌈 · 가격 매력도(저평가) · 저렴 →</text>
+          <text x="9" y="${H / 2}" text-anchor="middle" font-size="8.5" fill="currentColor" opacity="0.65" transform="rotate(-90 9 ${H / 2})">날씨 쾌적도 →</text>
+          ${data.pts.map((p, i) => {
+            const cx = xOf(p.priceScore);
+            const cy = yOf(p.wx);
+            const isTop = data.sweetTop.some((t) => t.code === p.code && t.month === p.month);
+            const col = p.quad === 'sweet' ? '#10b981' : (p.quad === 'trap' ? '#f43f5e' : '#3b82f6');
+            return `<g class="val-dot" data-val-pt="${i}" style="cursor:pointer;"><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${isTop ? 5.2 : 3.4}" fill="${col}" fill-opacity="${isTop ? 0.92 : 0.6}" stroke="#fff" stroke-width="${isTop ? 1.2 : 0.6}" />${isTop ? `<text x="${(cx + 6).toFixed(1)}" y="${(cy + 3).toFixed(1)}" font-size="7.8" font-weight="800" fill="currentColor">${p.name.slice(0, 2)}${p.moNum}월</text>` : ''}</g>`;
+          }).join('')}
+        </svg>
+      `;
+
+      return `
+        <div class="val-wrap">
+          <div style="font-size:11px;color:var(--muted);margin-bottom:6px;">
+            해외 13도시 × 수집 월 <strong>${data.pts.length}개 조합</strong> (${S.nights}박${S.nights + 1}일 · 1인 총액 기준)
+          </div>
+          <div class="val-svg-box">${svg}</div>
+          <div class="val-sec-hd">🏆 기적의 Sweet Spot TOP 5 (날씨 최상 × 가격 바닥)</div>
+          <div style="display:flex;flex-direction:column;gap:5px;margin-bottom:10px;">
+            ${data.sweetTop.map((p, i) => `
+              <div class="val-row is-sweet">
+                <div style="min-width:0;flex:1;">
+                  <strong style="font-size:12.5px;">${i + 1}위 · ${p.flag} ${esc(p.name)} (${p.moNum}월)</strong>
+                  <div style="font-size:10.3px;color:var(--muted);">날씨 ${p.wx}점 (${p.tmax}° · 강수 ${p.rain}mm) · 1인 <b style="color:#10b981;">${fmtMan(p.total)}원</b></div>
+                </div>
+                <button type="button" class="mini-btn" data-val-go="${p.code}:${p.month}" style="flex:none;">보기 →</button>
+              </div>
+            `).join('')}
+          </div>
+          <div class="val-sec-hd" style="color:#f43f5e;">⚠️ 피해야 할 호구 함정 TOP 3 (날씨↓ · 가격↑)</div>
+          <div style="display:flex;flex-direction:column;gap:5px;">
+            ${data.trapTop.map((p) => `
+              <div class="val-row is-trap">
+                <div style="min-width:0;flex:1;">
+                  <strong style="font-size:12px;">${p.flag} ${esc(p.name)} (${p.moNum}월)</strong>
+                  <div style="font-size:10px;color:var(--muted);">날씨 ${p.wx}점 (${p.tmax}° · 강수 ${p.rain}mm) · 1인 <b style="color:#f43f5e;">${fmtMan(p.total)}원</b></div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    };
+
+    openModal('📊 6개월 × 13도시 날씨×가격 밸류 사분면', renderBody());
+    $('#modalBody').querySelectorAll('[data-val-go]').forEach((b) => {
+      b.onclick = () => {
+        const [cd, mo] = b.dataset.valGo.split(':');
+        S.scope = 'ovs';
+        S.month = mo;
+        S.date = '';
+        persist();
+        closeModal();
+        updateSearchPill();
+        renderMain();
+        openDetail('ovs', cd);
+      };
+    });
+    $('#modalBody').querySelectorAll('[data-val-pt]').forEach((g) => {
+      g.onclick = () => {
+        const p = data.pts[Number(g.dataset.valPt)];
+        if (!p) return;
+        showToast(`${p.flag} ${p.name} ${p.moNum}월: 날씨 ${p.wx}점(${p.tmax}°) · 1인 ${fmtMan(p.total)}원`);
+      };
+    });
+  }
+
+  // --- (4) Zero-Survey Travel DNA Auto-Profiler & 1-Click Clone Builder ---
+  function computeTravelDna() {
+    const plans = S.savedPlans.length ? S.savedPlans : (S.plan && S.plan.items && S.plan.items.length ? [S.plan] : []);
+    const historyCnt = plans.length + (S.savedCities?.length || 0) + (S.hotelOptions?.length || 0);
+
+    let avgNights = S.nights || 3;
+    let avgStopsPerDay = 4.0;
+    let splitRatio = 0;
+    let styleVotes = { value: 0, luxury: 0, unique: 0 };
+    if (plans.length) {
+      avgNights = Math.round(plans.reduce((a, p) => a + Math.max((p.days || 4) - 1, 1), 0) / plans.length);
+      const stopsArr = plans.map((p) => ((p.items || []).filter((x) => x.cat === 'act' || x.cat === 'food').length) / Math.max(p.days || 1, 1));
+      avgStopsPerDay = Math.round((stopsArr.reduce((a, b) => a + b, 0) / stopsArr.length) * 10) / 10;
+      splitRatio = plans.filter((p) => p.meta && p.meta.splitUsed).length / plans.length;
+      plans.forEach((p) => { const st = p.meta?.style; if (styleVotes[st] != null) styleVotes[st]++; });
+    }
+
+    const foodTier = S.planFoodTier || 'normal';
+    const preferStyle = styleVotes.luxury > styleVotes.value ? 'luxury' : (styleVotes.unique > styleVotes.value ? 'unique' : (foodTier === 'rich' ? 'luxury' : 'value'));
+    const preferStayMode = splitRatio >= 0.5 ? 'split' : 'single';
+    const preferPace = avgStopsPerDay <= 3.6 ? 'relaxed' : (avgStopsPerDay >= 5.0 ? 'packed' : 'normal');
+    const isSaver = Boolean(S.tcoOpts?.carryOnOnly || S.tcoOpts?.travelCard || (S.hotelOptions && S.hotelOptions.length > 0) || foodTier === 'save');
+
+    let persona = { ico: '🧠', title: '스마트 밸런스 전략가', sub: '가성비와 만족도의 황금 비율을 지키는 실속 여행가' };
+    if (preferStyle === 'luxury' || foodTier === 'rich') {
+      persona = { ico: '💎', title: '호캉스 · 미식 집중형', sub: '숙소와 한 끼 퀄리티에 과감히 투자하는 품격 여행가' };
+    } else if (preferPace === 'relaxed') {
+      persona = { ico: '🌿', title: '여유 연박 힐링파', sub: '빡빡한 관광보다 한곳에 머물며 쉬는 슬로우 여행가' };
+    } else if (isSaver) {
+      persona = { ico: '⚡', title: '초가성비 차익거래 헌터', sub: '숨은 비용·입지 거품을 걷어내는 합리적 프로 여행가' };
+    } else if (preferPace === 'packed') {
+      persona = { ico: '🏃', title: '알찬 풀코스 정복가', sub: '짧은 연차 안에 핵심 명소와 맛집을 꽉 채우는 실행파' };
+    }
+
+    const traits = [
+      `📅 선호 기간: ${avgNights}박 ${avgNights + 1}일`,
+      `🏨 숙소 패턴: ${preferStayMode === 'split' ? '권역 이동 선호' : '짐 이동 없는 연박 선호'} · ${preferStyle === 'luxury' ? '고오오급' : (preferStyle === 'unique' ? '이색·감성' : '실속 가성비')}`,
+      `🍽 식비 성향: ${foodTier === 'rich' ? '여유 미식' : (foodTier === 'save' ? '로컬 절약' : '보통 밸런스')}`,
+      `👟 일정 밀도: 하루 평균 ${avgStopsPerDay}코스 (${preferPace === 'relaxed' ? '여유' : (preferPace === 'packed' ? '알참' : '보통')})`,
+    ];
+    if (S.tcoOpts?.carryOnOnly) traits.push('🎒 기내수하물 경량 패킹파');
+    if (S.tcoOpts?.travelCard) traits.push('💳 트래블카드 0% 수수료파');
+
+    return { historyCnt, persona, traits, avgNights, preferStyle, preferStayMode, preferPace, foodTier };
+  }
+
+  function openTravelDnaModal() {
+    const dna = computeTravelDna();
+    let targetVal = S.scope === 'dom' ? 'dom:제주' : 'ovs:OSA';
+    const html = `
+      <div class="dna-wrap">
+        <div class="dna-hero">
+          <div style="font-size:28px;">${dna.persona.ico}</div>
+          <div style="min-width:0;">
+            <div style="font-size:9.8px;font-weight:800;letter-spacing:.06em;color:#a7f3d0;">TRAVEL DNA · 행동 로그 ${dna.historyCnt}건 자동 학습</div>
+            <div style="font-size:16px;font-weight:900;margin-top:2px;">${esc(dna.persona.title)}</div>
+            <div style="font-size:11px;opacity:.9;margin-top:2px;">${esc(dna.persona.sub)}</div>
+          </div>
+        </div>
+        <div class="dna-traits">
+          ${dna.traits.map((t) => `<div class="dna-trait">${esc(t)}</div>`).join('')}
+        </div>
+        ${dna.historyCnt === 0 ? `<div class="notice" style="margin:8px 0;font-size:10.8px;">아직 저장된 일정·토글 이력이 없어 기본 밸런스 DNA로 시작합니다. 일정을 만들고 수정할수록 자동으로 내 취향을 학습합니다.</div>` : ''}
+        <div class="card" style="padding:10px;margin-top:10px;">
+          <div style="font-size:12px;font-weight:900;margin-bottom:6px;">🧬 설문 없이 내 DNA 그대로 1초 일정 편성</div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <select class="select" id="dnaTargetSel" style="flex:1;padding:7px 9px;font-size:12.5px;">
+              <optgroup label="해외 13개 도시">
+                ${OVS_CODES.map((cd) => `<option value="ovs:${cd}" ${targetVal === 'ovs:' + cd ? 'selected' : ''}>${CLIMATE[cd].flag} ${CLIMATE[cd].name}</option>`).join('')}
+              </optgroup>
+              <optgroup label="국내 주요 지역">
+                ${['제주', '부산', '강릉', '속초', '경주', '여수', '전주', '통영', '서울', '춘천'].map((dk) => `<option value="dom:${esc(dk)}" ${targetVal === 'dom:' + dk ? 'selected' : ''}>📍 ${esc(dk)}</option>`).join('')}
+              </optgroup>
+            </select>
+            <button type="button" class="btn sm primary" id="btnDnaBuildNow" style="flex:none;">⚡ 1초 편성</button>
+          </div>
+        </div>
+      </div>
+    `;
+    openModal('🧬 내 여행 DNA · 설문 없는 1초 취향 복제', html);
+    $('#btnDnaBuildNow').onclick = () => {
+      const val = $('#dnaTargetSel').value;
+      const [tp, id] = val.split(':');
+      const d1 = S.date || defaultDatesForMonth(S.month).d1;
+      generateSmartItinerary({
+        tp, id, date: d1, nights: dna.avgNights, pax: S.pax,
+        style: dna.preferStyle, stayMode: dna.preferStayMode, pace: dna.preferPace,
+      });
+      S.planFoodTier = dna.foodTier;
+      applyFoodTierToPlan(S.plan, dna.foodTier);
+      upsertSavedPlan(S.plan, { setActive: true });
+      S.planExpandedId = S.activePlanId;
+      S.activePlanDay = 1;
+      persist();
+      updateHeaderBadges();
+      closeModal();
+      S.tab = 'plan';
+      S.planView = 'detail';
+      renderMain();
+      showToast(`🧬 내 여행 DNA(${dna.persona.title}) 그대로 ${tp === 'ovs' ? CLIMATE[id].name : id} 일정 완성!`);
+    };
   }
 
   /* =========================================================================
