@@ -4484,6 +4484,10 @@
       a: { name: '나', wake: 4, walk: 4, budget: 2, focus: 4 },
       b: { name: '동행자', wake: 2, walk: 2, budget: 4, focus: 2 },
     },
+    arrivalCard: (saved.arrivalCard && typeof saved.arrivalCard === 'object') ? saved.arrivalCard : {
+      flightNo: '', hotelEn: '', address: '', postal: '', phone: '', passportLast4: '',
+    },
+    pppBudget: Number(saved.pppBudget) >= 300000 ? Number(saved.pppBudget) : 850000,
     themeMode: saved.themeMode || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
     savedCities: Array.isArray(saved.savedCities) ? saved.savedCities : [], // [{type:'ovs'|'dom', id, name}]
     savedPlaces: Array.isArray(saved.savedPlaces) ? saved.savedPlaces : [], // [{id, kind, name, city, price, url}]
@@ -4557,6 +4561,8 @@
         leaveTarget: S.leaveTarget,
         hotelOptions: S.hotelOptions,
         compMatch: S.compMatch,
+        arrivalCard: S.arrivalCard,
+        pppBudget: S.pppBudget,
       }));
     } catch (_) {}
   }
@@ -7096,7 +7102,7 @@
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
           <span style="font-size:11.5px;font-weight:900;color:var(--ink);"><em class="no1-ai-tag" style="margin-right:4px;">✦ AI PICK</em>내 맞춤 TOP 3${S.wizBudget > 0 ? ` <small style="font-weight:700;color:var(--muted);">· 1인 ~${fmtMan(S.wizBudget)}</small>` : ''}</span>
           <div style="display:flex;gap:4px;">
-            <button class="mini-btn" id="btnOpenLeaveScanner" type="button" style="font-size:10px;">📅 연차·절약</button>
+            <button class="mini-btn" id="btnOpenReversePaste" type="button" style="font-size:10px;">📥 복붙</button>
             <button class="mini-btn" id="btnOpenWizRes" type="button" style="font-size:10px;">TOP 5</button>
             <button class="mini-btn" id="btnRedoWiz" type="button" style="font-size:10px;">다시 조사</button>
           </div>
@@ -7109,15 +7115,16 @@
           `).join('')}
         </div>
       </div>
-    ` : `<div class="home-quick-row"><button class="wiz-home-cta" id="btnRedoWiz" type="button" style="flex:1;margin:0;"><span>🎯 맞춤 여행지 찾기</span><span>시작 →</span></button><button class="leave-home-cta" id="btnOpenLeaveScanner" type="button"><span>📅 연차·절약</span></button></div>`;
+    ` : `<div class="home-quick-row"><button class="wiz-home-cta" id="btnRedoWiz" type="button" style="flex:1;margin:0;"><span>🎯 맞춤 여행지 찾기</span><span>시작 →</span></button><button class="leave-home-cta" id="btnOpenReversePaste" type="button"><span>📥 글 복붙→일정</span></button></div>`;
 
     const nowBanner = renderNowHomeBannerHtml();
     const optEval = evaluateHotelOptions();
     const arbHits = optEval.filter((x) => x.isArbitrage).length;
     const proStrip = `
-      <div class="pro-tool-strip" aria-label="스마트 여행 도구">
-        <button type="button" class="pro-pill ${arbHits ? 'is-arb' : ''}" id="btnOpenQuantModal">📈 매수·콜옵션${arbHits ? ` <b>💰${arbHits}</b>` : (optEval.length ? ` <b>${optEval.length}</b>` : '')}</button>
-        <button type="button" class="pro-pill" id="btnOpenCompMatch">⚖️ 싸움방지</button>
+      <div class="pro-tool-strip pro-grid-4" aria-label="핵심 스마트 도구">
+        <button type="button" class="pro-pill is-ppp" id="btnOpenTravelPpp">🥊 같은돈 계급</button>
+        <button type="button" class="pro-pill" id="btnOpenLeaveScanner">📅 연차·절약</button>
+        <button type="button" class="pro-pill ${arbHits ? 'is-arb' : ''}" id="btnOpenQuantModal">📈 매수·옵션${arbHits ? ` <b>💰${arbHits}</b>` : (optEval.length ? ` <b>${optEval.length}</b>` : '')}</button>
         <button type="button" class="pro-pill is-sos" id="btnOpenSosBox">🛡️ 3초 비상</button>
       </div>
     `;
@@ -8928,7 +8935,9 @@
           </div>
           <div style="display:flex;gap:5px;flex-wrap:wrap;">
             <button class="btn sm primary" id="btnAutoPlanFromTab" type="button">✨ 자동 생성</button>
+            <button class="btn sm soft" id="btnPlanReversePaste" type="button">📥 복붙</button>
             ${S.plan.items.length ? `<button class="btn sm soft" id="btnOpenNowMode" type="button">🧭 현장</button>` : ''}
+            ${S.plan.items.length ? (() => { const au = auditTripPlan(S.plan); return `<button class="btn sm" id="btnPlanRedPen" type="button" style="${au.issues.length ? 'border-color:rgba(244,63,94,.45);color:#f43f5e;' : ''}">🔴 빨간펜${au.issues.length ? ` (${au.issues.length})` : ''}</button>`; })() : ''}
             <button class="btn sm" id="btnPlanCompMatch" type="button">⚖️ 매칭</button>
             <button class="btn sm" id="btnPlanSosBox" type="button">🛡️ 비상</button>
             <button class="btn sm soft" id="btnDownloadPlan" type="button">📥 다운</button>
@@ -8957,6 +8966,17 @@
       ${(meta && meta.tp && meta.id && activeDayDs) ? wxSlotHtml(meta.tp, meta.id, activeDayDs, 'bar') : ''}
       ${renderRainBSlotHtml(meta, S.activePlanDay, activeDayDs, dayItems)}
       ${renderRouteHealthHtml(S.activePlanDay, dayItems, meta)}
+      ${dayItems.length ? `
+        <div class="domino-bar">
+          <span class="domino-lbl">⚡ 도미노 밀림 재탐색</span>
+          <div style="display:inline-flex;gap:4px;flex-wrap:wrap;">
+            <button type="button" class="mini-btn" data-domino="${S.activePlanDay}:30">+30분</button>
+            <button type="button" class="mini-btn" data-domino="${S.activePlanDay}:60">+1시간</button>
+            <button type="button" class="mini-btn" data-domino="${S.activePlanDay}:-30">-30분</button>
+            ${S.plan && S.plan.dominoBackup ? `<button type="button" class="mini-btn" id="btnUndoDomino" style="color:var(--brand);font-weight:800;">↩ 원복</button>` : ''}
+          </div>
+        </div>
+      ` : ''}
       ${(S.planMapOpen && dayItems.length) ? `
         <div class="plan-map-wrap">
           <div id="planDayMap" class="plan-map-canvas" style="display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--muted);">🗺️ 동선 지도를 불러오는 중…</div>
@@ -9512,7 +9532,7 @@
       </div>
       <div class="card" style="display:flex;flex-direction:column;gap:8px;font-size:12px;line-height:1.5;color:var(--ink-2);">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v7.5</span></div>
+          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v7.6</span></div>
           <button class="mini-btn" id="btnForceReload" type="button">🔄 최신 버전 새로고침</button>
         </div>
         <div style="font-size:11.3px;color:var(--muted);">
@@ -11915,6 +11935,17 @@
     if ($('#btnRedoWiz')) $('#btnRedoWiz').onclick = () => openOnboard('where');
     if ($('#btnOpenWizRes')) $('#btnOpenWizRes').onclick = () => openOnboard('result');
     if ($('#btnOpenLeaveScanner')) $('#btnOpenLeaveScanner').onclick = () => openLeaveScannerModal();
+    if ($('#btnOpenReversePaste')) $('#btnOpenReversePaste').onclick = () => openReversePasteModal();
+    if ($('#btnPlanReversePaste')) $('#btnPlanReversePaste').onclick = () => openReversePasteModal();
+    if ($('#btnOpenTravelPpp')) $('#btnOpenTravelPpp').onclick = () => openTravelPppModal();
+    if ($('#btnPlanRedPen')) $('#btnPlanRedPen').onclick = () => openRedPenAuditModal();
+    main.querySelectorAll('[data-domino]').forEach((b) => {
+      b.onclick = () => {
+        const [dStr, mStr] = b.dataset.domino.split(':');
+        applyDominoShift(Number(dStr) || S.activePlanDay, Number(mStr) || 30);
+      };
+    });
+    if ($('#btnUndoDomino')) $('#btnUndoDomino').onclick = () => undoDominoShift();
     if ($('#btnOpenQuantModal')) $('#btnOpenQuantModal').onclick = () => openQuantSignalModal('', S.hotelOptions.length ? 'option' : 'signal');
     if ($('#btnOpenCompMatch')) $('#btnOpenCompMatch').onclick = () => openCompMatchModal(false);
     if ($('#btnPlanCompMatch')) $('#btnPlanCompMatch').onclick = () => openCompMatchModal(false);
@@ -16987,7 +17018,16 @@
                 <button type="button" class="btn sm soft" data-now-taxi="${esc(nextIt.id)}">🚕 택시 카드</button>
                 ${nextIt.mapUrl ? `<a class="btn sm" href="${esc(nextIt.mapUrl)}" target="_blank" rel="noopener">🗺 길찾기</a>` : ''}
                 ${!isDom && ovsInfo && TICKET_GUIDE[ovsInfo.cc] ? `<button type="button" class="btn sm" data-now-ticket="${esc(ovsInfo.cc)}">🎫 발권</button>` : ''}
+                ${!isDom ? `<button type="button" class="btn sm" data-now-arrival>🛂 입국카드</button>` : ''}
                 <button type="button" class="btn sm" data-now-sos="pharm">🛡️ 비상·약국</button>
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;margin-top:8px;padding-top:7px;border-top:1px dashed var(--line);">
+                <span style="font-size:10.3px;font-weight:800;color:var(--muted);">⚡ 늦잠·웨이팅 밀림?</span>
+                <div style="display:inline-flex;gap:4px;">
+                  <button type="button" class="mini-btn" data-now-domino="30">+30분</button>
+                  <button type="button" class="mini-btn" data-now-domino="60">+1시간</button>
+                  ${plan.dominoBackup ? `<button type="button" class="mini-btn" id="btnNowUndoDomino">↩ 원복</button>` : ''}
+                </div>
               </div>
             </div>
           ` : `
@@ -17066,6 +17106,24 @@
       $('#modalBody').querySelectorAll('[data-now-sos]').forEach((b) => {
         b.onclick = () => openSosBlackboxModal(b.dataset.nowSos || 'pharm', ovsInfo ? ovsInfo.cc : 'JP');
       });
+      $('#modalBody').querySelectorAll('[data-now-arrival]').forEach((b) => {
+        b.onclick = () => openArrivalCardModal(meta.id || '', d1, Math.max(days - 1, 1));
+      });
+      $('#modalBody').querySelectorAll('[data-now-domino]').forEach((b) => {
+        b.onclick = () => {
+          applyDominoShift(curDay, Number(b.dataset.nowDomino) || 30);
+          $('#modalBody').innerHTML = renderNow();
+          bind();
+        };
+      });
+      const nuDom = $('#btnNowUndoDomino');
+      if (nuDom) {
+        nuDom.onclick = () => {
+          undoDominoShift();
+          $('#modalBody').innerHTML = renderNow();
+          bind();
+        };
+      }
       const amtInp = $('#nowPayAmt');
       const curSel = $('#nowPayCurr');
       const prevEl = $('#nowPayKrwPreview');
@@ -18131,6 +18189,1047 @@
     };
 
     openModal('🛡️ 3초 돌발 리스크 블랙박스 (오프라인)', renderBody());
+    bind();
+  }
+
+  /* =========================================================================
+     13.10 v7.6 PARADIGM-SHIFT ENGINES
+           (1) Reverse-Itinerary Parser (Paste Anything -> 1s Plan + Centroid Stay)
+               & Offline In-Flight Arrival Card
+           (2) Domino Live Rerouting (Real-Time Delay Shift & Anchor Collision Fix)
+           (3) Travel PPP (Same Money, Different Class: Domestic vs Overseas)
+           (4) Red-Pen Due Diligence Auditor (7 Field Traps + 1-Click Auto-Fix)
+     ========================================================================= */
+
+  // --- (1) Reverse-Itinerary Parser & Offline In-Flight Arrival Card ---
+  const RV_DISH_RE = /고기국수|국수|라멘|우동|소바|파스타|국밥|해장국|우육면|흑돼지|삼겹살|돈카츠|초밥|스시|회|카페|빵|베이커리|피자|버거|치킨|쌀국수|분짜|딤섬|반미|순두부|막국수|갈치|비빔밥|닭갈비|몬자|오코노미|야키니쿠|이자카야|카레|스테이크|샤브|훠궈|마라탕|팟타이|똠얌|망고|커피/i;
+  const CITY_DETECT_RULES = [
+    { tp: 'ovs', id: 'TYO', re: /도쿄|동경|tokyo|나리타|하네다|NRT|HND|신주쿠|시부야|아사쿠사|긴자|팀랩|오모테산도|롯폰기/i },
+    { tp: 'ovs', id: 'OSA', re: /오사카|osaka|간사이|KIX|도톤보리|난바|신사이바시|우메다|유니버설|USJ|구로몬|교토|나라/i },
+    { tp: 'ovs', id: 'FUK', re: /후쿠오카|fukuoka|FUK|하카타|텐진|나카스|유후인|다자이후|모모치|캐널시티/i },
+    { tp: 'ovs', id: 'SPK', re: /삿포로|홋카이도|북해도|sapporo|CTS|스스키노|오도리|오타루|비에이|후라노|모이와/i },
+    { tp: 'ovs', id: 'OKA', re: /오키나와|okinawa|나하|OKA|츄라우미|아메리칸\s*빌리지|국제거리|만좌모|슈리성/i },
+    { tp: 'ovs', id: 'TPE', re: /타이베이|타이페이|대만|taipei|TPE|시먼딩|예류|스펀|지우펀|융캉제|스린|타이베이\s*101|베이터우|딘타이펑/i },
+    { tp: 'ovs', id: 'DAD', re: /다낭|호이안|danang|da\s*nang|DAD|미케\s*비치|바나힐|골든브릿지|한시장|오행산/i },
+    { tp: 'ovs', id: 'BKK', re: /방콕|태국|bangkok|BKK|DMK|아이콘시암|짜뚜짝|조드페어|왓아룬|왓포|카오산|스쿰빗|시암/i },
+    { tp: 'ovs', id: 'CEB', re: /세부|막탄|cebu|CEB|오슬롭|보홀|호핑|아얄라|탑스힐|모알보알/i },
+    { tp: 'ovs', id: 'HKG', re: /홍콩|hong\s*kong|HKG|침사추이|빅토리아\s*피크|센트럴|소호|몽콕|스타페리|디즈니/i },
+    { tp: 'ovs', id: 'SIN', re: /싱가포르|싱가폴|singapore|SIN|마리나\s*베이|가든스\s*바이|센토사|클락키|창이/i },
+    { tp: 'ovs', id: 'SHA', re: /상하이|상해|shanghai|PVG|SHA|와이탄|난징동루|예원|동방명주|신천지|티엔즈팡|주가각/i },
+    { tp: 'ovs', id: 'TAO', re: /칭다오|청도|qingdao|TAO|맥주박물관|5[·.]4\s*광장|잔교|팔대관|타이둥/i },
+    { tp: 'dom', id: '제주', re: /제주|서귀포|애월|협재|성산일출봉|우도|한라산|중문|함덕|CJU|흑돼지|고기국수/i },
+    { tp: 'dom', id: '부산', re: /부산|해운대|광안리|감천|흰여울|영도|서면|남포동|자갈치|기장|센텀/i },
+    { tp: 'dom', id: '강릉', re: /강릉|경포|안목|정동진|초당|강문|아르떼뮤지엄\s*강릉/i },
+    { tp: 'dom', id: '속초', re: /속초|설악산|외옹치|속초아이|아바이마을/i },
+    { tp: 'dom', id: '경주', re: /경주|황리단길|불국사|첨성대|동궁과\s*월지|안압지|대릉원/i },
+    { tp: 'dom', id: '전주', re: /전주|전주한옥마을|경기전|남부시장|오목대/i },
+    { tp: 'dom', id: '여수', re: /여수|오동도|이순신광장|낭만포차|돌산/i },
+    { tp: 'dom', id: '통영', re: /통영|동피랑|디피랑|미륵산|강구안/i },
+    { tp: 'dom', id: '춘천', re: /춘천|삼악산|남이섬|레고랜드|김유정|소양강/i },
+    { tp: 'dom', id: '서울', re: /경복궁|북촌|성수동|남산타워|익선동|광화문|명동|홍대/i },
+    { tp: 'dom', id: '대구', re: /대구|김광석|앞산|서문시장|수성못|동성로/i },
+    { tp: 'dom', id: '인천', re: /인천|송도|월미도|을왕리|영종도|인스파이어/i },
+  ];
+
+  const E_ARRIVAL_LINKS = {
+    JP: { name: 'Visit Japan Web (일본 공식)', url: 'https://services.digital.go.jp/ko/visit-japan-web/', note: '입국심사·세관 QR 1회 사전등록 (착륙 전 캡처 필수)' },
+    TW: { name: '대만 온라인 입국신고서 (TWAC)', url: 'https://niaspeedy.immigration.gov.tw/webacard/', note: '도착 3일 전부터 무료 작성 · 종이카드 생략' },
+    SG: { name: '싱가포르 SG Arrival Card', url: 'https://eservices.ica.gov.sg/sgarrivalcard/', note: '도착 3일 이내 필수 무료 제출 (유료 대행 사기 주의)' },
+    TH: { name: '태국 전자입국 (TDAC)', url: 'https://tdac.immigration.go.th/', note: '도착 72시간 이내 온라인 사전 제출' },
+    PH: { name: '필리핀 eTravel (공식)', url: 'https://etravel.gov.ph/', note: '출발 72시간 전부터 QR 발급 (무료)' },
+    VN: { name: '베트남 전자비자 포털 (45일 무비자)', url: 'https://evisa.gov.vn/', note: '한국 여권 45일 이하 무비자 · 입국카드 없음' },
+    HK: { name: '홍콩 무비자 (90일)', url: 'https://www.immd.gov.hk/eng/services/visas/visit-transit/visit-visa-entry-permit.html', note: '여권으로 입국 시 Landing Slip(종이) 보관 필수' },
+    CN: { name: '중국 출입국 안내 (무비자 확인)', url: 'https://s.nia.gov.cn/', note: '기내 외국인 입국카드(Arrival Card) 호텔 영문명·주소 기재' },
+  };
+
+  function parseArbitraryTravelText(rawText) {
+    const text = String(rawText || '').trim();
+    if (!text) return null;
+
+    // 1. Detect City by score
+    let bestCity = null;
+    let bestScore = 0;
+    for (const r of CITY_DETECT_RULES) {
+      const m = text.match(new RegExp(r.re.source, 'gi'));
+      if (m && m.length > bestScore) { bestScore = m.length; bestCity = { tp: r.tp, id: r.id }; }
+    }
+    if (!bestCity) bestCity = { tp: S.scope || 'ovs', id: S.scope === 'dom' ? '제주' : 'OSA' };
+
+    // 2. Booking metadata: Flight No, PNR/Booking Ref, Dates, Free-Cancel Date, Amounts
+    const flMatch = text.match(/\b((?:KE|OZ|7C|LJ|TW|BX|ZE|RS|YP|RF|JL|NH|MM|BR|CI|JX|VN|VJ|TG|CX|SQ|PR|MU|CA|CZ)\s*-?\s*\d{2,4})\b/i);
+    const flightNo = flMatch ? flMatch[1].replace(/[\s-]+/g, '').toUpperCase() : '';
+    const refMatch = text.match(/(?:예약\s*번호|예약\s*코드|예약\s*ID|PNR|Confirmation(?:\s*No\.?)?|Booking(?:\s*(?:ID|No\.?|#))?)[:\s#=-]*([A-Z0-9][A-Z0-9-]{4,15})/i);
+    const bookRef = refMatch ? refMatch[1].toUpperCase() : '';
+
+    const normDate = (s) => {
+      const p = s.replace(/[./년월]/g, '-').replace(/일/g, '').split('-').map((x) => x.trim()).filter(Boolean);
+      if (p.length !== 3) return '';
+      return `${p[0]}-${p[1].padStart(2, '0')}-${p[2].padStart(2, '0')}`;
+    };
+    const cancelMatch = text.match(/(?:무료\s*취소|취소\s*마감|free\s*cancel)[^0-9\n]{0,18}(202[5-8][./-]\d{1,2}[./-]\d{1,2})/i);
+    const freeCancelDate = cancelMatch ? normDate(cancelMatch[1]) : '';
+    const allDatesRaw = text.match(/202[5-8][./-]\d{1,2}[./-]\d{1,2}/g) || [];
+    const allDates = [...new Set(allDatesRaw.map(normDate).filter((d) => d && d !== freeCancelDate))].sort();
+    const d1 = allDates[0] || S.date || defaultDatesForMonth(S.month).d1;
+    let nights = S.nights || 3;
+    if (allDates.length >= 2) {
+      const diff = Math.round((Date.parse(`${allDates[1]}T00:00:00Z`) - Date.parse(`${allDates[0]}T00:00:00Z`)) / 86400000);
+      if (diff >= 1 && diff <= 10) nights = diff;
+    } else {
+      const nm = text.match(/(\d)\s*박/);
+      if (nm) nights = Math.max(1, Math.min(8, Number(nm[1])));
+    }
+
+    const wonMatches = [...text.matchAll(/([0-9]{1,3}(?:,[0-9]{3})+)\s*원/g)].map((m) => Number(m[1].replace(/,/g, '')));
+    const manMatches = [...text.matchAll(/(\d{1,3})\s*만\s*원/g)].map((m) => Number(m[1]) * 10000);
+    const parsedCost = [...wonMatches, ...manMatches].filter((v) => v >= 5000 && v <= 20000000)[0] || 0;
+
+    // 3. Extract Hotel
+    let detectedHotel = null;
+    if (bestCity.tp === 'ovs' && Array.isArray(OVS_HOTELS[bestCity.id])) {
+      const low = text.toLowerCase();
+      const hitH = OVS_HOTELS[bestCity.id].find((h) => h.name && h.name.length >= 6 && low.includes(h.name.toLowerCase()));
+      if (hitH) detectedHotel = { name: hitH.name, key: hitH.key, lat: hitH.lat, lng: hitH.lng, perNight: Math.round(((hitH.min_usd || 0) * (FX.rates.KRW || 1340.71)) / 100) * 100 };
+    }
+    if (!detectedHotel) {
+      const hEn = text.match(/\b((?:Hotel|Resort|The|Grand|Park|Cross|Swissotel|InterContinental|Hilton|Hyatt|Marriott|Solaria|Dormy|Vessel|Mitsui|Daiwa|Richmond|APA|Sotetsu|Gracery|Monterey|Nikko|Centara|Furama|Pullman|Sheraton|Novotel)[A-Za-z0-9 '&.-]{3,38})/i);
+      const hKo = text.match(/([가-힣A-Za-z0-9 ]{2,22}(?:호텔|리조트|료칸|풀빌라|스테이|하우스|펜션))/);
+      if (hEn) detectedHotel = { name: hEn[1].trim(), key: '', perNight: 0 };
+      else if (hKo) detectedHotel = { name: hKo[1].trim(), key: '', perNight: 0 };
+    }
+
+    // 4. Extract Stops (Known catalog spots + YouTube timestamps + Arrow/Bullet custom lines)
+    const stops = [];
+    const seen = new Set();
+    const pushStop = (name, catHint = '', dayHint = 0, coord = null) => {
+      const clean = String(name || '')
+        .replace(/^\s*(?:[-•*·▶►👉✅📍🍽️🏨✈️🔥⭐\d]+[.)]?\s*)+/, '')
+        .replace(/^\s*\d{1,2}:\d{2}(?::\d{2})?\s*[-~:]?\s*/, '')
+        .replace(/\s*(?:꼭\s*가라|추천|필수|가보기|먹기|방문|가기|강추|존맛|꿀팁).*$/g, '')
+        .trim();
+      if (!clean || clean.length < 2 || clean.length > 42) return;
+      if (/^(?:https?:|www\.|예약번호|체크인|체크아웃|결제|금액|무료취소|출발|도착|항공|숙소|일정|준비물|\d+일차|day\s*\d)/i.test(clean)) return;
+      if (detectedHotel && clean.toLowerCase().includes(detectedHotel.name.toLowerCase().slice(0, 8))) return;
+      const key = clean.toLowerCase().replace(/\s+/g, '');
+      if (seen.has(key)) return;
+      seen.add(key);
+      const cat = catHint || (FOOD_INTENT_RE.test(clean) || RV_DISH_RE.test(clean) ? 'food' : 'act');
+      const pt = coord || lookupSpotCoordOffline(bestCity.tp, bestCity.id, clean);
+      stops.push({ name: clean, cat, dayHint, lat: pt ? pt.lat : null, lng: pt ? pt.lng : null });
+    };
+
+    // Pass A: Match known curated spots & foods directly inside freeform text
+    const citySpots = bestCity.tp === 'ovs' ? (OVS_SPOTS_DATA[bestCity.id] || []) : (DOM_SPOTS_DATA[bestCity.id] || []);
+    for (const sp of citySpots) {
+      const nm = sp.name || sp.t || '';
+      const toks = nm.split(/[&·,/()]/).map((s) => s.trim()).filter((s) => s.length >= 2);
+      if (toks.some((tk) => text.toLowerCase().includes(tk.toLowerCase()))) {
+        pushStop(nm, 'act', 0);
+      }
+    }
+    const knownCoordList = SPOT_COORDS_DB[bestCity.id] || [];
+    for (const [pat, lat, lng] of knownCoordList) {
+      const alts = pat.split('|');
+      for (const a of alts) {
+        const plain = a.replace(/\\./g, '.');
+        if (plain.length >= 2 && new RegExp(a, 'i').test(text)) {
+          if (!stops.some((x) => new RegExp(pat, 'i').test(x.name))) {
+            pushStop(plain, FOOD_INTENT_RE.test(plain) ? 'food' : 'act', 0, { lat, lng });
+          }
+          break;
+        }
+      }
+    }
+
+    // Pass B: Line-by-line / YouTube timestamps / Arrow chains (`A → B → C`)
+    const rawLines = text.split(/\r?\n/);
+    let curDayHint = 0;
+    for (const line of rawLines) {
+      const l = line.trim();
+      if (!l) continue;
+      const dm = l.match(/(?:day\s*(\d)|(\d)\s*일차|첫째\s*날|둘째\s*날|셋째\s*날|넷째\s*날)/i);
+      if (dm) {
+        curDayHint = Number(dm[1] || dm[2]) || (l.includes('첫째') ? 1 : l.includes('둘째') ? 2 : l.includes('셋째') ? 3 : l.includes('넷째') ? 4 : curDayHint);
+      }
+      // Split by arrow or slash if it looks like an itinerary chain
+      const segs = /(?:→|->|=>|\/)/.test(l) ? l.split(/(?:→|->|=>|\/)/) : [l];
+      for (const seg of segs) {
+        const s = seg.trim();
+        if (!s) continue;
+        const isTs = /^\d{1,2}:\d{2}\s+/.test(s);
+        const isBullet = /^[-•*·▶👉\d]+[.)]?\s+/.test(s);
+        const isShortChain = segs.length >= 2 && s.length <= 28;
+        if (isTs || isBullet || isShortChain) {
+          const cleaned = s.replace(/(?:day\s*\d|\d\s*일차)[:\s-]*/i, '').trim();
+          if (cleaned && !/202\d[./-]\d|예약번호|결제금액|원$/.test(cleaned)) {
+            pushStop(cleaned, '', curDayHint);
+          }
+        }
+      }
+    }
+
+    // 5. Compute Geographic Centroid & Best-Value Stay near Centroid
+    const geoStops = stops.filter((x) => x.lat != null && x.lng != null);
+    let centroid = null;
+    let recStay = null;
+    if (geoStops.length) {
+      centroid = {
+        lat: geoStops.reduce((a, x) => a + x.lat, 0) / geoStops.length,
+        lng: geoStops.reduce((a, x) => a + x.lng, 0) / geoStops.length,
+      };
+      if (bestCity.tp === 'ovs' && Array.isArray(OVS_HOTELS[bestCity.id])) {
+        const usdKrw = FX.rates.KRW || 1340.71;
+        const cands = OVS_HOTELS[bestCity.id]
+          .filter((h) => h.lat != null && h.lng != null && h.min_usd > 0 && !MEDIAN_HOSTEL_RE.test(h.name || '') && !MEDIAN_MOTEL_RE.test(h.name || ''))
+          .map((h) => ({
+            raw: h,
+            distKm: haversineKm({ lat: Number(h.lat), lng: Number(h.lng) }, centroid),
+            pn: Math.round((Number(h.min_usd) * usdKrw) / 100) * 100,
+            rating: Number(h.rating) || 4.0,
+          }))
+          .filter((x) => x.distKm <= 4.5)
+          .sort((a, b) => (a.distKm * 35000 + a.pn) - (b.distKm * 35000 + b.pn));
+        if (cands.length) recStay = cands[0];
+      }
+    }
+
+    return {
+      city: bestCity,
+      cityName: bestCity.tp === 'ovs' ? (CLIMATE[bestCity.id]?.name || bestCity.id) : bestCity.id,
+      flag: bestCity.tp === 'ovs' ? (CLIMATE[bestCity.id]?.flag || '✈️') : '📍',
+      flightNo,
+      bookRef,
+      d1,
+      d2: addDays(d1, nights),
+      nights,
+      days: nights + 1,
+      parsedCost,
+      freeCancelDate,
+      detectedHotel,
+      stops: stops.slice(0, 18),
+      centroid,
+      recStay,
+    };
+  }
+
+  function buildReversePlanFromParsed(p) {
+    const days = p.days;
+    const isDom = p.city.tp === 'dom';
+    const cityHint = p.cityName;
+    const stayObj = p.detectedHotel || (p.recStay ? { name: p.recStay.raw.name, key: p.recStay.raw.key, perNight: p.recStay.pn } : null);
+    const items = [];
+    let seq = 1;
+    const mkId = () => `rv_${Date.now()}_${seq++}`;
+    const mapFor = (nm) => isDom ? linkNaverMap(`${nm} ${cityHint}`) : linkGoogleMap(`${nm} ${cityHint}`);
+
+    // Flight / arrival anchor on Day 1
+    if (p.flightNo || !isDom) {
+      items.push({
+        id: mkId(), day: 1, time: '09:30', cat: 'flight',
+        name: p.flightNo ? `${p.flightNo} 출발 → ${cityHint}` : `${S.depAirport || 'ICN'} 출발 → ${cityHint}`,
+        note: p.bookRef ? `복붙 자동 추출 · 예약번호 ${p.bookRef}` : '복붙 역설계 자동 배치',
+        cost: p.flightNo && p.parsedCost > 0 ? p.parsedCost : 0,
+        bookRef: p.bookRef || '',
+      });
+    }
+    if (stayObj) {
+      const stayTotal = stayObj.perNight > 0 ? stayObj.perNight * p.nights : (!p.flightNo && p.parsedCost > 0 ? p.parsedCost : 0);
+      items.push({
+        id: mkId(), day: 1, time: '15:00', cat: 'stay',
+        name: `🏨 ${stayObj.name} 체크인`,
+        note: p.recStay && !p.detectedHotel ? `동선 무게중심 ${p.recStay.distKm.toFixed(1)}km · ${fmtWon(p.recStay.pn)}/박` : '복붙 자동 추출 숙소',
+        cost: stayTotal,
+        bookRef: !p.flightNo ? (p.bookRef || '') : '',
+        mapUrl: mapFor(stayObj.name),
+      });
+    }
+
+    // Cluster stops geographically (sort by angle from centroid so each day clusters together!)
+    const dayTripStops = p.stops.filter((s) => DAY_TRIP_RE.test(s.name));
+    const normalStops = p.stops.filter((s) => !DAY_TRIP_RE.test(s.name));
+    if (p.centroid && normalStops.length > 2) {
+      normalStops.sort((a, b) => {
+        if (a.dayHint && b.dayHint && a.dayHint !== b.dayHint) return a.dayHint - b.dayHint;
+        const angA = (a.lat != null) ? Math.atan2(a.lat - p.centroid.lat, a.lng - p.centroid.lng) : 9;
+        const angB = (b.lat != null) ? Math.atan2(b.lat - p.centroid.lat, b.lng - p.centroid.lng) : 9;
+        return angA - angB;
+      });
+    }
+
+    const buckets = Array.from({ length: days }, () => []);
+    // Place day trips on middle day (Day 2)
+    dayTripStops.forEach((s) => {
+      const td = days >= 3 ? 2 : 1;
+      buckets[td - 1].push(s);
+    });
+    // Distribute normal stops respecting dayHint or balanced geo-chunks
+    const freeStops = [];
+    normalStops.forEach((s) => {
+      if (s.dayHint >= 1 && s.dayHint <= days) buckets[s.dayHint - 1].push(s);
+      else freeStops.push(s);
+    });
+    const perDayTarget = Math.max(2, Math.ceil(freeStops.length / days));
+    let curD = 0;
+    freeStops.forEach((s) => {
+      while (curD < days - 1 && buckets[curD].length >= perDayTarget) curD++;
+      buckets[curD].push(s);
+    });
+
+    const slots = ['10:00', '12:30', '14:30', '17:00', '19:00', '20:30'];
+    buckets.forEach((arr, di) => {
+      const dayNum = di + 1;
+      arr.forEach((s, si) => {
+        const tm = dayNum === 1 ? (slots[Math.min(si + 2, slots.length - 1)]) : (slots[Math.min(si, slots.length - 1)]);
+        items.push({
+          id: mkId(), day: dayNum, time: tm, cat: s.cat,
+          name: s.name,
+          note: '📥 글 복붙 역설계 추출',
+          cost: 0,
+          lat: s.lat, lng: s.lng,
+          mapUrl: mapFor(s.name),
+        });
+      });
+    });
+
+    // Save extracted flight & hotel into Offline Arrival Card automatically!
+    if (p.flightNo) S.arrivalCard.flightNo = p.flightNo;
+    if (stayObj && stayObj.name) S.arrivalCard.hotelEn = stayObj.name;
+
+    const metaStays = stayObj ? [{
+      name: stayObj.name, key: stayObj.key || '', zone: p.recStay ? `무게중심 ${p.recStay.distKm.toFixed(1)}km` : cityHint,
+      perNight: stayObj.perNight || 0, total: (stayObj.perNight || 0) * p.nights,
+      nights: p.nights, startDay: 1, endDay: p.nights,
+      url: isDom ? yeogiQ(stayObj.name) : linkBooking(stayObj.name, p.d1, p.d2, S.pax),
+    }] : [];
+
+    return {
+      id: `rev:${p.city.tp}:${p.city.id}:${Date.now()}`,
+      title: `📥 ${cityHint} 역설계 ${p.nights}박${days}일`,
+      dest: cityHint,
+      date: p.d1,
+      days,
+      items,
+      meta: {
+        tp: p.city.tp, id: p.city.id, date: p.d1, nights: p.nights, pax: S.pax,
+        stays: metaStays, flightNo: p.flightNo, bookRef: p.bookRef,
+      },
+    };
+  }
+
+  function openReversePasteModal() {
+    let parsed = null;
+    let lastRaw = '';
+    const sampleDemo = `[친구 카톡 / 유튜브 타임스탬프 예시]
+01:20 아사쿠사 센소지
+04:15 도쿄역 마루노우치 라멘
+09:30 시부야 스카이
+14:20 팀랩 플래닛츠 도요스
+숙소: Hotel Gracery Shinjuku
+체크인 2027-01-15 체크아웃 2027-01-18 예약번호 ABC9281 무료취소 2027-01-08까지 480,000원
+항공편 KE703`;
+
+    const renderPreview = () => {
+      if (!parsed) return '';
+      const p = parsed;
+      return `
+        <div class="rv-res-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+            <strong style="font-size:13px;">${p.flag} ${esc(p.cityName)} 자동 인식 · ${fmtDateShort(p.d1)} (${p.nights}박${p.days}일)</strong>
+            <span class="badge good" style="font-size:10px;">장소 ${p.stops.length}곳 추출</span>
+          </div>
+          <div class="rv-meta-pills">
+            ${p.flightNo ? `<span class="badge brand">✈ ${esc(p.flightNo)}</span>` : ''}
+            ${p.bookRef ? `<span class="badge">🔖 ${esc(p.bookRef)}</span>` : ''}
+            ${p.parsedCost > 0 ? `<span class="badge good">💰 ${fmtWon(p.parsedCost)}</span>` : ''}
+            ${p.freeCancelDate ? `<span class="badge warn">📌 무료취소 ~${fmtDateShort(p.freeCancelDate)}</span>` : ''}
+            ${p.detectedHotel ? `<span class="badge">🏨 ${esc(p.detectedHotel.name)}</span>` : ''}
+          </div>
+          ${p.stops.length ? `
+            <div class="rv-stops">
+              ${p.stops.map((s) => `<span class="rv-stop-chip">${s.cat === 'food' ? '🍽' : '📍'} ${esc(s.name)}${s.lat != null ? ' 🛰️' : ''}</span>`).join('')}
+            </div>
+          ` : `<div class="notice" style="margin-top:6px;">추출된 명소가 적습니다. 장소명이나 타임스탬프·화살표(A → B)를 함께 붙여넣어 보세요.</div>`}
+          ${p.recStay && !p.detectedHotel ? `
+            <div class="rv-centroid-box">
+              <strong>🎯 동선 무게중심 최적 숙소 자동 추천</strong>
+              <div style="font-size:11.2px;margin-top:2px;">${esc(p.recStay.raw.name)} · 추출 동선 중심에서 <b>${p.recStay.distKm.toFixed(1)}km</b> · ★${p.recStay.rating} · <b>${fmtWon(p.recStay.pn)}/박</b></div>
+            </div>
+          ` : ''}
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">
+            <button type="button" class="btn sm primary" id="btnRvBuildPlan" style="flex:1;">✨ 1초 만에 내 일정 완성</button>
+            ${p.freeCancelDate && (p.detectedHotel || p.recStay) ? `<button type="button" class="btn sm soft" id="btnRvAddOpt">📌 콜옵션 등록</button>` : ''}
+            <button type="button" class="btn sm" id="btnRvArrivalCard">🛂 기내 입국카드</button>
+          </div>
+        </div>
+      `;
+    };
+
+    const html = `
+      <div class="rv-wrap">
+        <div class="notice" style="margin-bottom:8px;font-size:11px;">
+          <strong>🔒 100% 기기 내 오프라인 분석(서버 전송 0):</strong> 유튜브 타임스탬프·블로그 후기·친구 카톡·아고다/항공사 예약 문자를 형식 불문 통째로 붙여넣으세요.
+        </div>
+        <textarea class="input" id="rvPasteInput" rows="6" placeholder="카톡 대화, 블로그 복사본, 유튜브 01:20 타임스탬프, 예약 문자를 통째로 붙여넣기..." style="width:100%;font-size:12px;line-height:1.45;resize:vertical;"></textarea>
+        <div style="display:flex;gap:6px;margin-top:7px;">
+          <button type="button" class="btn sm primary" id="btnRvAnalyze" style="flex:1;">⚡ 1초 역설계 분석</button>
+          <button type="button" class="btn sm soft" id="btnRvSample">예시 채우기</button>
+          <button type="button" class="btn sm" id="btnRvOpenArrivalOnly">🛂 입국카드</button>
+        </div>
+        <div id="rvPreviewMount" style="margin-top:10px;"></div>
+      </div>
+    `;
+
+    openModal('📥 아무 글이나 던져라 · 1초 일정 역설계', html);
+
+    const bindPreview = () => {
+      const bPlan = $('#btnRvBuildPlan');
+      if (bPlan && parsed) {
+        bPlan.onclick = () => {
+          const plan = buildReversePlanFromParsed(parsed);
+          S.plan = plan;
+          S.date = parsed.d1;
+          S.nights = parsed.nights;
+          if (MONTHS.includes(parsed.d1.slice(0, 7))) S.month = parsed.d1.slice(0, 7);
+          upsertSavedPlan(S.plan, { setActive: true, idOverride: plan.id });
+          S.planExpandedId = S.activePlanId;
+          S.activePlanDay = 1;
+          persist();
+          updateHeaderBadges();
+          updateSearchPill();
+          closeModal();
+          S.tab = 'plan';
+          S.planView = 'detail';
+          renderMain();
+          showToast(`✨ ${parsed.cityName} 일정 역설계 완료! (기내 입국카드 자동 연동)`);
+        };
+      }
+      const bOpt = $('#btnRvAddOpt');
+      if (bOpt && parsed) {
+        bOpt.onclick = () => {
+          const st = parsed.detectedHotel || (parsed.recStay ? { name: parsed.recStay.raw.name, key: parsed.recStay.raw.key, perNight: parsed.recStay.pn } : null);
+          if (!st) return;
+          const pn = st.perNight > 0 ? st.perNight : (parsed.parsedCost > 0 ? Math.round(parsed.parsedCost / parsed.nights) : 150000);
+          S.hotelOptions.unshift({
+            id: 'opt_' + Date.now(), tp: parsed.city.tp, cityId: parsed.city.id, hotelKey: st.key || '',
+            hotelName: st.name, d1: parsed.d1, d2: parsed.d2, nights: parsed.nights, pax: S.pax,
+            bookedPerNight: pn, freeCancelUntil: parsed.freeCancelDate,
+            url: parsed.city.tp === 'ovs' ? linkBooking(st.name, parsed.d1, parsed.d2, S.pax) : yeogiQ(st.name),
+            savedAt: Date.now(),
+          });
+          persist();
+          showToast(`📌 ${st.name} 무료취소 콜옵션(~${fmtDateShort(parsed.freeCancelDate)}) 등록 완료!`);
+        };
+      }
+      const bArr = $('#btnRvArrivalCard');
+      if (bArr && parsed) {
+        bArr.onclick = () => {
+          if (parsed.flightNo) S.arrivalCard.flightNo = parsed.flightNo;
+          if (parsed.detectedHotel) S.arrivalCard.hotelEn = parsed.detectedHotel.name;
+          else if (parsed.recStay) S.arrivalCard.hotelEn = parsed.recStay.raw.name;
+          persist();
+          openArrivalCardModal(parsed.city.id, parsed.d1, parsed.nights);
+        };
+      }
+    };
+
+    const runAnalyze = () => {
+      lastRaw = $('#rvPasteInput')?.value || '';
+      parsed = parseArbitraryTravelText(lastRaw);
+      if (!parsed) { showToast('텍스트를 붙여넣어 주세요'); return; }
+      $('#rvPreviewMount').innerHTML = renderPreview();
+      bindPreview();
+    };
+    $('#btnRvAnalyze').onclick = runAnalyze;
+    $('#btnRvSample').onclick = () => {
+      $('#rvPasteInput').value = sampleDemo;
+      runAnalyze();
+    };
+    $('#btnRvOpenArrivalOnly').onclick = () => openArrivalCardModal();
+  }
+
+  function openArrivalCardModal(codeOverride = '', d1Override = '', nightsOverride = 0) {
+    const m = S.plan?.meta || {};
+    const code = codeOverride || (m.tp === 'ovs' && CLIMATE[m.id] ? m.id : 'TYO');
+    const c = CLIMATE[code] || { name: '해외 도시', country: '', airport: code, flag: '✈️' };
+    const oi = OVS_INFO[code] || { cc: 'JP' };
+    const eLink = E_ARRIVAL_LINKS[oi.cc] || null;
+    const planStay = m.stays && m.stays[0] ? m.stays[0].name : '';
+    const d1 = d1Override || m.date || S.plan?.date || S.date || defaultDatesForMonth(S.month).d1;
+    const nights = nightsOverride || m.nights || Math.max((S.plan?.days || 4) - 1, 1);
+    const ac = S.arrivalCard || {};
+    const flightNo = ac.flightNo || m.flightNo || 'KE703 (수정 가능)';
+    const hotelEn = ac.hotelEn || planStay || 'HOTEL NAME (아래에서 입력)';
+    const address = ac.address || `${c.name}, ${c.country}`;
+    const postal = ac.postal || '-';
+    const phone = ac.phone || '-';
+
+    const renderCard = () => `
+      <div class="arr-wrap">
+        <div class="arr-paper">
+          <div class="arr-paper-hd">
+            <span>🛂 IN-FLIGHT ARRIVAL CARD · 기내 오프라인 전용</span>
+            <span>${esc(c.flag)} ${esc(oi.cc || '')}</span>
+          </div>
+          <div class="arr-grid">
+            <div class="arr-field"><small>FLIGHT NO (항공편명)</small><strong>${esc((S.arrivalCard.flightNo || m.flightNo || '-').toUpperCase())}</strong></div>
+            <div class="arr-field"><small>LENGTH OF STAY (체류기간)</small><strong>${nights} NIGHTS / ${nights + 1} DAYS</strong></div>
+            <div class="arr-field full"><small>HOTEL / ACCOMMODATION (숙소 영문명)</small><strong>${esc((S.arrivalCard.hotelEn || planStay || '미입력').toUpperCase())}</strong></div>
+            <div class="arr-field full"><small>ADDRESS IN DESTINATION (현지 주소)</small><strong>${esc((S.arrivalCard.address || `${c.name}, ${c.country}`).toUpperCase())}</strong></div>
+            <div class="arr-field"><small>POSTAL CODE (우편번호)</small><strong>${esc(S.arrivalCard.postal || '-')}</strong></div>
+            <div class="arr-field"><small>HOTEL TEL (현지 전화)</small><strong>${esc(S.arrivalCard.phone || '-')}</strong></div>
+            <div class="arr-field"><small>ARRIVAL ~ DEPARTURE</small><strong>${esc(d1)} ~ ${esc(addDays(d1, nights))}</strong></div>
+            <div class="arr-field"><small>PURPOSE (방문목적)</small><strong>TOURISM / SIGHTSEEING</strong></div>
+          </div>
+        </div>
+
+        ${eLink ? `
+          <div class="notice" style="margin:9px 0;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div style="min-width:0;font-size:11px;"><strong>📲 출발 전 전자입국 등록:</strong> ${esc(eLink.note)}</div>
+            <a class="btn sm primary" href="${esc(eLink.url)}" target="_blank" rel="noopener" style="flex:none;">${esc(eLink.name.split(' ')[0])} ↗</a>
+          </div>
+        ` : ''}
+
+        <form id="arrEditForm" class="card" style="padding:9px;display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+          <input class="input" name="flightNo" value="${esc(S.arrivalCard.flightNo || m.flightNo || '')}" placeholder="편명 (예: KE703)" style="padding:6px 8px;font-size:11.5px;">
+          <input class="input" name="postal" value="${esc(S.arrivalCard.postal || '')}" placeholder="우편번호 (예: 160-8466)" style="padding:6px 8px;font-size:11.5px;">
+          <input class="input" name="hotelEn" value="${esc(S.arrivalCard.hotelEn || planStay || '')}" placeholder="호텔 영문 풀네임" style="grid-column:span 2;padding:6px 8px;font-size:11.5px;">
+          <input class="input" name="address" value="${esc(S.arrivalCard.address || '')}" placeholder="호텔 영문 주소 (복붙)" style="grid-column:span 2;padding:6px 8px;font-size:11.5px;">
+          <input class="input" name="phone" value="${esc(S.arrivalCard.phone || '')}" placeholder="호텔 전화 (예: +81-3-xxxx)" style="padding:6px 8px;font-size:11.5px;">
+          <button type="submit" class="btn sm primary">💾 기내 오프라인 저장</button>
+        </form>
+      </div>
+    `;
+
+    const bind = () => {
+      const f = $('#arrEditForm');
+      if (f) {
+        f.onsubmit = (e) => {
+          e.preventDefault();
+          S.arrivalCard = {
+            ...S.arrivalCard,
+            flightNo: f.flightNo.value.trim(),
+            hotelEn: f.hotelEn.value.trim(),
+            address: f.address.value.trim(),
+            postal: f.postal.value.trim(),
+            phone: f.phone.value.trim(),
+          };
+          persist();
+          $('#modalBody').innerHTML = renderCard();
+          bind();
+          showToast('🛂 기내 오프라인 입국카드에 저장했습니다!');
+        };
+      }
+    };
+
+    openModal('🛂 기내 오프라인 입국신고서 베껴쓰기 카드', renderCard());
+    bind();
+  }
+
+  // --- (2) Domino Live Rerouting (Real-Time Delay Shift & Collision Fix) ---
+  function parseHmToMin(hm) {
+    const m = String(hm || '').match(/^(\d{1,2}):(\d{2})$/);
+    return m ? (Number(m[1]) * 60 + Number(m[2])) : null;
+  }
+  function fmtMinToHm(mins) {
+    const clamped = Math.max(0, Math.min(23 * 60 + 55, Math.round(mins)));
+    const h = Math.floor(clamped / 60);
+    const mm = clamped % 60;
+    return `${String(h).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  }
+  function isHardAnchorItem(it) {
+    if (!it) return false;
+    const nm = String(it.name || '');
+    if (it.cat === 'flight' || nm.includes('귀국') || nm.includes('공항') || nm.includes('출발 →') || nm.includes('체크아웃')) return true;
+    if (it.bookRef && String(it.bookRef).trim()) return true;
+    return false;
+  }
+
+  function applyDominoShift(dayNum, shiftMin) {
+    if (!S.plan || !Array.isArray(S.plan.items)) return null;
+    const days = Math.max(S.plan.days || 1, 1);
+    const dayItems = S.plan.items
+      .filter((x) => x.day === dayNum)
+      .sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
+    if (!dayItems.length) { showToast('밀어낼 일정이 없습니다'); return null; }
+
+    if (!S.plan.dominoBackup) {
+      S.plan.dominoBackup = JSON.parse(JSON.stringify(S.plan.items));
+    }
+
+    // Start shifting from the first unchecked flexible item (or first item)
+    const startIdx = Math.max(0, dayItems.findIndex((x) => !x.done && !isHardAnchorItem(x)));
+    const movedToNext = [];
+    const trimmed = [];
+    const updatedDay = [];
+
+    for (let i = 0; i < dayItems.length; i++) {
+      const it = { ...dayItems[i] };
+      if (i < startIdx || isHardAnchorItem(it)) {
+        updatedDay.push(it);
+        continue;
+      }
+      const baseMin = parseHmToMin(it.time);
+      if (baseMin == null) { updatedDay.push(it); continue; }
+      const nextMin = baseMin + shiftMin;
+
+      // Check collision with any upcoming Hard Anchor on same day
+      const nextAnchor = dayItems.slice(i + 1).find((x) => isHardAnchorItem(x) && parseHmToMin(x.time) != null);
+      const anchorMin = nextAnchor ? parseHmToMin(nextAnchor.time) : null;
+      const hitsAnchor = shiftMin > 0 && anchorMin != null && nextMin >= anchorMin - 25;
+      const hitsNight = shiftMin > 0 && nextMin > 22 * 60 && it.cat === 'act' && !/야경|야시장|바|루프탑|술/i.test(it.name || '');
+
+      if ((hitsAnchor || hitsNight) && it.cat === 'act') {
+        if (dayNum < days) {
+          movedToNext.push({ ...it, day: dayNum + 1, time: '10:30', note: `${it.note ? it.note + ' · ' : ''}⚡ Day ${dayNum} 지연으로 자동 이월` });
+        } else {
+          trimmed.push(it);
+        }
+        continue;
+      }
+      it.time = fmtMinToHm(nextMin);
+      updatedDay.push(it);
+    }
+
+    S.plan.items = S.plan.items.filter((x) => x.day !== dayNum).concat(updatedDay, movedToNext);
+    syncActivePlanToSaved();
+    persist();
+    renderMain();
+
+    const sign = shiftMin > 0 ? `+${shiftMin}분` : `${shiftMin}분`;
+    let msg = `⚡ Day ${dayNum} 남은 일정 ${sign} 도미노 재조정 완료!`;
+    if (movedToNext.length) msg += ` (충돌 ${movedToNext.length}건 → Day ${dayNum + 1} 자동 이월)`;
+    else if (trimmed.length) msg += ` (하드앵커 충돌 ${trimmed.length}건 압축)`;
+    showToast(msg);
+    return { movedToNext, trimmed, msg };
+  }
+
+  function undoDominoShift() {
+    if (!S.plan || !S.plan.dominoBackup) return;
+    S.plan.items = S.plan.dominoBackup;
+    delete S.plan.dominoBackup;
+    syncActivePlanToSaved();
+    persist();
+    renderMain();
+    showToast('↩ 도미노 일정 조정을 원래대로 복원했습니다');
+  }
+
+  // --- (3) Travel PPP: Same Money, Different Class (Domestic vs Overseas) ---
+  function computeTravelPppList(budgetPerPax, nights = S.nights, pax = S.pax) {
+    const d1 = S.date || defaultDatesForMonth(S.month).d1;
+    const days = nights + 1;
+    const rows = [];
+
+    const gradeFor = (ratio, diff) => {
+      if (ratio >= 1.38) return { key: 'royal', ico: '👑', lbl: '왕족', cls: 'royal', desc: '5성 리조트·파인다이닝·매일 택시/스파 여유' };
+      if (ratio >= 1.12) return { key: 'noble', ico: '🎩', lbl: '귀족', cls: 'noble', desc: '4성급 호캉스·여유 미식·핵심 체험 풀코스' };
+      if (ratio >= 0.92) return { key: 'mid', ico: '🙂', lbl: '중산층', cls: 'mid', desc: '깔끔한 보통 숙소·표준 식비 밸런스 여행' };
+      if (ratio >= 0.78) return { key: 'value', ico: '🎒', lbl: '평민·알뜰', cls: 'value', desc: '가성비 숙소·로컬 맛집·대중교통 절약형' };
+      return { key: 'over', ico: '💸', lbl: '예산 초과', cls: 'over', desc: `1인 약 ${fmtMan(Math.abs(diff))} 부족 (1박 단축·땡처리 필요)` };
+    };
+
+    // Domestic 6 flagship regions (All-in including round-trip flight/KTX est)
+    for (const dk of ['제주', '부산', '강릉', '여수', '경주', '속초']) {
+      const b = getDomValueBundle(dk, nights, pax, d1);
+      if (!b || !b.hasStay) continue;
+      const transPP = (DOM_TRANSIT_EST[dk]?.amt) || 55000;
+      const allIn = (b.totalAllInPerPax || b.totalWithFoodPerPax || 0) + transPP;
+      if (!(allIn > 0)) continue;
+      const ratio = budgetPerPax / allIn;
+      const diff = budgetPerPax - allIn;
+      rows.push({
+        tp: 'dom', id: dk, name: dk, flag: '🇰🇷', allIn, diff, ratio,
+        grade: gradeFor(ratio, diff),
+        brk: `${dk === '제주' ? '항공·렌터카' : '왕복교통'} ${fmtMan(transPP + (b.rentalPerPax || 0))} · 숙소 ${fmtMan(b.perPax)} · 식비 ${fmtMan(b.foodPerPax)}`,
+      });
+    }
+
+    // Overseas 13 cities (All-in including flight + stay + tax + transit + food)
+    for (const cd of OVS_CODES) {
+      const b = getCityValueBundle(cd, S.month, nights, pax, d1);
+      if (!b || !b.hasFlight || !b.totalWithFoodPerPax) continue;
+      const rule = OTA_TAX_RULES[cd] || { rate: 0.14 };
+      const taxPP = Math.round((b.stayPerPax || 0) * rule.rate) + calcCityTaxPerPaxKrw(cd, d1, (b.stayPerPax || 0) / Math.max(nights, 1), nights).krw;
+      const allIn = b.totalWithFoodPerPax + taxPP;
+      const ratio = budgetPerPax / allIn;
+      const diff = budgetPerPax - allIn;
+      rows.push({
+        tp: 'ovs', id: cd, name: b.city.name, flag: b.city.flag, allIn, diff, ratio,
+        grade: gradeFor(ratio, diff),
+        brk: `항공 ${fmtMan(b.flightPerPax)} · 숙소·세금 ${fmtMan(b.stayPerPax + taxPP)} · 식비·교통 ${fmtMan(b.foodPerPax + b.transitPerPax)}`,
+      });
+    }
+
+    rows.sort((a, b) => b.ratio - a.ratio);
+    const jeju = rows.find((x) => x.tp === 'dom' && x.id === '제주') || rows.find((x) => x.tp === 'dom') || null;
+    const ovsBeatJeju = jeju
+      ? rows.filter((x) => x.tp === 'ovs').sort((a, b) => a.allIn - b.allIn).slice(0, 3)
+      : [];
+    return { rows, jeju, ovsBeatJeju, d1, nights, days };
+  }
+
+  function openTravelPppModal() {
+    let curBudget = S.pppBudget || 850000;
+    let curNights = S.nights || 3;
+
+    const renderBody = () => {
+      const res = computeTravelPppList(curBudget, curNights, S.pax);
+      const j = res.jeju;
+      const duelHtml = (j && res.ovsBeatJeju.length) ? `
+        <div class="ppp-duel">
+          <div class="ppp-duel-kicker">🥊 국내 vs 해외 정면 맞대결 (${curNights}박${curNights + 1}일 · 1인 All-in)</div>
+          <div class="ppp-duel-main">
+            <strong>🇰🇷 ${esc(j.name)} (${fmtMan(j.allIn)}원 · ${j.grade.ico}${j.grade.lbl})</strong> 갈 돈이면?
+          </div>
+          <div class="ppp-duel-picks">
+            ${res.ovsBeatJeju.map((o) => {
+              const delta = o.allIn - j.allIn;
+              const dTxt = delta <= 0 ? `오히려 ${fmtMan(Math.abs(delta))}원 저렴!` : `+${fmtMan(delta)}원만 보태면`;
+              return `<span class="ppp-duel-chip">${o.flag} <b>${esc(o.name)}</b> ${dTxt} (${o.grade.ico}${o.grade.lbl})</span>`;
+            }).join('')}
+          </div>
+        </div>
+      ` : '';
+
+      return `
+        <div class="ppp-wrap">
+          <div class="ppp-ctrl">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;">
+              <span style="font-size:11.5px;font-weight:800;color:var(--muted);">1인 총예산 (항공·숙소·세금·식비 포함)</span>
+              <strong style="font-size:18px;font-weight:900;color:var(--brand);">${fmtWon(curBudget)}</strong>
+            </div>
+            <input type="range" id="pppBudgetSlider" min="350000" max="2000000" step="50000" value="${curBudget}" style="width:100%;accent-color:var(--brand);margin:6px 0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+              <div class="chip-strip">
+                ${[500000, 800000, 1000000, 1500000].map((v) => `<button type="button" class="chip ${curBudget === v ? 'brand active' : ''}" data-ppp-b="${v}" style="font-size:10.5px;padding:3px 8px;">${Math.round(v / 10000)}만</button>`).join('')}
+              </div>
+              <div class="chip-strip">
+                ${[2, 3, 4].map((n) => `<button type="button" class="chip ${curNights === n ? 'brand active' : ''}" data-ppp-n="${n}" style="font-size:10.5px;padding:3px 8px;">${n}박</button>`).join('')}
+              </div>
+            </div>
+          </div>
+
+          ${duelHtml}
+
+          <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0 6px;">
+            <strong style="font-size:12px;">🏆 내 ${Math.round(curBudget / 10000)}만원의 도시별 체감 계급 (${res.rows.length}곳)</strong>
+            <button type="button" class="mini-btn" id="btnCopyPppKakao">📋 카톡 공유 복사</button>
+          </div>
+          <div class="ppp-list">
+            ${res.rows.map((r) => `
+              <div class="ppp-row is-${r.grade.cls}">
+                <div style="min-width:0;flex:1;">
+                  <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                    <span class="ppp-tier-badge is-${r.grade.cls}">${r.grade.ico} ${r.grade.lbl}</span>
+                    <strong style="font-size:13px;">${r.flag} ${esc(r.name)}</strong>
+                    <span style="font-size:11px;font-weight:800;color:var(--ink-2);">1인 ${fmtMan(r.allIn)}원</span>
+                    <span style="font-size:10px;font-weight:800;color:${r.diff >= 0 ? '#10b981' : '#f43f5e'};">${r.diff >= 0 ? `(여유 +${fmtMan(r.diff)})` : `(${fmtMan(Math.abs(r.diff))} 초과)`}</span>
+                  </div>
+                  <div style="font-size:10.3px;color:var(--ink-2);margin-top:2px;">${esc(r.grade.desc)}</div>
+                  <div style="font-size:9.6px;color:var(--muted);margin-top:1px;">${esc(r.brk)}</div>
+                </div>
+                <button type="button" class="mini-btn" data-ppp-open="${r.tp}:${esc(r.id)}" style="flex:none;">보기</button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    };
+
+    const bind = () => {
+      const sl = $('#pppBudgetSlider');
+      if (sl) sl.oninput = () => { curBudget = Number(sl.value); S.pppBudget = curBudget; persist(); $('#modalBody').innerHTML = renderBody(); bind(); };
+      $('#modalBody').querySelectorAll('[data-ppp-b]').forEach((b) => {
+        b.onclick = () => { curBudget = Number(b.dataset.pppB); S.pppBudget = curBudget; persist(); $('#modalBody').innerHTML = renderBody(); bind(); };
+      });
+      $('#modalBody').querySelectorAll('[data-ppp-n]').forEach((b) => {
+        b.onclick = () => { curNights = Number(b.dataset.pppN); $('#modalBody').innerHTML = renderBody(); bind(); };
+      });
+      $('#modalBody').querySelectorAll('[data-ppp-open]').forEach((b) => {
+        b.onclick = () => {
+          const [t, i] = b.dataset.pppOpen.split(':');
+          S.nights = curNights;
+          persist();
+          closeModal();
+          openDetail(t, i);
+        };
+      });
+      const cp = $('#btnCopyPppKakao');
+      if (cp) {
+        cp.onclick = () => {
+          const res = computeTravelPppList(curBudget, curNights, S.pax);
+          const lines = [
+            `🥊 [1인 ${Math.round(curBudget / 10000)}만원 · ${curNights}박${curNights + 1}일] 국내 vs 해외 체감 계급표`,
+            ...res.rows.slice(0, 8).map((r) => `• ${r.grade.ico} ${r.grade.lbl} | ${r.flag} ${r.name}: 1인 약 ${fmtMan(r.allIn)}원 (${r.diff >= 0 ? `여유 +${fmtMan(r.diff)}` : `${fmtMan(Math.abs(r.diff))} 초과`})`),
+            '※ 항공·숙소 보통가·세금·식비(보통) All-in 기준',
+          ];
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(lines.join('\n')).then(() => showToast('📋 국내 vs 해외 계급표를 복사했습니다!')).catch(() => {});
+          }
+        };
+      }
+    };
+
+    openModal('🥊 같은 돈, 다른 계급 · 국내 vs 해외 맞대결', renderBody());
+    bind();
+  }
+
+  // --- (4) Red-Pen Due Diligence Auditor (7 Field Traps + 1-Click Auto-Fix) ---
+  function auditTripPlan(plan) {
+    if (!plan || !Array.isArray(plan.items) || !plan.items.length) return { score: 0, grade: '-', issues: [] };
+    const meta = plan.meta || {};
+    const days = Math.max(plan.days || 1, 1);
+    const nights = Math.max(days - 1, 1);
+    const planStart = meta.date || plan.date || S.date || '';
+    const issues = [];
+
+    // Trap 1: First/Last Day Long Day-Trip
+    if (days >= 3) {
+      const risky = plan.items.filter((it) => (it.day === 1 || it.day === days) && it.cat === 'act' && DAY_TRIP_RE.test(it.name || ''));
+      if (risky.length) {
+        issues.push({
+          sev: 'crit', code: 'daytrip', penalty: 22,
+          title: `첫날/막날 장거리 투어 지뢰 (${risky[0].day}일차: ${risky[0].name})`,
+          desc: '공항 입·출국일에 왕복 2시간+ 근교 코스를 넣으면 비행기 지연·놓침 위험이 급증합니다.',
+          fixLbl: 'Day 2로 자동 이동', fixType: 'move_daytrip', targetId: risky[0].id,
+        });
+      }
+    }
+
+    // Trap 2: Zigzag Backtracking Route on any Day
+    for (let d = 1; d <= days; d++) {
+      const di = plan.items.filter((x) => x.day === d).sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
+      const h = analyzePlanDayHealth(di, meta);
+      if (h && h.canOptimize) {
+        issues.push({
+          sev: 'warn', code: `opt_${d}`, penalty: 14,
+          title: `Day ${d} 지그재그 왕복 동선 (-${h.savedKm}km 헛걸음)`,
+          desc: `현재 순서대로 이동 시 약 ${h.savedMin}분을 길 위에서 불필요하게 소모합니다.`,
+          fixLbl: `Day ${d} 1초 동선 최적화`, fixType: 'opt_day', targetDay: d,
+        });
+      }
+    }
+
+    // Trap 3: Last-Day Checkout Luggage Isolation
+    const lastDayItems = plan.items.filter((x) => x.day === days);
+    const lastActs = lastDayItems.filter((x) => x.cat === 'act' || x.cat === 'food');
+    const hasLuggagePlan = lastDayItems.some((x) => /짐|보관|락커|캐리어|체크아웃/i.test(`${x.name || ''} ${x.note || ''}`));
+    if (days >= 2 && lastActs.length >= 2 && !hasLuggagePlan) {
+      issues.push({
+        sev: 'warn', code: 'luggage', penalty: 10,
+        title: `막날(Day ${days}) 체크아웃 후 캐리어 고립 주의`,
+        desc: `귀국일 일정 ${lastActs.length}건에 짐 보관 계획이 없습니다. 11시 체크아웃 후 캐리어를 끌고 다닐 위험이 큽니다.`,
+        fixLbl: '11:00 짐 보관 슬롯 추가', fixType: 'add_luggage',
+      });
+    }
+
+    // Trap 4: Local Holiday / Peak Overlap
+    const cc = meta.tp === 'ovs' && OVS_INFO[meta.id] ? OVS_INFO[meta.id].cc : '';
+    if (cc && planStart) {
+      const peaks = getLocalPeakNotes(cc, planStart, nights);
+      if (peaks.length) {
+        issues.push({
+          sev: 'crit', code: 'holiday', penalty: 18,
+          title: `현지 대형 공휴일·성수기 정면 충돌 (${peaks[0]})`,
+          desc: '현지 연휴와 겹쳐 숙소 요금 급등·식당 휴무·관광지 극혼잡이 예상됩니다.',
+          fixLbl: '연차·절약 스캐너로 날짜 변경', fixType: 'open_leave',
+        });
+      }
+    }
+
+    // Trap 5: Meal Gaps or Repeated Identical Dish Category
+    let foodIssue = null;
+    for (let d = 1; d <= days; d++) {
+      const di = plan.items.filter((x) => x.day === d).sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
+      const foods = di.filter((x) => x.cat === 'food');
+      if (di.length >= 4 && foods.length === 0) {
+        foodIssue = { day: d, reason: `Day ${d}에 일정 ${di.length}건 중 식사가 0건(굶는 동선)` };
+        break;
+      }
+      const kws = foods.map((f) => { const m = `${f.name} ${f.menu || ''}`.match(RV_DISH_RE); return m ? m[0] : ''; }).filter(Boolean);
+      if (kws.length >= 2 && kws[0] === kws[1]) {
+        foodIssue = { day: d, reason: `Day ${d} 점심·저녁이 모두 '${kws[0]}' 계열로 중복` };
+        break;
+      }
+    }
+    if (foodIssue) {
+      issues.push({
+        sev: 'warn', code: 'food', penalty: 10,
+        title: `식사 배분 지뢰 (${foodIssue.reason})`,
+        desc: '현장에서 웨이팅·휴무에 당황하지 않도록 식사 슬롯과 메뉴 다양화가 필요합니다.',
+        fixLbl: '식당 자동 다양화', fixType: 'fix_food',
+      });
+    }
+
+    // Trap 6: Stay Centroid Mismatch (> 5.5km from trip activity centroid)
+    if (meta.tp === 'ovs' && meta.stays && meta.stays[0] && Array.isArray(OVS_HOTELS[meta.id])) {
+      const stNm = String(meta.stays[0].name || '').toLowerCase();
+      const stH = OVS_HOTELS[meta.id].find((h) => String(h.name || '').toLowerCase() === stNm || (stNm.length >= 5 && String(h.name || '').toLowerCase().includes(stNm.slice(0, 8))));
+      const cache = readPlanGeoCache();
+      const actPts = plan.items
+        .filter((x) => x.cat === 'act' || x.cat === 'food')
+        .map((x) => lookupPlanItemLocalCoord(x, meta, cache))
+        .filter((r) => r && r.lat != null);
+      if (stH && stH.lat != null && actPts.length >= 3) {
+        const cent = { lat: actPts.reduce((a, p) => a + p.lat, 0) / actPts.length, lng: actPts.reduce((a, p) => a + p.lng, 0) / actPts.length };
+        const dist = haversineKm({ lat: Number(stH.lat), lng: Number(stH.lng) }, cent);
+        if (dist > 5.5) {
+          issues.push({
+            sev: 'warn', code: 'centroid', penalty: 12,
+            title: `숙소 위치가 주요 일정 무게중심에서 ${dist.toFixed(1)}km 이탈`,
+            desc: '매일 아침·저녁 왕복 이동시간이 누적됩니다. 중심지 근처 숙소로 바꾸면 체력이 크게 절감됩니다.',
+            fixLbl: '숙소 변경 열기', fixType: 'swap_stay',
+          });
+        }
+      }
+    }
+
+    // Trap 7: 1st-Row Hotel Rent Premium / Hidden Cost Alert
+    if (meta.tp === 'ovs' && meta.stays && meta.stays[0] && meta.stays[0].perNight > 0) {
+      const arb = computeLocationArbitrage(meta.id, nights, meta.pax || S.pax, planStart);
+      if (arb && arb.picks[0] && meta.stays[0].perNight >= arb.primeNight * 0.92 && arb.picks[0].savedTotal >= 60000) {
+        issues.push({
+          sev: 'info', code: 'arb', penalty: 8,
+          title: `1열 관광지 프리미엄 과지불 가능 (1정거장 옆 -${fmtMan(arb.picks[0].savedTotal)}원)`,
+          desc: `현재 숙소(${fmtWon(meta.stays[0].perNight)}/박) 대신 1정거장 옆 동급 호텔로 옮기면 시간당 ${fmtMan(arb.picks[0].hourlyWage)}원 절약 효과.`,
+          fixLbl: '1정거장 입지 레이더 보기', fixType: 'open_arb',
+        });
+      }
+    }
+
+    const totalPen = issues.reduce((a, x) => a + x.penalty, 0);
+    const score = Math.max(30, 100 - totalPen);
+    const grade = score >= 90 ? 'S' : score >= 78 ? 'A' : score >= 65 ? 'B' : score >= 50 ? 'C' : 'D';
+    return { score, grade, issues };
+  }
+
+  function runRedPenFix(issue) {
+    if (!issue || !S.plan) return;
+    if (issue.fixType === 'move_daytrip') {
+      const it = S.plan.items.find((x) => x.id === issue.targetId);
+      if (it) {
+        it.day = 2;
+        it.time = '09:30';
+        syncActivePlanToSaved();
+        persist();
+        renderMain();
+        showToast(`✅ '${it.name}'을 안전한 Day 2로 이동했습니다!`);
+      }
+    } else if (issue.fixType === 'opt_day') {
+      optimizePlanDayRoute(issue.targetDay);
+    } else if (issue.fixType === 'add_luggage') {
+      const lastD = Math.max(S.plan.days || 1, 1);
+      S.plan.items.push({
+        id: 'lug_' + Date.now(), day: lastD, time: '11:00', cat: 'stay',
+        name: '🧳 체크아웃 & 호텔 프런트/공항철도역 짐 보관',
+        note: '🔴 빨간펜 자동 보강 · 귀국 전 빈손 이동', cost: 0,
+      });
+      syncActivePlanToSaved();
+      persist();
+      renderMain();
+      showToast(`✅ Day ${lastD} 11:00 짐 보관 슬롯을 추가했습니다!`);
+    } else if (issue.fixType === 'fix_food') {
+      const days = Math.max(S.plan.days || 1, 1);
+      for (let d = 1; d <= days; d++) {
+        const di = S.plan.items.filter((x) => x.day === d);
+        if (di.length >= 4 && !di.some((x) => x.cat === 'food')) {
+          const cid = S.plan.meta?.id || '';
+          const cityNm = S.plan.meta?.tp === 'ovs' ? (CLIMATE[cid]?.name || cid) : cid;
+          S.plan.items.push({
+            id: `fd_${Date.now()}_${d}`, day: d, time: '12:30', cat: 'food',
+            name: `[점심] ${cityNm || '현지'} 추천 로컬 식당`,
+            note: '🔴 빨간펜 자동 보강 · 식당변경 버튼으로 원하는 맛집 교체 가능',
+            cost: 0,
+          });
+        }
+      }
+      if (S.plan.meta) applyFoodTierToPlan(S.plan, S.planFoodTier || 'normal');
+      syncActivePlanToSaved();
+      persist();
+      renderMain();
+      showToast('✅ 식단 구성을 보강·다양화했습니다!');
+    } else if (issue.fixType === 'open_leave') {
+      closeModal();
+      openLeaveScannerModal(S.plan.meta?.tp || 'ovs', S.plan.meta?.id || 'OSA');
+    } else if (issue.fixType === 'swap_stay') {
+      closeModal();
+      openSwapStayModal(0);
+    } else if (issue.fixType === 'open_arb') {
+      closeModal();
+      openQuantSignalModal(S.plan.meta?.id || 'OSA', 'signal');
+    }
+  }
+
+  function openRedPenAuditModal() {
+    if (!S.plan || !Array.isArray(S.plan.items) || !S.plan.items.length) {
+      showToast('심사할 일정이 없습니다. 먼저 일정을 생성해 주세요!');
+      return;
+    }
+    const renderBody = () => {
+      const a = auditTripPlan(S.plan);
+      const autoFixable = a.issues.filter((x) => ['move_daytrip', 'opt_day', 'add_luggage', 'fix_food'].includes(x.fixType));
+      return `
+        <div class="rp-wrap">
+          <div class="rp-hero is-g${a.grade}">
+            <div>
+              <div style="font-size:10px;font-weight:800;letter-spacing:.06em;opacity:.85;">DUE DILIGENCE · 7대 현장 지뢰 전수 심사</div>
+              <div style="font-size:16px;font-weight:900;margin-top:2px;">${a.issues.length ? `빨간펜 지적 ${a.issues.length}건 발견` : '완벽한 일정표입니다! 지뢰 0건 🎉'}</div>
+            </div>
+            <div class="rp-score-circle">
+              <strong>${a.grade}</strong>
+              <small>${a.score}점</small>
+            </div>
+          </div>
+
+          ${autoFixable.length >= 2 ? `<button type="button" class="btn sm primary" id="btnRpFixAll" style="width:100%;margin-bottom:9px;">🔧 자동 수정 가능 ${autoFixable.length}건 한 번에 일괄 교정</button>` : ''}
+
+          ${a.issues.length ? `
+            <div class="rp-list">
+              ${a.issues.map((it, idx) => `
+                <div class="rp-item is-${it.sev}">
+                  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                    <div style="min-width:0;">
+                      <div class="rp-item-hd">${it.sev === 'crit' ? '🚨 치명' : it.sev === 'warn' ? '⚠️ 주의' : '💡 절약'} · ${esc(it.title)}</div>
+                      <div class="rp-item-desc">${esc(it.desc)}</div>
+                    </div>
+                  </div>
+                  <div style="margin-top:6px;">
+                    <button type="button" class="btn sm ${it.sev === 'crit' ? 'primary' : 'soft'}" data-rp-fix="${idx}" style="font-size:10.8px;padding:4px 10px;">🔧 ${esc(it.fixLbl)}</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          ` : `
+            <div class="notice">첫날/막날 장거리, 지그재그 동선, 막날 캐리어 고립, 현지 공휴일, 식사 중복, 숙소 중심 이탈, 1열 바가지 7개 항목을 모두 통과했습니다.</div>
+          `}
+        </div>
+      `;
+    };
+
+    const bind = () => {
+      const curAudit = auditTripPlan(S.plan);
+      const fixAll = $('#btnRpFixAll');
+      if (fixAll) {
+        fixAll.onclick = () => {
+          const targets = curAudit.issues.filter((x) => ['move_daytrip', 'opt_day', 'add_luggage', 'fix_food'].includes(x.fixType));
+          targets.forEach((t) => runRedPenFix(t));
+          $('#modalBody').innerHTML = renderBody();
+          bind();
+        };
+      }
+      $('#modalBody').querySelectorAll('[data-rp-fix]').forEach((b) => {
+        b.onclick = () => {
+          const iss = curAudit.issues[Number(b.dataset.rpFix)];
+          if (!iss) return;
+          runRedPenFix(iss);
+          if (['move_daytrip', 'opt_day', 'add_luggage', 'fix_food'].includes(iss.fixType)) {
+            $('#modalBody').innerHTML = renderBody();
+            bind();
+          }
+        };
+      });
+    };
+
+    openModal('🔴 일정표 빨간펜 심사관', renderBody());
     bind();
   }
 
