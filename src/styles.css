@@ -4941,3 +4941,71 @@ a { color: inherit; text-decoration: none; }
   font-weight: 700;
   color: var(--ink);
 }
+
+/* ===== v7.8 Ultra-Slim 2-Tier IA (Home 3-Pill Strip, Plan 1-Line Budget Bar, Smart Tools Hub) ===== */
+.home-slim-3 { margin-bottom: 8px; }
+.hub-home-cta {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--brand) 38%, var(--line));
+  background: color-mix(in srgb, var(--brand) 9%, var(--surface));
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.hub-home-cta.is-arb {
+  border-color: #10b981;
+  background: color-mix(in srgb, #10b981 14%, var(--surface));
+}
+.plan-budget-mini {
+  appearance: none;
+  margin-top: 9px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+.plan-budget-mini:hover { border-color: var(--brand); }
+.hub-sec-lbl {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.hub-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.hub-tile {
+  appearance: none;
+  text-align: left;
+  padding: 10px 10px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.hub-tile b { font-size: 12px; font-weight: 900; }
+.hub-tile small { font-size: 10px; color: var(--muted); line-height: 1.3; }
+.hub-tile:hover { border-color: var(--brand); }
+.hub-tile.is-hi { border-color: #10b981; background: color-mix(in srgb, #10b981 9%, var(--surface-2)); }
+.hub-tile.is-sos { border-color: color-mix(in srgb, #f43f5e 42%, var(--line)); }
