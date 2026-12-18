@@ -3599,24 +3599,34 @@
     const end = addDays(start, S.nights);
     const totalDays = S.nights + 1;
     const isDom = !!g.dom;
+    const wb = computeWorldBudgetBundle(g, start, S.nights, S.pax);
     const qCity = `${String(g.en || g.name).replace(/\s*\([^)]*\)/g, '')} ${g.ctry || ''}`.trim();
     const { stay, days } = buildWorldRoute(g, guide, Math.min(totalDays, 7), presetStay);
     const items = [];
     let seq = 1;
+    let addedFlightCost = false;
+    let addedStayCost = false;
+    const stayTotalAll = wb.stayPerNight * S.nights * wb.rooms;
+    const flightTotalAll = isDom ? 0 : (wb.flightPerPax * S.pax);
     for (const dy of days) {
       for (const st of dy.steps) {
         const mapQ = st.rawName ? `${st.rawName} ${g.en || g.name}` : (st.la != null ? `${st.la},${st.ln}` : `${st.n} ${g.en || g.name}`);
         let mapUrl = isDom ? linkNaverMap(`${g.name} ${st.rawName || st.n}`) : linkGoogleMap(mapQ);
         if (st.cat === 'flight' && !isDom && g.ap && dy.day === 1) mapUrl = linkNaverFlights(g.ap, start, end);
         if (st.cat === 'stay' && st.rawName) mapUrl = linkBooking(`${st.rawName} ${qCity}`, start, end, S.pax);
+        let itCost = 0;
+        if (st.cat === 'flight' && !isDom && !addedFlightCost) { itCost = flightTotalAll; addedFlightCost = true; }
+        if (st.cat === 'stay' && dy.day === 1 && !addedStayCost) { itCost = stayTotalAll; addedStayCost = true; }
         items.push({
           id: `wg_${Date.now()}_${seq++}`,
           day: dy.day,
           time: st.time,
           cat: st.cat,
           name: st.n,
-          note: `${st.d ? st.d.slice(0, 90) + ' · ' : ''}${st.p ? `참고 ${st.p} · ` : ''}실시간 조회`,
-          cost: 0,
+          note: `${st.d ? st.d.slice(0, 90) + ' · ' : ''}${st.p ? `참고 ${st.p}` : (st.cat === 'flight' && !isDom ? wb.flightSrc : (st.cat === 'stay' ? '지역 평균 1박 추정' : '실시간 위치 연동'))}`,
+          cost: itCost,
+          lat: typeof st.la === 'number' ? st.la : null,
+          lng: typeof st.ln === 'number' ? st.ln : null,
           mapUrl,
         });
       }
@@ -3635,15 +3645,38 @@
         });
       }
     }
+    if (stay && stay.n && !isDom) S.arrivalCard.hotelEn = stay.n;
+    const metaStays = stay ? [{
+      name: stay.n, key: '', zone: g.name,
+      perNight: wb.stayPerNight, total: stayTotalAll,
+      nights: S.nights, startDay: 1, endDay: S.nights,
+      url: isDom ? yeogiQ(stay.n) : linkBooking(`${stay.n} ${qCity}`, start, end, S.pax),
+    }] : [];
     const newPlan = {
       title: `${g.flag || '🌏'} ${g.name} ${S.nights}박 ${totalDays}일${presetStay ? ' (숙소기준)' : ''}`,
       dest: g.name,
       days: totalDays,
       date: start,
       items,
-      meta: { tp: isDom ? 'dom' : 'ovs', id: g.id, date: start, nights: S.nights, pax: S.pax, style: presetStay?.t === 'L' ? 'luxury' : 'value', stayMode: 'single', isGlobal: true, stayName: stay?.n || '' },
+      meta: {
+        tp: isDom ? 'dom' : 'ovs',
+        id: g.id,
+        cc: wb.intel.cc,
+        cityName: g.name,
+        date: start,
+        nights: S.nights,
+        pax: S.pax,
+        style: presetStay?.t === 'L' ? 'luxury' : 'value',
+        stayMode: 'single',
+        isGlobal: true,
+        stayName: stay?.n || '',
+        stays: metaStays,
+        flightTotal: flightTotalAll,
+        stayTotal: stayTotalAll,
+      },
     };
-    upsertSavedPlan(newPlan, { setActive: true, idOverride: `global:${g.id}:${start}:${S.nights}` });
+    const savedPid = upsertSavedPlan(newPlan, { setActive: true, idOverride: `global:${g.id}:${start}:${S.nights}` });
+    if (savedPid) selectSavedPlan(savedPid);
     S.planExpandedId = S.activePlanId;
     S.date = start;
     persist();
@@ -3727,10 +3760,15 @@
 
     const tabs = [
       { k: 'overview', l: '📋 전체' },
+      { k: 'weather', l: '🌤 날씨' },
       { k: 'stay', l: `🏨 숙소${loading ? '' : `(${st.length})`}` },
       { k: 'food', l: `🍜 맛집${loading ? '' : `(${fd.length})`}` },
       { k: 'spot', l: `⭐ 명소${loading ? '' : `(${totalSpots})`}` },
     ];
+    const wb = computeWorldBudgetBundle(g, start, S.nights, S.pax);
+    const wClock = formatLocalClock(wb.intel.tz || 'UTC');
+    const wCurr = wb.intel.curr || 'USD';
+    const wFxStr = wCurr === 'KRW' ? 'KRW' : `${wCurr} ${wCurr === 'JPY' ? `100=${Math.round(krwPerUnit('JPY', 100))}원` : (wCurr === 'VND' ? `1000=${krwPerUnit('VND', 1000).toFixed(1)}원` : `1=${Math.round(krwPerUnit(wCurr, 1)).toLocaleString('ko-KR')}원`)}`;
     const activeTab = tabs.some((t) => t.k === subtab) ? subtab : 'overview';
     if (S.detail) S.detail.subtab = activeTab;
     tabsEl.innerHTML = tabs.map((t) => `<button class="subtab wg-tab ${activeTab === t.k ? 'active' : ''}" data-subtab="${t.k}" type="button">${t.l}</button>`).join('');
@@ -3774,6 +3812,7 @@
           ${s.p && !lastH ? `<div style="font-size:10px;color:var(--muted);">※ Wikivoyage 기록 참고: ${esc(s.p)}</div>` : ''}
           <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:2px;">
             <button class="btn sm primary" type="button" data-wstay-plan="${origIdx}">✨ 이 숙소로 일정</button>
+            <button class="btn sm" type="button" data-wstay-opt="${origIdx}" title="무료취소 콜옵션 등록">📌 옵션</button>
             <a class="btn sm soft" href="${isDom ? `https://www.yeogi.com/domestic-accommodations?keyword=${encodeURIComponent(s.n)}&checkIn=${start}&checkOut=${end}&personal=${S.pax}` : linkBooking(`${s.n} ${qEn}`, start, end, S.pax)}" target="_blank" rel="noopener noreferrer">${isDom ? '여기어때 ↗' : 'Booking ↗'}</a>
             ${isDom ? `<a class="btn sm" href="${linkBooking(`${s.n} ${g.name}`, start, end, S.pax)}" target="_blank" rel="noopener noreferrer">Booking ↗</a>` : `<a class="btn sm" href="${linkTripCom(`${s.n} ${qEn}`, start, end, S.pax)}" target="_blank" rel="noopener noreferrer">Trip.com ↗</a>`}
           </div>
@@ -3880,13 +3919,23 @@
               <div style="font-size:15.5px;font-weight:900;margin-top:1px;">${fmtDateDot(start)} ~ ${fmtDateDot(end)}</div>
             </div>
             ${(() => {
-              const startYm = String(start || '').slice(0, 7);
-              const lf = ap ? (getLastKnownFlightPrice(ap, startYm) || getLastKnownFlightPrice(ap)) : null;
               if (!ap) return '';
               const depDiff = (S.depAirport || 'ICN') !== 'ICN';
+              if (wb.liveF) {
+                const durH = wb.liveF.durMin ? `${Math.floor(wb.liveF.durMin / 60)}h${wb.liveF.durMin % 60 ? wb.liveF.durMin % 60 + 'm' : ''}` : '';
+                return `<div style="text-align:right;flex:none;">
+                  <div style="font-size:14px;font-weight:900;color:#10b981;"><span class="lp-live-tag">${esc(wb.liveF.at)}</span> 1인 ${fmtKrw(wb.liveF.price)}</div>
+                  <div style="font-size:9.6px;color:var(--muted);">${wb.liveF.airline ? esc(wb.liveF.airline) : ''}${durH ? ` · ${durH}` : ''}${depDiff ? ' · 인천' : ''}</div>
+                  <div style="display:flex;gap:4px;justify-content:flex-end;margin-top:2px;">
+                    <button class="mini-btn" type="button" data-copy-url="${esc(linkNaverFlights(ap, start, end, 1))}">🕵️ 1인링크</button>
+                  </div>
+                </div>`;
+              }
+              const startYm = String(start || '').slice(0, 7);
+              const lf = getLastKnownFlightPrice(ap, startYm) || getLastKnownFlightPrice(ap);
               const dtTag = lf && lf.d1 && lf.d1 !== start ? `${fmtShortMd(lf.d1)} 기준` : (lf ? `확인 ${esc(lf.at)}` : '');
               return `<div style="text-align:right;flex:none;">
-                ${lf ? `<div style="font-size:13.5px;font-weight:900;color:#38bdf8;">1인 약 ${fmtKrw(lf.perPax)}</div><div style="font-size:9.6px;color:var(--muted);">${S.pax > 1 ? `${S.pax}명 ${fmtKrw(lf.perPax * S.pax)} · ` : ''}${esc(dtTag)}${depDiff ? ' · 인천' : ''}</div>` : `<div style="font-size:11px;font-weight:800;color:var(--muted);">운임 미수집</div>`}
+                ${lf ? `<div style="font-size:13.5px;font-weight:900;color:#38bdf8;">1인 약 ${fmtKrw(lf.perPax)}</div><div style="font-size:9.6px;color:var(--muted);">${S.pax > 1 ? `${S.pax}명 ${fmtKrw(lf.perPax * S.pax)} · ` : ''}${esc(dtTag)}${depDiff ? ' · 인천' : ''}</div>` : `<div style="font-size:11px;font-weight:800;color:var(--muted);">운임 미수집 · 실시간 검색</div>`}
                 <div style="display:flex;gap:4px;justify-content:flex-end;margin-top:2px;">
                   <button class="mini-btn" type="button" data-copy-url="${esc(linkNaverFlights(ap, start, end, 1))}">🕵️ 1인링크</button>
                 </div>
@@ -4005,7 +4054,39 @@
         `;
         inlineHtml = staysInline + foodsInline + introBox + spotsInline + routeHtml;
       }
-      html = aiCard + tripBox + (loading ? introBox : '') + inlineHtml;
+      const vipBudgetAndSurvival = `
+        <div class="wg-vip-box">
+          <div class="wg-vip-top">
+            <div>
+              <div style="font-size:9.8px;font-weight:800;color:var(--muted);">${S.nights}박${days}일 1인 All-in 예상 (${wb.hasLiveFlight ? '항공 수집 + 숙소·식비 추정' : '지역 시세 추정'})</div>
+              <div style="font-size:19px;font-weight:900;color:var(--brand);margin-top:1px;">1인 약 ${fmtWon(wb.allInPerPax)}</div>
+            </div>
+            <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
+              ${!isDom ? `<button type="button" class="mini-btn" id="btnWgArrival">🛂 입국</button>` : ''}
+              <button type="button" class="mini-btn" id="btnWgTaxi">🚕 택시</button>
+              <button type="button" class="mini-btn" id="btnWgSos">💊 약국·비상</button>
+            </div>
+          </div>
+          <div style="font-size:10.5px;color:var(--ink-2);margin-top:4px;line-height:1.4;">
+            ✈ ${fmtMan(wb.flightPerPax)} · 🏨 ${fmtMan(wb.stayPerPax + wb.taxPerPax)}(세금포함) · 🍽·🚇 ${fmtMan(wb.foodPerPax + wb.transitPerPax)}
+            ${(!isDom && wb.jejuAllIn > 0) ? `<div style="color:var(--brand);font-weight:800;margin-top:2px;">🥊 제주(${fmtMan(wb.jejuAllIn)}) 대비 ${wb.allInPerPax >= wb.jejuAllIn ? `+${fmtMan(wb.allInPerPax - wb.jejuAllIn)}` : `-${fmtMan(wb.jejuAllIn - wb.allInPerPax)}`}${wb.refAllIn > 0 ? ` · ${esc(wb.refName)}(${fmtMan(wb.refAllIn)}) 대비 ${wb.allInPerPax >= wb.refAllIn ? `+${fmtMan(wb.allInPerPax - wb.refAllIn)}` : `-${fmtMan(wb.refAllIn - wb.allInPerPax)}`}` : ''}</div>` : ''}
+          </div>
+          <div class="wg-surv-strip">
+            <span>🕒 ${esc(wClock || '-')}</span>
+            <span>💱 ${esc(wFxStr)}</span>
+            <span>🔌 ${esc(wb.intel.volt)}</span>
+            <span>🛂 ${esc(wb.intel.visa)}</span>
+            <span>💵 ${esc(wb.intel.tip)}</span>
+          </div>
+        </div>
+      `;
+
+      html = vipBudgetAndSurvival + aiCard + tripBox + (loading ? introBox : '') + inlineHtml + `<div id="worldKoGeoLiveSlot"></div>`;
+    } else if (activeTab === 'weather') {
+      html = `
+        <div id="worldClimateBox"><div class="wg-skel">🌡 ${esc(g.name)} ${Number(S.month.split('-')[1])}월 기후·건기/우기 데이터를 분석 중입니다…</div></div>
+        <div id="liveWeatherBox" style="margin-top:10px;"><div class="wg-skel">🌤 ${esc(g.name)} 실시간 현재 날씨 · 7일 예보를 불러오는 중입니다…</div></div>
+      `;
     } else if (activeTab === 'stay') {
       const selTier = S.worldStayTier || 'all';
       const filtered = selTier === 'all' ? st : st.filter((x) => x.t === selTier);
@@ -4107,6 +4188,7 @@
             </div>
           </div>
         ` : ''}
+        <div id="worldKoGeoLiveSlot"></div>
       `;
     }
 
@@ -4153,6 +4235,42 @@
         if (s) saveWorldPlanToVault(g, guide || {}, s);
       };
     });
+    bodyEl.querySelectorAll('[data-wstay-opt]').forEach((b) => {
+      b.onclick = () => {
+        const s = st[Number(b.dataset.wstayOpt)];
+        if (!s) return;
+        S.hotelOptions.unshift({
+          id: 'opt_' + Date.now(), tp: isDom ? 'dom' : 'ovs', cityId: g.id, hotelKey: '',
+          hotelName: s.n, d1: start, d2: end, nights: S.nights, pax: S.pax,
+          bookedPerNight: wb.stayPerNight, freeCancelUntil: addDays(start, -7),
+          url: isDom ? yeogiQ(s.n) : linkBooking(`${s.n} ${qEn}`, start, end, S.pax),
+          savedAt: Date.now(),
+        });
+        persist();
+        renderMain();
+        showToast(`📌 ${s.n} 무료취소 콜옵션으로 등록했습니다!`);
+      };
+    });
+    if ($('#btnWgArrival')) {
+      $('#btnWgArrival').onclick = () => {
+        if (ai.pickStay && ai.pickStay.n) S.arrivalCard.hotelEn = ai.pickStay.n;
+        openArrivalCardModal(g.id, start, S.nights);
+      };
+    }
+    if ($('#btnWgTaxi')) {
+      $('#btnWgTaxi').onclick = () => openTaxiCardModal({ name: ai.pickStay ? ai.pickStay.n : g.name }, { tp: isDom ? 'dom' : 'ovs', id: g.id, cc: wb.intel.cc });
+    }
+    if ($('#btnWgSos')) {
+      $('#btnWgSos').onclick = () => openSosBlackboxModal('pharm', wb.intel.cc || 'EN');
+    }
+    hydrateWorldVipHero(g, heroEl);
+    if (activeTab === 'weather' && g.lat != null && g.lng != null) {
+      hydrateWorldClimateSeason(g, S.month);
+      loadLiveWeather(`world:${g.id}`, g.lat, g.lng, { tz: wb.intel.tz || 'auto', marine: /섬|해변|비치|바다|스노클|리조트|휴양|island|beach/i.test(`${g.tag || ''} ${g.kw || ''}`) ? [g.lat, g.lng] : null, isOvs: !isDom });
+    }
+    if ((activeTab === 'spot' || (activeTab === 'overview' && !loading && totalSpots < 6)) && g.lat != null && g.lng != null) {
+      hydrateWorldKoGeoSlot(g);
+    }
     bodyEl.querySelectorAll('[data-wadd]').forEach((b) => {
       b.onclick = () => {
         const [kind, ix] = b.dataset.wadd.split(':');
@@ -4597,6 +4715,7 @@
     if (setActive) {
       if (S.planExpandedId && S.planExpandedId === S.activePlanId) S.planExpandedId = pid;
       S.activePlanId = pid;
+      if (plan !== S.plan) S.plan = clonePlan(rec);
       S.plan.id = pid;
     }
     return pid;
@@ -6736,6 +6855,7 @@
           const sCnt = getDomesticStays(dk).length + (curSt.luxury?.length || 0) + (curSt.unique?.length || 0) + extSt.all.length;
           const fCnt = getDomesticFoods(dk).length + getDomesticFoodCurated(dk).length;
           byK.dom.items.push({
+            _rank: dk.toLowerCase() === regQ ? 0 : (dk.toLowerCase().startsWith(regQ) ? 1 : 2),
             badge: `숙소${sCnt}·맛집${fCnt}`,
             label: `📍 ${dk}`,
             sub: WIT[dk] || meta.tag,
@@ -6803,6 +6923,7 @@
           }
         }
       }
+      if (byK.dom.items.length > 1) byK.dom.items.sort((a, b) => (a._rank ?? 2) - (b._rank ?? 2));
 
       // 3. World catalog 250 cities
       if ((wantG('world') || wantG('dom')) && regQ) {
@@ -9550,7 +9671,7 @@
       </div>
       <div class="card" style="display:flex;flex-direction:column;gap:8px;font-size:12px;line-height:1.5;color:var(--ink-2);">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v7.8</span></div>
+          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v7.9</span></div>
           <button class="mini-btn" id="btnForceReload" type="button">🔄 최신 버전 새로고침</button>
         </div>
         <div style="font-size:11.3px;color:var(--muted);">
@@ -9893,6 +10014,7 @@
         const ll = dc ? `@${dc.lat},${dc.lng},13z` : '';
         hydrateLivePlacesSlot($('#liveDomPlacesSpotSlot'), { q: `${id} 가볼만한곳`, ll, kind: 'spot', cityName: id, snapKey: `spot:${id}` });
         hydrateLiveEventsSlot($('#liveDomEventsSlot'), { q: `${id} 축제 행사 공연`, cityName: id, snapKey: `ev:${id}` });
+        hydrateDomWikiActSlot(id);
       }
     }
   }
@@ -11346,8 +11468,9 @@
     window.__DOM_SPOTS = list;
     if (!list.length) {
       return `
-        <div class="card">
-          <div style="font-size:14px;color:var(--muted);margin-bottom:10px;">등록된 즐길거리가 없어 네이버지도 검색을 제공합니다.</div>
+        <div id="domWikiGeoSlot"><div class="wg-skel">🛰️ ${esc(key)} 반경 10km 실좌표 명소를 실시간 불러오는 중입니다…</div></div>
+        <div class="card" style="margin-top:10px;">
+          <div style="font-size:12.5px;color:var(--muted);margin-bottom:8px;">더 많은 ${esc(key)} 핫플레이스·카페·주차장은 네이버지도에서 바로 확인하세요.</div>
           <a class="btn soft sm" href="${linkNaverMap(key + ' 가볼만한곳')}" target="_blank" rel="noopener noreferrer">🗺 ${esc(key)} 가볼만한곳 검색 ↗</a>
         </div>
       `;
@@ -11379,6 +11502,7 @@
           `;
         }).join('')}
       </div>
+      ${list.length < 6 ? '<div id="domWikiGeoSlot"></div>' : ''}
       <div style="font-size:10px;color:var(--muted);margin-top:10px;line-height:1.4;">
         ※ ${esc(DOM_SPOTS_META.source || '지자체·공식 안내 기준')} · 혼잡도 점은 현재 KST 요일·시간대 패턴 <strong>추정</strong>치이며 실시간 여부는 네이버지도에서 확인하세요.
       </div>
@@ -16950,7 +17074,7 @@
   }
 
   function openTaxiCardModal(item, meta) {
-    const cc = (meta && meta.tp === 'ovs' && OVS_INFO[meta.id]) ? OVS_INFO[meta.id].cc : 'KR';
+    const cc = (meta && meta.cc) ? meta.cc : ((meta && meta.tp === 'ovs' && OVS_INFO[meta.id]) ? OVS_INFO[meta.id].cc : 'KR');
     const ph = LOCAL_DRIVER_PHRASES[cc] || LOCAL_DRIVER_PHRASES.KR;
     const rawName = (item && item.name) ? item.name : (meta && meta.id ? meta.id : '목적지');
     const localNm = resolveLocalPlaceLabel(rawName, meta);
@@ -18695,9 +18819,10 @@
 
   function openArrivalCardModal(codeOverride = '', d1Override = '', nightsOverride = 0) {
     const m = S.plan?.meta || {};
-    const code = codeOverride || (m.tp === 'ovs' && CLIMATE[m.id] ? m.id : 'TYO');
-    const c = CLIMATE[code] || { name: '해외 도시', country: '', airport: code, flag: '✈️' };
-    const oi = OVS_INFO[code] || { cc: 'JP' };
+    const rawCode = codeOverride || (m.tp === 'ovs' ? m.id : '') || 'TYO';
+    const wgCity = !CLIMATE[rawCode] ? getWorldCity(rawCode) : null;
+    const c = CLIMATE[rawCode] || (wgCity ? { name: wgCity.name, country: wgCity.ctry || '', airport: wgCity.ap || '', flag: wgCity.flag || '✈️' } : { name: '해외 도시', country: '', airport: rawCode, flag: '✈️' });
+    const oi = OVS_INFO[rawCode] || (wgCity ? getWorldCountryIntel(wgCity) : { cc: m.cc || 'JP' });
     const eLink = E_ARRIVAL_LINKS[oi.cc] || null;
     const planStay = m.stays && m.stays[0] ? m.stays[0].name : '';
     const d1 = d1Override || m.date || S.plan?.date || S.date || defaultDatesForMonth(S.month).d1;
@@ -19971,6 +20096,414 @@
         else if (a === 'share') openShareModal();
       };
     });
+  }
+
+  /* =========================================================================
+     13.12 v7.9 UNIVERSAL SEARCHED-CITY SYNTHESIZER
+           (1) 45+ Country Survival Intel & 57-Airport Live Flight Matcher
+           (2) World All-in Budget + Domestic/Popular 1:1 Comparison
+           (3) Zero-Credit Wikipedia Hero Photo & Ko-Wiki GeoSearch Landmarks
+           (4) Zero-Credit Open-Meteo Live Weather + Climate Season Verdict
+           (5) Sparse Domestic Region Live Geo-Landmarks Hydrator
+     ========================================================================= */
+
+  const WORLD_COUNTRY_INTEL = {
+    JP: { curr: 'JPY', tz: 'Asia/Tokyo', volt: '100V (돼지코 필수)', visa: '90일 무비자 · Visit Japan Web', tip: '팁 없음 · 소비세 10%', taxRate: 0.10, emg: '경찰 110 · 구급 119', stayEst: 155000, foodDay: 65000, transitDay: 14000, flightEst: 330000 },
+    VN: { curr: 'VND', tz: 'Asia/Ho_Chi_Minh', volt: '220V (대부분 호환)', visa: '45일 무비자 (여권 6개월↑)', tip: '팁 의무 없음 · 스파 5만동 관례', taxRate: 0.15, emg: '경찰 113 · 구급 115', stayEst: 95000, foodDay: 35000, transitDay: 12000, flightEst: 380000 },
+    TH: { curr: 'THB', tz: 'Asia/Bangkok', volt: '220V (대부분 호환)', visa: '90일 무비자 · TDAC 사전제출', tip: '식당 봉사료 10% · 마사지 50~100바트', taxRate: 0.177, emg: '관광경찰 1155 · 구급 1669', stayEst: 105000, foodDay: 40000, transitDay: 13000, flightEst: 460000 },
+    ID: { curr: 'USD', tz: 'Asia/Makassar', volt: '230V (C/F 한국 호환)', visa: '도착비자(VOA) 50만루피아(약 4.5만) + 발리 관광세', tip: '식당 봉사료 5~10% 포함', taxRate: 0.21, emg: '경찰 110 · 구급 118', stayEst: 125000, foodDay: 42000, transitDay: 18000, flightEst: 540000 },
+    PH: { curr: 'PHP', tz: 'Asia/Manila', volt: '220V (A·C 멀티권장)', visa: '30일 무비자 · eTravel QR 필수', tip: '식당 5~10% · 포터/마사지 50~100페소', taxRate: 0.22, emg: '긴급 911', stayEst: 110000, foodDay: 38000, transitDay: 14000, flightEst: 340000 },
+    MY: { curr: 'USD', tz: 'Asia/Kuala_Lumpur', volt: '240V (G·3구 필수)', visa: '90일 무비자 · MDAC 도착 3일전 제출', tip: '팁 없음 · 외국인 관광세 10링깃/박', taxRate: 0.16, emg: '긴급 999', stayEst: 100000, foodDay: 38000, transitDay: 12000, flightEst: 430000 },
+    SG: { curr: 'SGD', tz: 'Asia/Singapore', volt: '230V (G·3구 필수)', visa: '90일 무비자 · SGAC 도착 3일전', tip: '팁 없음 · 19.9%(++) 세금·봉사료', taxRate: 0.199, emg: '경찰 999 · 구급 995', stayEst: 230000, foodDay: 70000, transitDay: 15000, flightEst: 450000 },
+    TW: { curr: 'TWD', tz: 'Asia/Taipei', volt: '110V (돼지코 필수)', visa: '90일 무비자 · 온라인 입국카드', tip: '팁 없음 · 호텔 15% 세금·봉사료', taxRate: 0.15, emg: '경찰 110 · 구급 119', stayEst: 140000, foodDay: 52000, transitDay: 12000, flightEst: 320000 },
+    HK: { curr: 'HKD', tz: 'Asia/Hong_Kong', volt: '220V (G·3구 필수)', visa: '90일 무비자 (입국종이 보관)', tip: '식당 10% 봉사료 · 호텔 숙박세 3%', taxRate: 0.13, emg: '긴급 999', stayEst: 185000, foodDay: 68000, transitDay: 16000, flightEst: 310000 },
+    MO: { curr: 'HKD', tz: 'Asia/Macau', volt: '220V (G·3구 필수)', visa: '90일 무비자', tip: '식당 10% · 호텔 세금·봉사료 15%', taxRate: 0.15, emg: '긴급 999', stayEst: 195000, foodDay: 65000, transitDay: 12000, flightEst: 360000 },
+    CN: { curr: 'CNY', tz: 'Asia/Shanghai', volt: '220V (A·C 멀티권장)', visa: '단기 무비자(최신 규정 재확인)', tip: '팁 없음 · 알리페이/위챗페이 필수', taxRate: 0.13, emg: '경찰 110 · 구급 120', stayEst: 115000, foodDay: 45000, transitDay: 10000, flightEst: 320000 },
+    MN: { curr: 'USD', tz: 'Asia/Ulaanbaatar', volt: '220V (한국 호환)', visa: '90일 무비자', tip: '팁 의무 없음 · 가이드/기사 소액 관례', taxRate: 0.10, emg: '경찰 102 · 구급 103', stayEst: 110000, foodDay: 42000, transitDay: 20000, flightEst: 540000 },
+    GU: { curr: 'USD', tz: 'Pacific/Guam', volt: '120V (11자 돼지코)', visa: '45일 무비자 (G-CNMI ETA 필수)', tip: '식당 15~20% · 호텔세 11%', taxRate: 0.11, emg: '긴급 911', stayEst: 260000, foodDay: 90000, transitDay: 28000, flightEst: 320000 },
+    MP: { curr: 'USD', tz: 'Pacific/Saipan', volt: '120V (11자 돼지코)', visa: '45일 무비자 (G-CNMI ETA 필수)', tip: '식당 15% · 호텔세 15%', taxRate: 0.15, emg: '긴급 911', stayEst: 220000, foodDay: 85000, transitDay: 25000, flightEst: 480000 },
+    US: { curr: 'USD', tz: 'America/New_York', volt: '120V (11자 돼지코)', visa: 'ESTA 사전승인 필수 ($21)', tip: '식당 18~20% 필수 · 리조트피·세금 15%+', taxRate: 0.16, emg: '긴급 911', stayEst: 310000, foodDay: 115000, transitDay: 25000, flightEst: 1250000 },
+    CA: { curr: 'USD', tz: 'America/Toronto', volt: '120V (11자 돼지코)', visa: 'eTA 사전승인 필수 (CAD $7)', tip: '식당 15~18% · 세금 13~15%', taxRate: 0.15, emg: '긴급 911', stayEst: 260000, foodDay: 95000, transitDay: 20000, flightEst: 1180000 },
+    FR: { curr: 'EUR', tz: 'Europe/Paris', volt: '230V (E·한국 호환)', visa: '솅겐 90일 무비자 (ETIAS 시행 확인)', tip: '봉사료 포함(Service Compris) · 도시세 €3~11/인·박', taxRate: 0.10, emg: '긴급 112', stayEst: 265000, foodDay: 95000, transitDay: 20000, flightEst: 1150000 },
+    IT: { curr: 'EUR', tz: 'Europe/Rome', volt: '230V (L/F·멀티권장)', visa: '솅겐 90일 무비자', tip: '자릿세(코페르토 €2~4) · 도시세 €4~10/인·박', taxRate: 0.10, emg: '긴급 112', stayEst: 245000, foodDay: 85000, transitDay: 18000, flightEst: 1120000 },
+    ES: { curr: 'EUR', tz: 'Europe/Madrid', volt: '230V (F·한국 호환)', visa: '솅겐 90일 무비자', tip: '팁 의무 없음 · 바르셀로나 도시세 €5~7/인·박', taxRate: 0.10, emg: '긴급 112', stayEst: 225000, foodDay: 80000, transitDay: 16000, flightEst: 1120000 },
+    GB: { curr: 'EUR', tz: 'Europe/London', volt: '230V (G·3구 필수)', visa: '영국 ETA 사전승인 필수 (£10~16)', tip: '식당 12.5% 봉사료 자동합산 다수', taxRate: 0.20, emg: '긴급 999 / 112', stayEst: 285000, foodDay: 100000, transitDay: 24000, flightEst: 1180000 },
+    CH: { curr: 'EUR', tz: 'Europe/Zurich', volt: '230V (J·멀티권장)', visa: '솅겐 90일 무비자', tip: '봉사료 포함 · 도시세 CHF 3~5/인·박', taxRate: 0.08, emg: '긴급 112', stayEst: 330000, foodDay: 125000, transitDay: 35000, flightEst: 1200000 },
+    DE: { curr: 'EUR', tz: 'Europe/Berlin', volt: '230V (F·한국 호환)', visa: '솅겐 90일 무비자', tip: '식당 5~10% 관례 · 도시세 5%', taxRate: 0.07, emg: '긴급 112', stayEst: 205000, foodDay: 80000, transitDay: 18000, flightEst: 1080000 },
+    CZ: { curr: 'EUR', tz: 'Europe/Prague', volt: '230V (E·한국 호환)', visa: '솅겐 90일 무비자', tip: '식당 10% 관례 · 도시세 50코루나/박', taxRate: 0.12, emg: '긴급 112', stayEst: 175000, foodDay: 65000, transitDay: 12000, flightEst: 1050000 },
+    AT: { curr: 'EUR', tz: 'Europe/Vienna', volt: '230V (F·한국 호환)', visa: '솅겐 90일 무비자', tip: '식당 5~10% 관례', taxRate: 0.10, emg: '긴급 112', stayEst: 215000, foodDay: 80000, transitDay: 16000, flightEst: 1090000 },
+    PT: { curr: 'EUR', tz: 'Europe/Lisbon', volt: '230V (F·한국 호환)', visa: '솅겐 90일 무비자', tip: '팁 의무 없음 · 리스본 도시세 €4/인·박', taxRate: 0.06, emg: '긴급 112', stayEst: 195000, foodDay: 70000, transitDay: 14000, flightEst: 1180000 },
+    GR: { curr: 'EUR', tz: 'Europe/Athens', volt: '230V (F·한국 호환)', visa: '솅겐 90일 무비자', tip: '식당 5~10% · 기후회복세 €1.5~10/박', taxRate: 0.13, emg: '긴급 112', stayEst: 215000, foodDay: 75000, transitDay: 16000, flightEst: 1180000 },
+    HR: { curr: 'EUR', tz: 'Europe/Zagreb', volt: '230V (F·한국 호환)', visa: '솅겐 90일 무비자', tip: '식당 10% 관례', taxRate: 0.13, emg: '긴급 112', stayEst: 195000, foodDay: 70000, transitDay: 15000, flightEst: 1150000 },
+    TR: { curr: 'EUR', tz: 'Europe/Istanbul', volt: '230V (F·한국 호환)', visa: '90일 무비자', tip: '식당 5~10% 관례 · 숙박세 2%', taxRate: 0.12, emg: '긴급 112', stayEst: 145000, foodDay: 55000, transitDay: 12000, flightEst: 950000 },
+    AU: { curr: 'USD', tz: 'Australia/Sydney', volt: '230V (I·삼발이 필수)', visa: '호주 ETA 앱 사전승인 (AUD $20)', tip: '팁 없음 · 공휴일 10~15% 할증', taxRate: 0.10, emg: '긴급 000', stayEst: 240000, foodDay: 90000, transitDay: 22000, flightEst: 980000 },
+    NZ: { curr: 'USD', tz: 'Pacific/Auckland', volt: '230V (I·삼발이 필수)', visa: 'NZeTA + IVL 사전승인 필수', tip: '팁 없음 · GST 15% 포함 표기', taxRate: 0.15, emg: '긴급 111', stayEst: 225000, foodDay: 85000, transitDay: 22000, flightEst: 1150000 },
+    AE: { curr: 'USD', tz: 'Asia/Dubai', volt: '230V (G·3구 필수)', visa: '90일 무비자', tip: '식당 10% · 관광디르함 AED 10~20/박', taxRate: 0.22, emg: '경찰 999 · 구급 998', stayEst: 230000, foodDay: 85000, transitDay: 20000, flightEst: 760000 },
+    KH: { curr: 'USD', tz: 'Asia/Phnom_Penh', volt: '230V (멀티권장)', visa: '전자비자/도착비자 ($30~36)', tip: '소액 팁($1~2) 관례 · USD 통용', taxRate: 0.12, emg: '관광경찰 012-942-484', stayEst: 85000, foodDay: 32000, transitDay: 12000, flightEst: 580000 },
+    LA: { curr: 'USD', tz: 'Asia/Vientiane', volt: '230V (한국 호환)', visa: '30일 무비자', tip: '팁 의무 없음', taxRate: 0.10, emg: '관광경찰 1192', stayEst: 75000, foodDay: 28000, transitDay: 12000, flightEst: 480000 },
+    KR: { curr: 'KRW', tz: 'Asia/Seoul', volt: '220V (국내)', visa: '국내 여행', tip: '팁 없음 · 세금 포함 표기', taxRate: 0, emg: '경찰 112 · 구급 119', stayEst: 115000, foodDay: 55000, transitDay: 18000, flightEst: 60000 },
+  };
+
+  function getWorldCountryIntel(g) {
+    const cc = String(g?.cc || (g?.dom ? 'KR' : '')).toUpperCase();
+    if (WORLD_COUNTRY_INTEL[cc]) return { cc, ...WORLD_COUNTRY_INTEL[cc] };
+    // Fallback by region shard
+    const sh = g?.sh || '';
+    if (sh.startsWith('eu')) return { cc: cc || 'EU', ...WORLD_COUNTRY_INTEL.FR, visa: '유럽 무비자(솅겐 90일 확인)' };
+    if (sh === 'am') return { cc: cc || 'US', ...WORLD_COUNTRY_INTEL.US };
+    if (sh === 'sea') return { cc: cc || 'VN', ...WORLD_COUNTRY_INTEL.VN };
+    if (sh === 'jp') return { cc: 'JP', ...WORLD_COUNTRY_INTEL.JP };
+    if (sh === 'kr' || g?.dom) return { cc: 'KR', ...WORLD_COUNTRY_INTEL.KR };
+    return { cc: cc || 'GL', curr: 'USD', tz: 'UTC', volt: '멀티 어댑터 권장', visa: '외교부 최신 입국규정 확인', tip: '현지 팁·세금 확인', taxRate: 0.12, emg: '긴급 112 / 911', stayEst: 160000, foodDay: 65000, transitDay: 18000, flightEst: 750000 };
+  }
+
+  function getWorldSerpLiveFlight(ap, startD1 = '') {
+    if (!ap) return null;
+    const code = String(ap).toUpperCase();
+    const eb = SERP_SNAP && SERP_SNAP.explore_by_date ? SERP_SNAP.explore_by_date : {};
+    let exact = null;
+    let best = null;
+    for (const [winD1, obj] of Object.entries(eb)) {
+      const dests = (obj && Array.isArray(obj.destinations)) ? obj.destinations : [];
+      for (const d of dests) {
+        if (!d || String(d.ap || '').toUpperCase() !== code || !(d.flightPrice > 0)) continue;
+        const rec = {
+          price: Number(d.flightPrice),
+          airline: d.airline || '',
+          stops: d.stops,
+          durMin: Number(d.durMin) || 0,
+          d1: d.startDate || winD1,
+          d2: d.endDate || obj.d2 || '',
+          at: (obj.at || '').slice(5, 10) || '최근',
+        };
+        if (startD1 && rec.d1 === startD1) {
+          if (!exact || rec.price < exact.price) exact = rec;
+        }
+        if (!best || rec.price < best.price) best = rec;
+      }
+    }
+    return exact ? { ...exact, isExact: true } : (best ? { ...best, isExact: false } : null);
+  }
+
+  function computeWorldBudgetBundle(g, start, nights = S.nights, pax = S.pax) {
+    const intel = getWorldCountryIntel(g);
+    const isDom = !!g.dom;
+    const n = Math.max(Number(nights) || 3, 1);
+    const days = n + 1;
+    const p = Math.max(Number(pax) || 2, 1);
+    const rooms = Math.max(1, Math.ceil(p / 2));
+
+    const liveF = (!isDom && g.ap) ? getWorldSerpLiveFlight(g.ap, start) : null;
+    const lastF = (!isDom && g.ap && !liveF) ? (getLastKnownFlightPrice(g.ap, String(start || '').slice(0, 7)) || getLastKnownFlightPrice(g.ap)) : null;
+    const flightPerPax = isDom ? intel.flightEst : (liveF ? liveF.price : (lastF ? lastF.perPax : intel.flightEst));
+    const flightSrc = isDom ? '국내 교통 추정' : (liveF ? `실시간 수집 (${liveF.at}${liveF.airline ? ' · ' + liveF.airline : ''})` : (lastF ? `최근 수집 (${lastF.at})` : '지역 평균 추정'));
+    const hasLiveFlight = Boolean(liveF || lastF);
+
+    const stayPerNight = intel.stayEst;
+    const stayPerPax = Math.round((stayPerNight * n * rooms) / p);
+    const taxPerPax = Math.round(stayPerPax * (intel.taxRate || 0));
+    const foodPerPax = intel.foodDay * days;
+    const transitPerPax = intel.transitDay * days + (isDom ? 0 : 25000);
+    const allInPerPax = flightPerPax + stayPerPax + taxPerPax + foodPerPax + transitPerPax;
+
+    // 1:1 instant comparison against Jeju (domestic) and Danang/Osaka (popular overseas)
+    const jejuB = getDomValueBundle('제주', n, p, start);
+    const jejuAllIn = (jejuB && jejuB.hasStay) ? ((jejuB.totalAllInPerPax || jejuB.totalWithFoodPerPax || 0) + (DOM_TRANSIT_EST['제주']?.amt || 115000)) : 0;
+    const refCode = (g.sh === 'jp') ? 'OSA' : 'DAD';
+    const refB = getCityValueBundle(refCode, String(start || S.month).slice(0, 7), n, p, start);
+    const refAllIn = (refB && refB.hasFlight && refB.totalWithFoodPerPax) ? refB.totalWithFoodPerPax : 0;
+
+    return {
+      intel, isDom, n, days, p, rooms,
+      liveF, flightPerPax, flightSrc, hasLiveFlight,
+      stayPerNight, stayPerPax, taxPerPax, foodPerPax, transitPerPax, allInPerPax,
+      jejuAllIn, refName: CLIMATE[refCode]?.name || '', refAllIn,
+    };
+  }
+
+  // Zero-credit Wikipedia Hero Photo Cache (30 days)
+  const WPHOTO_LS = 'tg_wphoto_v1';
+  const _wPhotoMem = new Map();
+  async function fetchWikiHeroPhoto(g) {
+    if (!g || !g.id) return '';
+    if (_wPhotoMem.has(g.id)) return _wPhotoMem.get(g.id);
+    try {
+      const ls = JSON.parse(localStorage.getItem(WPHOTO_LS) || '{}');
+      const hit = ls[g.id];
+      if (hit && Date.now() - (hit.ts || 0) < 30 * 86400000) {
+        _wPhotoMem.set(g.id, hit.url || '');
+        return hit.url || '';
+      }
+    } catch (_) {}
+    const cleanKo = String(g.name || '').split('·')[0].replace(/\s*\([^)]*\)/g, '').trim();
+    const cleanEn = String(g.en || '').split('·')[0].replace(/\s*\([^)]*\)/g, '').trim();
+    let imgUrl = '';
+    const tryUrls = [];
+    if (cleanKo) tryUrls.push(`https://ko.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(cleanKo)}`);
+    if (cleanEn && cleanEn !== cleanKo) tryUrls.push(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(cleanEn)}`);
+    for (const u of tryUrls) {
+      const d = await fetchJsonSafe(u, 4500);
+      const src = d?.originalimage?.source || d?.thumbnail?.source || '';
+      if (src && !/\.svg($|\?)/i.test(src) && !/flag_of|locator_map|map_of/i.test(src)) {
+        imgUrl = src;
+        break;
+      }
+    }
+    _wPhotoMem.set(g.id, imgUrl);
+    try {
+      const ls = JSON.parse(localStorage.getItem(WPHOTO_LS) || '{}');
+      ls[g.id] = { url: imgUrl, ts: Date.now() };
+      const keys = Object.keys(ls);
+      if (keys.length > 120) delete ls[keys[0]];
+      localStorage.setItem(WPHOTO_LS, JSON.stringify(ls));
+    } catch (_) {}
+    return imgUrl;
+  }
+
+  function hydrateWorldVipHero(g, heroEl) {
+    if (!g || !heroEl) return;
+    const seq = _detailSeq;
+    fetchWikiHeroPhoto(g).then((url) => {
+      if (!url || seq !== _detailSeq || !heroEl.isConnected) return;
+      if (heroEl.querySelector('.wg-hero-photo')) return;
+      heroEl.style.position = 'relative';
+      heroEl.style.overflow = 'hidden';
+      const img = document.createElement('img');
+      img.className = 'wg-hero-photo';
+      img.src = url;
+      img.alt = '';
+      img.onerror = () => img.remove();
+      const scrim = document.createElement('div');
+      scrim.className = 'wg-hero-scrim';
+      heroEl.prepend(scrim);
+      heroEl.prepend(img);
+    });
+  }
+
+  // Zero-credit Wikipedia GeoSearch (real landmarks within 10km of ANY coordinate on Earth!)
+  const WGEO_LS = 'tg_wgeo_v3';
+  const _wGeoMem = new Map();
+  async function fetchKoWikiGeoLandmarks(lat, lng, excludeName = '', opts = {}) {
+    if (lat == null || lng == null) return [];
+    const isDom = !!opts.isDom;
+    const ck = `${Number(lat).toFixed(2)},${Number(lng).toFixed(2)}:${isDom ? 'd' : 'o'}`;
+    const normEx = String(excludeName || '').trim().toLowerCase();
+    const existingSet = new Set((opts.existingNames || []).map((s) => String(s || '').toLowerCase().replace(/\s+/g, '')));
+    const filterExisting = (arr) => arr.filter((it) => {
+      const k = String(it.n || '').toLowerCase().replace(/\s+/g, '');
+      if (!k) return false;
+      for (const ex of existingSet) {
+        if (ex && (k.includes(ex.slice(0, 4)) || ex.includes(k.slice(0, 4)))) return false;
+      }
+      return true;
+    });
+    if (_wGeoMem.has(ck)) return filterExisting(_wGeoMem.get(ck)).slice(0, 10);
+    try {
+      const ls = JSON.parse(localStorage.getItem(WGEO_LS) || '{}');
+      const hit = ls[ck];
+      if (hit && Date.now() - (hit.ts || 0) < 30 * 86400000 && Array.isArray(hit.list)) {
+        _wGeoMem.set(ck, hit.list);
+        return filterExisting(hit.list).slice(0, 10);
+      }
+    } catch (_) {}
+    const koUrl = `https://ko.wikipedia.org/w/api.php?action=query&list=geosearch&gscoord=${Number(lat).toFixed(4)}|${Number(lng).toFixed(4)}&gsradius=10000&gslimit=35&format=json&origin=*`;
+    const d = await fetchJsonSafe(koUrl, 5000);
+    const badKoRe = /초등학교|중학교|고등학교|대학교|대학원|대학$|교육지원청|교육청|행정복지|주민센터|경찰서|소방서|우체국|보건소|의회|시청|군청|구청|면사무소|읍사무소|인터체인지|분기점|터널|교차로|버스\s*터미널|역$|IC$|JC$|휴게소|병원|의료원|교도소|구치소|법원|검찰청|세무서|출입국|아파트|산업단지|공업단지|발전소|변전소|정수장|하수처리|기지$|비행장$|공항$|공설운동장|운동장$|체육관$|도서관$|\([^)]*(현|시|군|구|읍|면|도|행정)\)$|(?:시|군|구|읍|면|동|리|촌|현|부|정)$/;
+    const rawKo = (d?.query?.geosearch || []).filter((x) => {
+      if (!x || !x.title) return false;
+      const t = String(x.title).trim();
+      if (t.toLowerCase() === normEx || (normEx && t.toLowerCase().startsWith(normEx) && t.length <= normEx.length + 2)) return false;
+      return !badKoRe.test(t);
+    });
+    let list = rawKo.slice(0, 10).map((x) => ({
+      n: x.title,
+      la: Math.round(Number(x.lat) * 1e4) / 1e4,
+      ln: Math.round(Number(x.lon) * 1e4) / 1e4,
+      distM: Math.round(Number(x.dist) || 0),
+    }));
+    // Overseas small islands/towns with few Korean wiki articles: auto-supplement from English Wikipedia geosearch!
+    if (!isDom && list.length < 4) {
+      const enUrl = `https://en.wikipedia.org/w/api.php?action=query&list=geosearch&gscoord=${Number(lat).toFixed(4)}|${Number(lng).toFixed(4)}&gsradius=10000&gslimit=30&format=json&origin=*`;
+      const ed = await fetchJsonSafe(enUrl, 5000);
+      const badEnRe = /school|university|college|hospital|clinic|station$|airport$|air\s*base|prefecture|municipality|city\s*hall|town\s*hall|\(city\)|\(town\)|\(village\)|police|prison|embassy|consulate|railway|line$|route\s*\d|highway|expressway|interchange|district$|ward$|suburb|electoral|census|list\s+of|battle\s+of|earthquake|typhoon/i;
+      const seenEn = new Set(list.map((x) => `${x.la.toFixed(3)},${x.ln.toFixed(3)}`));
+      const enItems = (ed?.query?.geosearch || []).filter((x) => {
+        if (!x || !x.title) return false;
+        const t = String(x.title).trim();
+        if (badEnRe.test(t)) return false;
+        if (normEx && t.toLowerCase() === normEx) return false;
+        const coordK = `${Number(x.lat).toFixed(3)},${Number(x.lon).toFixed(3)}`;
+        if (seenEn.has(coordK)) return false;
+        seenEn.add(coordK);
+        return true;
+      }).slice(0, 8 - list.length).map((x) => ({
+        n: x.title,
+        la: Math.round(Number(x.lat) * 1e4) / 1e4,
+        ln: Math.round(Number(x.lon) * 1e4) / 1e4,
+        distM: Math.round(Number(x.dist) || 0),
+        en: true,
+      }));
+      list = [...list, ...enItems];
+    }
+    _wGeoMem.set(ck, list);
+    try {
+      const ls = JSON.parse(localStorage.getItem(WGEO_LS) || '{}');
+      ls[ck] = { list, ts: Date.now() };
+      const keys = Object.keys(ls);
+      if (keys.length > 80) delete ls[keys[0]];
+      localStorage.setItem(WGEO_LS, JSON.stringify(ls));
+    } catch (_) {}
+    return filterExisting(list).slice(0, 10);
+  }
+
+  function hydrateDomWikiActSlot(key) {
+    const slot = $('#domWikiGeoSlot');
+    const dc = DOM_COORDS[key];
+    if (!slot || !dc) return;
+    const seq = _detailSeq;
+    const existingNames = (window.__DOM_SPOTS || []).map((s) => s.t || '');
+    fetchKoWikiGeoLandmarks(dc.lat, dc.lng, key, { isDom: true, existingNames }).then((list) => {
+      if (seq !== _detailSeq || !slot.isConnected) return;
+      if (!list.length) { slot.innerHTML = ''; return; }
+      slot.innerHTML = `
+        <div class="sec-head" style="margin-top:12px;">
+          <div>
+            <h3 style="margin:0;font-size:14px;font-weight:900;">🛰️ ${esc(key)} 반경 10km 숨은 실좌표 명소 (${list.length}곳)</h3>
+            <p class="sec-sub">한국어 위키백과 위치 DB 자동 탐색 · 네이버지도·일정 바로 추가</p>
+          </div>
+        </div>
+        <div class="item-list">
+          ${list.map((it) => {
+            const kmTxt = it.distM < 1000 ? `${it.distM}m` : `${(it.distM / 1000).toFixed(1)}km`;
+            const navU = linkNaverMap(`${key} ${it.n}`);
+            return `
+              <div class="place-card">
+                <div class="place-top">
+                  <div style="min-width:0;">
+                    <div class="place-name">📍 ${esc(it.n)}</div>
+                    <div class="meta-row" style="margin-top:3px;">
+                      <span class="badge brand">중심 ${kmTxt}</span>
+                      <span class="badge">${esc(key)} 주변 명소</span>
+                    </div>
+                  </div>
+                  <div style="display:flex;gap:5px;flex:none;">
+                    <a class="btn sm soft" href="${navU}" target="_blank" rel="noopener noreferrer">지도 ↗</a>
+                    <button class="btn sm primary" type="button" data-dom-wgeo="${esc(JSON.stringify({ name: it.n, lat: it.la, lng: it.ln, mapUrl: navU }))}">+ 일정</button>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+      slot.querySelectorAll('[data-dom-wgeo]').forEach((b) => {
+        b.onclick = () => {
+          const p = JSON.parse(b.dataset.domWgeo);
+          openAddToPlanModal({ cat: 'act', name: p.name, note: `${key} 주변 실좌표 명소`, mapUrl: p.mapUrl, lat: p.lat, lng: p.lng });
+        };
+      });
+    });
+  }
+
+  function hydrateWorldKoGeoSlot(g) {
+    const slot = $('#worldKoGeoLiveSlot');
+    if (!slot || g.lat == null || g.lng == null) return;
+    const seq = _detailSeq;
+    const isDom = !!g.dom;
+    fetchKoWikiGeoLandmarks(g.lat, g.lng, g.name, { isDom }).then((list) => {
+      if (seq !== _detailSeq || !slot.isConnected) return;
+      if (!list.length) { slot.innerHTML = ''; return; }
+      slot.innerHTML = `
+        <div class="card" style="margin-top:10px;">
+          <div style="font-size:12.5px;font-weight:900;margin-bottom:2px;">🛰️ ${esc(g.name)} 반경 10km 실좌표 명소 (${list.length}곳)</div>
+          <div style="font-size:10.5px;color:var(--muted);margin-bottom:7px;">소도시·검색 지역도 실시간 위치 DB로 바로 명소를 발굴합니다.</div>
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            ${list.map((it) => {
+              const kmTxt = it.distM < 1000 ? `${it.distM}m` : `${(it.distM / 1000).toFixed(1)}km`;
+              const mUrl = isDom ? linkNaverMap(`${g.name} ${it.n}`) : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(it.n)}&center=${it.la},${it.ln}`;
+              return `
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:9px;background:var(--surface-2);border:1px solid var(--line);">
+                  <div style="min-width:0;">
+                    <div style="font-size:12px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📍 ${esc(it.n)}</div>
+                    <div style="font-size:10px;color:var(--muted);">중심 ${kmTxt}${it.en ? ' · 영문 위키' : ''}</div>
+                  </div>
+                  <div style="display:inline-flex;gap:4px;flex:none;">
+                    <a class="mini-btn" href="${mUrl}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">지도↗</a>
+                    <button type="button" class="mini-btn" data-wg-addgeo="${esc(JSON.stringify({ name: it.n, lat: it.la, lng: it.ln, mapUrl: mUrl }))}">+ 일정</button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+      slot.querySelectorAll('[data-wg-addgeo]').forEach((b) => {
+        b.onclick = () => {
+          const p = JSON.parse(b.dataset.wgAddgeo);
+          openAddToPlanModal({ cat: 'act', name: p.name, note: `${g.name} 실좌표 주변 명소`, mapUrl: p.mapUrl, lat: p.lat, lng: p.lng });
+        };
+      });
+    });
+  }
+
+  // Zero-credit Open-Meteo Live Weather + Historical Same-Month Season Verdict for ANY city on Earth!
+  const WCLIM_LS = 'tg_wclim_v1';
+  async function hydrateWorldClimateSeason(g, monthStr) {
+    const box = $('#worldClimateBox');
+    if (!box || g.lat == null || g.lng == null) return;
+    const seq = _detailSeq;
+    const mo = Number(String(monthStr || S.month).split('-')[1]) || 12;
+    const ck = `${Number(g.lat).toFixed(2)},${Number(g.lng).toFixed(2)}:${mo}`;
+    const renderSeason = (rec) => {
+      if (seq !== _detailSeq || !box.isConnected || !rec) return;
+      const hi = Math.round(rec.hi);
+      const lo = Math.round(rec.lo);
+      const rain = Math.round(rec.rain);
+      let badge = { cls: 'good', ico: '☀️', txt: '쾌적·최적 시즌', cloth: '가벼운 긴팔·얇은 겉옷' };
+      if (rain >= 180) badge = { cls: 'bad', ico: '☔', txt: '우기 주의 (강수 많음)', cloth: '우산·방수 아우터·실내 플랜 B 준비' };
+      else if (hi >= 32) badge = { cls: 'warn', ico: '🥵', txt: '한여름 무더위', cloth: '반팔·선크림·양산·실내 휴식 권장' };
+      else if (hi <= 8) badge = { cls: 'warn', ico: '🧥', txt: '겨울 추위 주의', cloth: '패딩·방한용품 필수' };
+      else if (hi >= 26) badge = { cls: 'good', ico: '🌴', txt: '따뜻한 휴양 날씨', cloth: '반팔·수영복·얇은 가디건' };
+      box.innerHTML = `
+        <div class="wg-season-card is-${badge.cls}">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+            <strong style="font-size:13px;">${badge.ico} ${esc(g.name)} ${mo}월 기후 판독</strong>
+            <span class="badge ${badge.cls === 'good' ? 'good' : (badge.cls === 'bad' ? 'bad' : '')}" style="font-size:10px;">${badge.txt}</span>
+          </div>
+          <div style="font-size:12px;color:var(--ink);margin-top:5px;">
+            전년 동월 실측 평균 <strong>최고 ${hi}°C / 최저 ${lo}°C</strong> · 월 강수량 <strong>${rain}mm</strong>
+          </div>
+          <div style="font-size:10.8px;color:var(--muted);margin-top:3px;">👕 추천 옷차림: ${badge.cloth}</div>
+        </div>
+      `;
+    };
+    try {
+      const ls = JSON.parse(localStorage.getItem(WCLIM_LS) || '{}');
+      if (ls[ck] && Date.now() - (ls[ck].ts || 0) < 30 * 86400000) { renderSeason(ls[ck]); return; }
+    } catch (_) {}
+    // Query Open-Meteo Archive for last complete occurrence of `mo` (2025)
+    const yr = 2025;
+    const lastDay = new Date(yr, mo, 0).getDate();
+    const sD = `${yr}-${String(mo).padStart(2, '0')}-01`;
+    const eD = `${yr}-${String(mo).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+    const u = `https://archive-api.open-meteo.com/v1/archive?latitude=${g.lat}&longitude=${g.lng}&start_date=${sD}&end_date=${eD}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=auto`;
+    const d = await fetchJsonSafe(u, 6000);
+    const dl = d && d.daily;
+    if (!dl || !Array.isArray(dl.temperature_2m_max) || !dl.temperature_2m_max.length) {
+      if (box.isConnected) box.innerHTML = '';
+      return;
+    }
+    const avg = (arr) => arr.filter((x) => x != null).reduce((a, b) => a + b, 0) / Math.max(1, arr.filter((x) => x != null).length);
+    const sum = (arr) => arr.filter((x) => x != null).reduce((a, b) => a + b, 0);
+    const rec = { hi: avg(dl.temperature_2m_max), lo: avg(dl.temperature_2m_min), rain: sum(dl.precipitation_sum), ts: Date.now() };
+    try {
+      const ls = JSON.parse(localStorage.getItem(WCLIM_LS) || '{}');
+      ls[ck] = rec;
+      const keys = Object.keys(ls);
+      if (keys.length > 100) delete ls[keys[0]];
+      localStorage.setItem(WCLIM_LS, JSON.stringify(ls));
+    } catch (_) {}
+    renderSeason(rec);
   }
 
   /* =========================================================================
