@@ -5375,6 +5375,386 @@ a { color: inherit; text-decoration: none; }
   min-height: 30px;
 }
 .tt-share-pill:active { background: rgba(255, 255, 255, 0.3); }
+
+/* =========================================================================
+   v9.0 DECISION HOME · CREW ROOM · LIVE FIELD BOARD · 10s SPLIT
+   ========================================================================= */
+.dec-bar {
+  padding: 11px 12px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.dec-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.dec-lbl {
+  font-size: 11.2px;
+  font-weight: 800;
+  color: var(--ink-2);
+  min-width: 44px;
+  white-space: nowrap;
+  flex: none;
+}
+.dec-chips {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 5px;
+  flex: 1;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.dec-chips::-webkit-scrollbar { display: none; }
+.dec-chips .chip {
+  flex: none;
+  font-size: 11.2px;
+  padding: 4px 10px;
+  min-height: 30px;
+  white-space: nowrap;
+}
+.dec-date-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line);
+  flex-wrap: wrap;
+}
+.dec-date-row .v-inp {
+  height: 30px;
+  font-size: 11.5px;
+  padding: 2px 7px;
+}
+.dec-hero {
+  position: relative;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  margin-bottom: 12px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+}
+.dec-hero-head {
+  position: relative;
+  padding: 16px 15px 14px;
+  color: #fff;
+  overflow: hidden;
+  cursor: pointer;
+}
+.dec-hero-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.45;
+  pointer-events: none;
+}
+.dec-hero-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.25) 0%, rgba(15, 23, 42, 0.82) 100%);
+  pointer-events: none;
+}
+.dec-hero-in {
+  position: relative;
+  z-index: 1;
+}
+.dec-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 900;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(6px);
+}
+.dec-title-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+}
+.dec-city {
+  font-size: 23px;
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.dec-city small {
+  display: block;
+  font-size: 11.8px;
+  font-weight: 700;
+  opacity: 0.88;
+  margin-top: 2px;
+}
+.dec-price-col {
+  text-align: right;
+  white-space: nowrap;
+}
+.dec-price-big {
+  font-size: 21px;
+  font-weight: 900;
+  line-height: 1.1;
+}
+.dec-price-sub {
+  font-size: 10.8px;
+  opacity: 0.88;
+  margin-top: 2px;
+}
+.dec-hero-body {
+  padding: 13px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dec-reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: var(--surface-pill);
+  border: 1px solid var(--line);
+}
+.dec-reason {
+  font-size: 12px;
+  line-height: 1.48;
+  color: var(--ink);
+  display: block;
+}
+.dec-tco-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.dec-ctas {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 8px;
+}
+.dec-ctas .btn {
+  min-height: 42px;
+  justify-content: center;
+  font-size: 12.8px;
+}
+.dec-alts-lbl {
+  font-size: 12.5px;
+  font-weight: 900;
+  color: var(--ink);
+  margin: 14px 0 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.dec-alt-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.dec-alt-card {
+  padding: 12px 13px;
+  border-radius: 15px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.dec-alt-card.is-tt { border-color: color-mix(in srgb, #f43f5e 40%, var(--line)); }
+.dec-alt-card.is-dom { border-color: color-mix(in srgb, #10b981 40%, var(--line)); }
+.dec-alt-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.dec-util-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+.dec-util-btn {
+  padding: 10px 11px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.dec-util-btn small {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* Crew Room (Real-Time Synced Friends Hub) */
+.crew-banner-home {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--brand) 10%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--brand) 36%, var(--line));
+  margin-bottom: 10px;
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+  color: var(--ink);
+}
+.crew-head-card {
+  padding: 13px 14px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #1d4ed8 0%, #0f766e 100%);
+  color: #fff;
+  margin-bottom: 10px;
+}
+.crew-sync-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.8px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+}
+.crew-sync-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4ade80;
+}
+.crew-sync-dot.local { background: #fbbf24; }
+.crew-cand {
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.crew-cand.is-win { border-color: #10b981; background: color-mix(in srgb, #10b981 5%, var(--surface)); }
+.crew-cand.is-veto { border-color: rgba(244, 63, 94, 0.45); opacity: 0.85; }
+.crew-vote-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.crew-role-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: var(--surface-pill);
+  border: 1px solid var(--line);
+}
+.crew-role-row.is-done { opacity: 0.68; }
+.crew-role-row.is-done .crew-role-title { text-decoration: line-through; }
+.crew-pace-alert {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, #f59e0b 10%, var(--surface));
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+/* Field Execution Board (Embedded in My Trip) */
+.field-board {
+  padding: 12px 13px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+  color: #fff;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.field-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  opacity: 0.9;
+}
+.field-next-title {
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1.25;
+}
+.field-quick-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.field-qbtn {
+  padding: 7px 4px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 10.8px;
+  font-weight: 800;
+  text-align: center;
+  cursor: pointer;
+  line-height: 1.25;
+}
+.field-qbtn.is-on {
+  background: #38bdf8;
+  color: #0f172a;
+  border-color: #38bdf8;
+}
+.plan-switcher {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-bottom: 8px;
+  padding-bottom: 2px;
+}
+.plan-switcher::-webkit-scrollbar { display: none; }
+.split-quick-row {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-bottom: 4px;
+}
+.split-quick-row::-webkit-scrollbar { display: none; }
+.dest-pack-card {
+  padding: 11px 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--brand) 7%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--brand) 30%, var(--line));
+  margin-bottom: 10px;
+}
 </style>
 </head>
 <body>
@@ -5443,26 +5823,26 @@ a { color: inherit; text-decoration: none; }
           <span class="tab-ico">
             <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polygon points="15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5 15.5 8.5"/></svg>
           </span>
-          <span>탐색</span>
+          <span>추천</span>
         </button>
         <button class="tab-btn" data-tab="deals" type="button">
           <span class="tab-ico">
             <svg viewBox="0 0 24 24"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>
           </span>
-          <span>항공·땡처리</span>
+          <span>땡처리</span>
         </button>
         <button class="tab-btn" data-tab="plan" type="button">
           <span class="tab-ico">
             <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
             <span class="tab-badge" id="planTabBadge" hidden>0</span>
           </span>
-          <span>내 일정</span>
+          <span>내 여행</span>
         </button>
         <button class="tab-btn" data-tab="tools" type="button">
           <span class="tab-ico">
             <svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
           </span>
-          <span>여행도구</span>
+          <span>정산·준비</span>
         </button>
       </div>
     </nav>
@@ -10049,6 +10429,11 @@ a { color: inherit; text-decoration: none; }
   const S = {
     tab: 'explore',              // explore | deals | plan | tools
     scope: saved.scope || 'ovs', // ovs | dom
+    decScope: ['all', 'ovs', 'dom'].includes(saved.decScope) ? saved.decScope : 'all',
+    decBudget: Number(saved.decBudget) > 0 ? Number(saved.decBudget) : 0,
+    decLeavePreset: saved.decLeavePreset || '',
+    crewMe: (typeof saved.crewMe === 'string' && saved.crewMe.trim()) ? saved.crewMe.trim().slice(0, 16) : '나',
+    crewRoom: (saved.crewRoom && typeof saved.crewRoom === 'object' && saved.crewRoom.id) ? saved.crewRoom : null,
     month: MONTHS.includes(saved.month) ? saved.month : (MONTHS[0] || '2026-12'),
     date: saved.date || '',      // YYYY-MM-DD (optional)
     nights: saved.nights || 3,
@@ -10153,10 +10538,14 @@ a { color: inherit; text-decoration: none; }
     ttangMatchShowBonus: false,
     ttangTrackFilter: 'all',     // all | price_dn | seat_dn | new | ended | routes
     ttangShowAll: false,
-    toolsSub: saved.toolsSub || 'budget', // budget | split | check | saved
-    split: (saved.split && Array.isArray(saved.split.members) && Array.isArray(saved.split.items)) ? saved.split : {
+    toolsSub: ['split', 'check', 'saved'].includes(saved.toolsSub) ? saved.toolsSub : 'split', // split | check | saved
+    split: (saved.split && Array.isArray(saved.split.members) && Array.isArray(saved.split.items)) ? {
+      ...saved.split,
+      accountNote: typeof saved.split.accountNote === 'string' ? saved.split.accountNote : '',
+    } : {
       members: ['나', '친구1'],
       defaultCurr: 'KRW',
+      accountNote: '',
       items: [], // [{ id, title, payer, amount, curr, participants, at }]
     },
     checklistMode: saved.checklistMode || 'ovs',
@@ -10178,6 +10567,11 @@ a { color: inherit; text-decoration: none; }
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify({
         scope: S.scope,
+        decScope: S.decScope,
+        decBudget: S.decBudget,
+        decLeavePreset: S.decLeavePreset,
+        crewMe: S.crewMe,
+        crewRoom: S.crewRoom,
         month: S.month,
         date: S.date,
         nights: S.nights,
@@ -10316,6 +10710,46 @@ a { color: inherit; text-decoration: none; }
           S.compMatch = { a: p.a, b: p.b || S.compMatch.b };
           persist();
           setTimeout(() => { if (typeof openCompMatchModal === 'function') openCompMatchModal(true); }, 350);
+        }
+        return;
+      }
+      if (h.startsWith('#crew=')) {
+        const rid = h.slice(6).trim().replace(/[^a-z0-9]/gi, '').toLowerCase();
+        if (rid.length >= 6) {
+          S.tab = 'plan';
+          S.planView = 'crew';
+          setTimeout(() => { if (typeof joinCrewRoomById === 'function') joinCrewRoomById(rid); }, 180);
+        }
+        return;
+      }
+      if (h.startsWith('#crewdata=')) {
+        const b64 = decodeURIComponent(h.slice(10));
+        const json = decodeURIComponent(escape(atob(b64)));
+        const rm = JSON.parse(json);
+        if (rm && rm.id && Array.isArray(rm.candidates)) {
+          S.crewRoom = { ...rm, mode: rm.mode || 'local' };
+          S.tab = 'plan';
+          S.planView = 'crew';
+          persist();
+          setTimeout(() => { renderAll(); showToast('🤝 친구 모임방에 입장했습니다!'); }, 250);
+        }
+        return;
+      }
+      if (h.startsWith('#split=')) {
+        const b64 = decodeURIComponent(h.slice(7));
+        const json = decodeURIComponent(escape(atob(b64)));
+        const sp = JSON.parse(json);
+        if (sp && Array.isArray(sp.members) && Array.isArray(sp.items)) {
+          S.split = {
+            members: sp.members.slice(0, 12),
+            defaultCurr: sp.defaultCurr || 'KRW',
+            accountNote: sp.accountNote || '',
+            items: sp.items.slice(0, 120),
+          };
+          S.tab = 'tools';
+          S.toolsSub = 'split';
+          persist();
+          setTimeout(() => { renderAll(); showToast('🧾 공유받은 정산 내역을 불러왔습니다!'); }, 250);
         }
         return;
       }
@@ -12789,51 +13223,384 @@ a { color: inherit; text-decoration: none; }
   }
 
   /* =========================================================================
-     7. TAB 1: EXPLORE VIEW (Skyscanner + Airbnb + Triple Hybrid)
+     7. TAB 1: 3-SECOND DECISION HOME (1 Winner + 2 Distinct Alternatives)
      ========================================================================= */
-  function renderExplore() {
-    const scopeControls = `
-      <div class="controls-bar">
-        <div class="seg-switch" role="tablist" aria-label="여행 구분">
-          <button class="seg-btn scope-ovs ${S.scope === 'ovs' ? 'active' : ''}" data-scope="ovs" type="button">✈ 해외</button>
-          <button class="seg-btn scope-dom ${S.scope === 'dom' ? 'active' : ''}" data-scope="dom" type="button">🗺 국내</button>
-        </div>
-        <div class="chip-strip">
-          ${MONTHS.map((m) => `<button class="chip ${S.scope === 'ovs' ? 'brand' : 'coral'} ${S.month === m ? 'active' : ''}" data-month="${m}" type="button">${fmtMonthKo(m)}</button>`).join('')}
-        </div>
-      </div>
-    `;
+  function pickBestWindowForLeavePreset(preset) {
+    const today = getTodayKstStr();
+    const spec = {
+      wknd: { nights: 2, maxLeave: 0, horizon: 45 },
+      lv1: { nights: 3, maxLeave: 1, horizon: 65 },
+      lv2: { nights: 3, maxLeave: 2, horizon: 65 },
+      lv4: { nights: 4, maxLeave: 3, horizon: 95 },
+    }[preset];
+    if (!spec) return null;
+    let best = null;
+    for (let i = 3; i <= spec.horizon; i++) {
+      const ds = addDays(today, i);
+      const { leave, krHols } = countKrLeaveDays(ds, spec.nights);
+      if (leave <= spec.maxLeave) {
+        const score = (krHols.length ? 30 : 0) - leave * 10 - i * 0.15;
+        if (!best || score > best.score) best = { d1: ds, nights: spec.nights, leave, krHols, score };
+      }
+    }
+    return best || { d1: addDays(today, 10), nights: spec.nights, leave: spec.maxLeave, krHols: [] };
+  }
 
-    const optEval = evaluateHotelOptions();
-    const arbHits = optEval.filter((x) => x.isArbitrage).length;
-    const wizBar = (S.wizResult && S.wizResult.length) ? `
-      <div class="wiz-home-bar" aria-label="내 맞춤 AI PICK TOP 3">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-          <span style="font-size:11.5px;font-weight:900;color:var(--ink);"><em class="no1-ai-tag" style="margin-right:4px;">✦ AI PICK</em>내 맞춤 TOP 3${S.wizBudget > 0 ? ` <small style="font-weight:700;color:var(--muted);">· 1인 ~${fmtMan(S.wizBudget)}</small>` : ''}</span>
-          <div style="display:flex;gap:4px;">
-            <button class="mini-btn" id="btnOpenReversePaste" type="button" style="font-size:10px;">📥 복붙</button>
-            <button class="mini-btn" id="btnOpenSmartHub" type="button" style="font-size:10px;">🧰 도구${arbHits ? ` 💰${arbHits}` : ''}</button>
-            <button class="mini-btn" id="btnRedoWiz" type="button" style="font-size:10px;">다시</button>
+  function computeHomeDecision() {
+    const scope = S.decScope || 'all';
+    const maxBg = Number(S.decBudget) || 0;
+    const pax = Math.min(6, Math.max(1, Number(S.pax) || 2));
+    const nights = Math.min(7, Math.max(1, Number(S.nights) || 3));
+    const days = nights + 1;
+    const win = getSelectedTripWindow(nights, pax, S.date || '');
+    const d1 = win.d1;
+    const d2 = win.d2;
+    const ym = MONTHS.includes(d1.slice(0, 7)) ? d1.slice(0, 7) : S.month;
+    const dep = S.depAirport || 'ICN';
+    const depFilter = (dep === 'ICN' || dep === 'GMP') ? 'metro' : 'local';
+    const lv = countKrLeaveDays(d1, nights);
+    const dayDiffAbs = (a, b) => Math.abs(Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86400000));
+
+    // Live verified-seat clearance deals matching departure/pax
+    const liveTtangAll = getTtangFiltered({ scope: 'group', stealOnly: false, dep: 'all', pax });
+    const liveTtangDep = liveTtangAll.filter((d) => (depFilter === 'metro' ? d.m : !d.m));
+    const ttangPool = liveTtangDep.length ? liveTtangDep : liveTtangAll;
+
+    // 1. Evaluate 13 Overseas Cities with Real TCO (incl. verified clearance flight if date matches!)
+    const ovsCands = OVS_CODES.map((code) => {
+      const b = getCityValueBundle(code, ym, nights, pax, d1);
+      const exactTtang = ttangPool
+        .filter((t) => t.app === code && dayDiffAbs(t.d1, d1) <= 2 && Math.abs((t.n || nights) - nights) <= 1)
+        .sort((a, b2) => a.p - b2.p)[0] || null;
+      const useTtang = exactTtang && (!b.hasFlight || exactTtang.p < b.flightPerPax);
+      const flightPP = useTtang ? exactTtang.p : (b.flightPerPax || 0);
+      if (!(flightPP > 0)) return null;
+      const effD1 = useTtang ? exactTtang.d1 : d1;
+      const effN = useTtang ? (exactTtang.n || nights) : nights;
+      const effDays = effN + 1;
+      const effD2 = addDays(effD1, effN);
+      const effLv = countKrLeaveDays(effD1, effN);
+      const tco = computeTrueReceipt({
+        tp: 'ovs', id: code, d1: effD1, nights: effN, days: effDays, pax,
+        flight: flightPP * pax, stay: b.stayTotalAll, transit: b.transitPerPax * pax, foodEst: b.foodPerPax * pax, other: 0,
+      });
+      const cc = OVS_INFO[code]?.cc || '';
+      const locPeaks = cc ? getLocalPeakNotes(cc, effD1, effN) : [];
+      const inBudget = !maxBg || tco.truePerPax <= maxBg;
+      const score = (inBudget ? 120 : -Math.round((tco.truePerPax - maxBg) / 10000))
+        + (b.climate.ideal ? 28 : 0)
+        + (useTtang ? 18 : 0)
+        + (b.isExactDate ? 8 : 0)
+        + (effLv.krHols.length > 0 && !locPeaks.length ? 16 : 0)
+        - (locPeaks.length ? 22 : 0)
+        - (tco.truePerPax / 22000);
+      return {
+        id: `ovs:${code}`, tp: 'ovs', code, name: b.city.name, country: b.city.country,
+        flag: b.city.flag, theme: b.city.theme, photo: getOvsHeroPhoto(code),
+        d1: effD1, d2: effD2, nights: effN, days: effDays, leave: effLv.leave, krHols: effLv.krHols,
+        locPeaks, climate: b.climate,
+        flightPerPax: flightPP, stayPerPax: b.stayPerPax, stayIsExact: b.isExactDate,
+        transitPerPax: b.transitPerPax, foodPerPax: b.foodPerPax,
+        extraPerPax: tco.extraPerPax, savedPerPax: tco.savedPerPax, truePerPax: tco.truePerPax,
+        totalPerPax: tco.truePerPax, tco, usedTtang: useTtang ? exactTtang : null,
+        inBudget, score,
+        weather: `평년 ${b.climate.tmax}°${b.climate.ideal ? ' · 쾌적' : ''}`,
+      };
+    }).filter(Boolean);
+
+    // 2. Evaluate Major Domestic Cities with Real TCO
+    const domKeys = ['제주', '부산', '강릉', '여수', '경주', '속초', '전주', '통영', '거제', '포항']
+      .filter((k) => getAllDomesticKeys().includes(k));
+    const domCands = domKeys.map((key) => {
+      const b = getDomValueBundle(key, nights, pax, d1);
+      if (!b.hasStay) return null;
+      const tco = computeTrueReceipt({
+        tp: 'dom', id: key, d1, nights, days, pax,
+        flight: 0, stay: b.totalAll, transit: b.rentalTotal || 0, foodEst: (b.foodPerPax || 0) * pax, other: 0,
+      });
+      const inBudget = !maxBg || tco.truePerPax <= maxBg;
+      const isTop3 = DOM_TOP3.includes(key);
+      const score = (inBudget ? 120 : -Math.round((tco.truePerPax - maxBg) / 10000))
+        + (isTop3 ? 16 : 6)
+        + (b.isExactDate ? 10 : 0)
+        + (b.festCount > 0 ? 10 : 0)
+        - (tco.truePerPax / 22000);
+      return {
+        id: `dom:${key}`, tp: 'dom', code: key, name: key, country: '대한민국',
+        flag: '🇰🇷', theme: ['#0f766e', '#0284c7'], photo: '',
+        d1, d2, nights, days, leave: lv.leave, krHols: lv.krHols, locPeaks: [],
+        flightPerPax: 0, stayPerPax: b.perPax, stayIsExact: b.isExactDate,
+        transitPerPax: b.rentalPerPax || 0, foodPerPax: b.foodPerPax || 0,
+        extraPerPax: tco.extraPerPax, savedPerPax: tco.savedPerPax, truePerPax: tco.truePerPax,
+        totalPerPax: tco.truePerPax, tco, usedTtang: null,
+        inBudget, score,
+        weather: b.festCount > 0 ? `축제 ${b.festCount}건 · 여권 불필요` : '여권 불필요 · 주말 출발',
+      };
+    }).filter(Boolean);
+
+    ovsCands.sort((a, b) => b.score - a.score);
+    domCands.sort((a, b) => b.score - a.score);
+    const merged = (scope === 'ovs' ? ovsCands : (scope === 'dom' ? domCands : [...ovsCands, ...domCands]))
+      .sort((a, b) => b.score - a.score);
+
+    const winner = merged[0] || ovsCands[0] || domCands[0] || null;
+
+    // Alternative A: Best live verified-seat clearance deal (not duplicating winner's city+date)
+    const ttSteals = ttangPool
+      .filter((t) => !(winner && winner.tp === 'ovs' && t.app === winner.code && t.d1 === winner.d1))
+      .sort((a, b) => ((a.st ? 0 : 1) - (b.st ? 0 : 1)) || ((a._dd <= 21 ? 0 : 1) - (b._dd <= 21 ? 0 : 1)) || a.p - b.p);
+    const bestTt = ttSteals[0] || null;
+    const altTtang = bestTt ? (() => {
+      const tot = calcTtangTotalBundle(bestTt, pax);
+      return {
+        id: bestTt.app ? `ovs:${bestTt.app}` : `tt:${bestTt.arr}`,
+        tp: 'ovs', code: bestTt.app || bestTt.arr, name: bestTt.city, country: bestTt.ctry,
+        flag: (bestTt.app && CLIMATE[bestTt.app]?.flag) || '🔥',
+        d1: bestTt.d1, d2: bestTt.d2, nights: bestTt.n, days: bestTt.n + 1,
+        leave: tot.leave, krHols: tot.krHols,
+        flightPerPax: bestTt.p, stayPerPax: tot.stayPerPax || 0,
+        totalPerPax: tot.hasTotal ? tot.totalPerPax : bestTt.p,
+        hasTotal: tot.hasTotal, seats: bestTt.s, dd: bestTt._dd, air: bestTt.air,
+        depKo: bestTt.dep_ko, deal: bestTt,
+        weather: `잔여 ${bestTt.s}석 확정 · D-${bestTt._dd}`,
+      };
+    })() : null;
+
+    // Alternative B: Distinct contrast (Domestic #1 if winner is Overseas; Overseas #1 if winner is Domestic)
+    let altContrast = null;
+    if (winner && winner.tp === 'ovs') {
+      altContrast = domCands[0] || null;
+    } else {
+      altContrast = ovsCands.find((c) => !(altTtang && c.code === altTtang.code)) || ovsCands[0] || null;
+    }
+
+    const toCrewCand = (c, tag) => (!c ? null : {
+      id: `${c.tp}:${c.code}:${c.d1}`,
+      tp: c.tp, code: c.code, name: c.name, sub: c.country || '', flag: c.flag || '✈️',
+      tag, d1: c.d1, d2: c.d2, nights: c.nights, leave: c.leave,
+      totalPerPax: c.totalPerPax || c.truePerPax || c.flightPerPax || 0,
+      flightPerPax: c.flightPerPax || 0, stayPerPax: c.stayPerPax || 0,
+      weather: c.weather || '', ttang: Boolean(c.deal || c.usedTtang),
+      seats: c.seats || (c.usedTtang ? c.usedTtang.s : 0),
+      url: c.deal ? ttangDeepUrl(c.deal) : (c.usedTtang ? ttangDeepUrl(c.usedTtang) : ''),
+    });
+    const packCands = [
+      toCrewCand(winner, '🎯 1순위 정답'),
+      toCrewCand(altTtang, '🔥 땡처리 최저가'),
+      toCrewCand(altContrast, winner && winner.tp === 'ovs' ? '🌿 국내 대안' : '✈️ 해외 대안'),
+    ].filter(Boolean);
+
+    const out = { d1, d2, nights, days, pax, lv, dep, scope, maxBg, winner, altTtang, altContrast, packCands };
+    window.__DEC_PACK = out;
+    return out;
+  }
+
+  function renderExplore() {
+    const dec = computeHomeDecision();
+    const { d1, d2, nights, days, pax, lv, dep, scope, maxBg, winner, altTtang, altContrast } = dec;
+    const nowBanner = renderNowHomeBannerHtml();
+
+    // Active Crew Room quick banner on Home
+    const crewBanner = (S.crewRoom && S.crewRoom.id) ? (() => {
+      const rm = S.crewRoom;
+      const mCnt = Array.isArray(rm.members) ? rm.members.length : 1;
+      const locked = rm.lockedId ? (rm.candidates || []).find((c) => c.id === rm.lockedId) : null;
+      return `
+        <button class="crew-banner-home" id="btnHomeOpenCrew" type="button">
+          <div style="min-width:0;">
+            <div style="font-size:12.5px;font-weight:900;">🤝 ${esc(rm.title || '우리 여행 모임방')} <span style="font-size:10.8px;color:var(--brand);font-weight:800;">(${mCnt}명 참여)</span></div>
+            <div style="font-size:11px;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+              ${locked ? `확정: ${esc(locked.name)} · 역할분담/정산 진행 중` : `후보 ${(rm.candidates || []).length}곳 투표 진행 중 · 눌러서 확인`}
+            </div>
+          </div>
+          <span style="font-size:11.5px;font-weight:900;color:var(--brand);white-space:nowrap;">입장 →</span>
+        </button>
+      `;
+    })() : '';
+
+    // 1-Block Condition Bar (Zero multi-step gate!)
+    const condBar = `
+      <section class="dec-bar" aria-label="여행 조건 빠른 설정">
+        <div class="dec-row">
+          <span class="dec-lbl">어디·인원</span>
+          <div class="dec-chips">
+            ${[{ k: 'all', l: '전체' }, { k: 'ovs', l: '✈️ 해외' }, { k: 'dom', l: '🗺️ 국내' }].map((o) => `
+              <button class="chip brand ${scope === o.k ? 'active' : ''}" data-decscope="${o.k}" type="button">${o.l}</button>
+            `).join('')}
+            ${[{ k: 1, l: '혼자' }, { k: 2, l: '2명' }, { k: 3, l: '3명' }, { k: 4, l: '4명+' }].map((p) => `
+              <button class="chip ${(p.k === 4 ? pax >= 4 : pax === p.k) ? 'active' : ''}" data-decpax="${p.k}" type="button">${p.l}</button>
+            `).join('')}
           </div>
         </div>
-        <div class="chip-strip">
-          ${S.wizResult.slice(0, 3).map((r, i) => `
-            <button class="chip ${i === 0 ? 'brand active' : ''}" type="button" data-wiz-open="${i}" style="font-size:11px;padding:4px 9px;">
-              ${i === 0 ? '🥇' : i === 1 ? '🥈' : '🥉'} ${esc(r.flag || '📍')} ${esc(r.name)}${r.price > 0 ? ` · ${fmtMan(r.price)}` : ''}
-            </button>
-          `).join('')}
+        <div class="dec-row">
+          <span class="dec-lbl">연차·기간</span>
+          <div class="dec-chips">
+            ${[
+              { k: 'wknd', l: '주말·연차0' },
+              { k: 'lv1', l: '연차1일·3박' },
+              { k: 'lv2', l: '연차2일·3박' },
+              { k: 'lv4', l: '여유 4박' },
+            ].map((p) => `
+              <button class="chip brand ${S.decLeavePreset === p.k ? 'active' : ''}" data-declv="${p.k}" type="button">${p.l}</button>
+            `).join('')}
+          </div>
         </div>
+        <div class="dec-row">
+          <span class="dec-lbl">1인 총액</span>
+          <div class="dec-chips">
+            ${[
+              { k: 0, l: '전체' },
+              { k: 500000, l: '50만↓' },
+              { k: 800000, l: '80만↓' },
+              { k: 1000000, l: '100만↓' },
+              { k: 1500000, l: '150만↓' },
+            ].map((b) => `
+              <button class="chip brand ${maxBg === b.k ? 'active' : ''}" data-decbg="${b.k}" type="button">${b.l}</button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="dec-date-row">
+          <div style="display:flex;align-items:center;gap:5px;width:100%;">
+            <input class="v-inp" id="decDateInp" type="date" aria-label="출발일" value="${esc(d1)}" style="flex:1;min-width:0;">
+            <span style="font-size:11px;color:var(--muted);font-weight:800;">~</span>
+            <input class="v-inp" id="decEndInp" type="date" aria-label="귀국일" min="${esc(addDays(d1, 1))}" value="${esc(d2)}" style="flex:1;min-width:0;">
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;">
+            <span class="badge ${lv.leave === 0 ? 'good' : 'brand'}" style="font-size:11px;">🗓️ ${nights}박${days}일 · 연차 ${lv.leave}일${lv.krHols.length ? ` (${esc(lv.krHols[0])})` : ''}</span>
+            <select class="v-inp" id="decDepSel" aria-label="출발 공항" style="width:auto;font-weight:700;">
+              ${DEP_AIRPORTS.map((a) => `<option value="${a.k}" ${dep === a.k ? 'selected' : ''}>✈ ${esc(a.full)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+      </section>
+    `;
+
+    // Winner Hero Card (THE single unmistakable recommendation)
+    const winnerHtml = winner ? (() => {
+      const [c1, c2] = winner.theme || ['#1d4ed8', '#0284c7'];
+      const o = S.tcoOpts || {};
+      const breakTxt = winner.tp === 'ovs'
+        ? `항공 ${fmtMan(winner.flightPerPax)}${winner.usedTtang ? '(땡처리)' : ''} + 숙소 ${fmtMan(winner.stayPerPax)} + 식비·교통·숨은비 ${fmtMan(winner.transitPerPax + winner.foodPerPax + winner.extraPerPax)}`
+        : `숙소 ${fmtMan(winner.stayPerPax)} + 식비 ${fmtMan(winner.foodPerPax)} + 교통·예비 ${fmtMan(winner.transitPerPax + winner.extraPerPax)}`;
+      const hiddenDesc = winner.tp === 'ovs' ? '수하물·유심·세금·교통 추정' : '왕복교통·주차·예비비 추정';
+      const r1 = winner.usedTtang
+        ? `🔥 <strong>실좌석 땡처리 반영</strong>(${winner.usedTtang.s}석 확정 · ${fmtWon(winner.flightPerPax)}) — 숨은비용 포함 진짜 1인 청구액 <strong>${fmtWon(winner.truePerPax)}</strong>`
+        : `${winner.inBudget ? '💸' : '⚠️'} ${hiddenDesc} 포함 <strong>진짜 1인 청구액 약 ${fmtWon(winner.truePerPax)}</strong>${!winner.inBudget && maxBg ? ` (예산 ${fmtMan(maxBg)} 초과·최저가 안내)` : ''}`;
+      const r2 = winner.leave === 0
+        ? `📅 <strong>연차 0일</strong>로 ${winner.nights}박${winner.days}일 출발 (${fmtDateShort(winner.d1)}~${fmtDateShort(winner.d2)})${winner.krHols.length ? ` · 🇰🇷 ${esc(winner.krHols.join('·'))}` : ''}`
+        : `📅 <strong>연차 ${winner.leave}일</strong>로 ${winner.nights}박${winner.days}일 (${fmtDateShort(winner.d1)}~${fmtDateShort(winner.d2)})${winner.locPeaks.length ? ` · ⚠️ 현지연휴(${esc(winner.locPeaks[0])})` : ' · 현지 성수기 충돌 없음'}`;
+      const r3 = winner.tp === 'ovs'
+        ? `☀️ <strong>${esc(winner.weather)}</strong> · ${winner.stayIsExact ? '선택일 숙소 시세 반영' : '표본 숙소 시세 반영'}${winner.savedPerPax > 0 ? ` · 토글로 -${fmtMan(winner.savedPerPax)} 절약 중` : ''}`
+        : `🌿 <strong>${esc(winner.weather)}</strong> · ${winner.stayIsExact ? '선택일 실시간 숙소 반영' : '표본 숙소 시세 반영'}`;
+      return `
+        <article class="dec-hero" aria-label="오늘의 1순위 추천 여행지">
+          <div class="dec-hero-head" data-dec-open="${winner.tp}:${esc(winner.code)}" style="background:linear-gradient(135deg,${c1},${c2});">
+            ${winner.photo ? `<img class="dec-hero-photo" src="${esc(winner.photo)}" alt="" loading="eager" onerror="this.remove()">` : ''}
+            <div class="dec-hero-scrim"></div>
+            <div class="dec-hero-in">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                <span class="dec-kicker">🎯 지금 조건 1순위 정답</span>
+                <span style="font-size:11px;font-weight:800;opacity:.9;">상세 보기 →</span>
+              </div>
+              <div class="dec-title-row">
+                <div class="dec-city">
+                  ${winner.flag} ${esc(winner.name)}
+                  <small>${esc(winner.country)} · ${fmtDateShort(winner.d1)}~${fmtDateShort(winner.d2)} (${winner.nights}박)</small>
+                </div>
+                <div class="dec-price-col">
+                  <div class="dec-price-big">약 ${fmtWon(winner.truePerPax)}</div>
+                  <div class="dec-price-sub">진짜 1인 청구액 (${pax}인 기준)</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="dec-hero-body">
+            <div style="font-size:11.2px;color:var(--muted);line-height:1.4;">${breakTxt}</div>
+            <div class="dec-reasons">
+              <div class="dec-reason">${r1}</div>
+              <div class="dec-reason">${r2}</div>
+              <div class="dec-reason">${r3}</div>
+            </div>
+            ${winner.tp === 'ovs' ? `
+              <div class="dec-tco-row">
+                <span style="font-size:10.8px;color:var(--muted);font-weight:700;">절약 반영:</span>
+                <button type="button" class="tco-toggle ${o.carryOnOnly ? 'on' : ''}" data-tco-toggle="carryOnOnly">${o.carryOnOnly ? '✓ ' : ''}🎒 기내수하물만</button>
+                <button type="button" class="tco-toggle ${o.travelCard ? 'on' : ''}" data-tco-toggle="travelCard">${o.travelCard ? '✓ ' : ''}💳 트래블카드 0%</button>
+              </div>
+            ` : ''}
+            <div class="dec-ctas">
+              <button class="btn primary" id="btnDecGoWinner" type="button">✨ 이 일정으로 바로 출발</button>
+              <button class="btn soft" id="btnDecStartCrew" type="button">🤝 친구 투표 올리기</button>
+            </div>
+          </div>
+        </article>
+      `;
+    })() : `<div class="notice">조건에 맞는 추천 여행지를 불러오는 중입니다. 상단 검색창에서 원하는 도시를 바로 찾아보세요.</div>`;
+
+    // Two Distinct Alternatives
+    const altsHtml = (altTtang || altContrast) ? `
+      <div class="dec-alts-lbl">
+        <span>성격 다른 대안 딱 2곳</span>
+        <span style="font-size:11px;font-weight:700;color:var(--muted);">위 정답과 함께 친구 투표 가능</span>
       </div>
-    ` : `
-      <div class="home-quick-row home-slim-3" aria-label="빠른 시작">
-        <button class="wiz-home-cta" id="btnRedoWiz" type="button" style="flex:1.25;margin:0;padding:8px 10px;"><span>🎯 맞춤 찾기</span><span>→</span></button>
-        <button class="leave-home-cta" id="btnOpenReversePaste" type="button" style="flex:1;padding:0 8px;"><span>📥 글 복붙</span></button>
-        <button class="hub-home-cta ${arbHits ? 'is-arb' : ''}" id="btnOpenSmartHub" type="button" style="flex:1;padding:0 8px;"><span>🧰 도구함${arbHits ? ` 💰${arbHits}` : ''} ▾</span></button>
+      <div class="dec-alt-grid">
+        ${altTtang ? `
+          <div class="dec-alt-card is-tt">
+            <div class="dec-alt-top">
+              <div style="min-width:0;">
+                <span class="badge bad" style="font-size:10.2px;margin-bottom:4px;">🔥 대안 1 · 지금 실좌석 땡처리</span>
+                <div style="font-size:15.5px;font-weight:900;color:var(--ink);">${esc(altTtang.depKo)} → ${esc(altTtang.name)} <small style="font-size:11.5px;font-weight:700;color:var(--muted);">${esc(altTtang.air)}</small></div>
+                <div style="font-size:11.2px;color:var(--muted);margin-top:2px;">${fmtDateShort(altTtang.d1)}~${fmtDateShort(altTtang.d2)} (${altTtang.nights}박 · 연차 ${altTtang.leave}일) · 잔여 ${altTtang.seats}석</div>
+              </div>
+              <div style="text-align:right;white-space:nowrap;">
+                <div style="font-size:16.5px;font-weight:900;color:#f43f5e;">${fmtWon(altTtang.flightPerPax)}</div>
+                <div style="font-size:10.5px;color:var(--muted);">${altTtang.hasTotal ? `총액 약 ${fmtMan(altTtang.totalPerPax)}` : '항공 확정가'}</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;">
+              ${altTtang.deal && altTtang.deal.app
+                ? `<button class="btn primary sm" id="btnDecGoAltTtang" type="button" style="flex:1;justify-content:center;">✨ 땡처리 일정 짜기</button>`
+                : `<a class="btn primary sm" href="${esc(ttangDeepUrl(altTtang.deal))}" target="_blank" rel="noopener noreferrer" style="flex:1;justify-content:center;">예약 확인 ↗</a>`}
+              <button class="btn sm soft" id="btnDecMoreTtang" type="button">땡처리 전체 →</button>
+            </div>
+          </div>
+        ` : ''}
+        ${altContrast ? `
+          <div class="dec-alt-card is-dom">
+            <div class="dec-alt-top">
+              <div style="min-width:0;">
+                <span class="badge good" style="font-size:10.2px;margin-bottom:4px;">${altContrast.tp === 'dom' ? '🌿 대안 2 · 여권 없이 국내' : '✈️ 대안 2 · 근거리 해외'}</span>
+                <div style="font-size:15.5px;font-weight:900;color:var(--ink);">${altContrast.flag} ${esc(altContrast.name)} <small style="font-size:11.5px;font-weight:700;color:var(--muted);">${esc(altContrast.country)}</small></div>
+                <div style="font-size:11.2px;color:var(--muted);margin-top:2px;">${fmtDateShort(altContrast.d1)}~${fmtDateShort(altContrast.d2)} (${altContrast.nights}박 · 연차 ${altContrast.leave}일) · ${esc(altContrast.weather)}</div>
+              </div>
+              <div style="text-align:right;white-space:nowrap;">
+                <div style="font-size:16.5px;font-weight:900;color:var(--brand);">약 ${fmtWon(altContrast.truePerPax)}</div>
+                <div style="font-size:10.5px;color:var(--muted);">진짜 1인 청구액</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button class="btn primary sm" id="btnDecGoAltContrast" type="button" style="flex:1;justify-content:center;">✨ 이 일정으로 출발</button>
+              <button class="btn sm" data-dec-open="${altContrast.tp}:${esc(altContrast.code)}" type="button">상세 보기</button>
+            </div>
+          </div>
+        ` : ''}
+      </div>
+    ` : '';
+
+    const utilRow = `
+      <div class="dec-util-row">
+        <button class="dec-util-btn" id="btnOpenReversePaste" type="button">
+          <span style="font-size:18px;">📥</span>
+          <span>글 복붙→일정<small>카톡·유튜브 자동 정리</small></span>
+        </button>
+        <button class="dec-util-btn" data-open-search-q type="button">
+          <span style="font-size:18px;">🔍</span>
+          <span>240도시 직접 검색<small>해외·국내 원하는 곳 찾기</small></span>
+        </button>
       </div>
     `;
 
-    const nowBanner = renderNowHomeBannerHtml();
-    return nowBanner + wizBar + scopeControls + (S.scope === 'ovs' ? renderExploreOverseas() : renderExploreDomestic());
+    return nowBanner + crewBanner + condBar + winnerHtml + altsHtml + utilRow;
   }
 
   function renderExploreOverseas() {
@@ -15284,6 +16051,420 @@ a { color: inherit; text-decoration: none; }
     `;
   }
 
+  /* =========================================================================
+     9. TAB 3: MY TRIP (Auto-Expanded Field Mode + Real-Time Crew Room)
+     ========================================================================= */
+  let _crewPollTimer = null;
+  function stopCrewPoll() {
+    if (_crewPollTimer) { clearInterval(_crewPollTimer); _crewPollTimer = null; }
+  }
+  function getCrewApiBase() {
+    return (typeof getLiveProxyUrl === 'function' ? getLiveProxyUrl() : DEFAULT_LIVE_PROXY).replace(/\/+$/, '');
+  }
+  function defaultCrewRoles(cand) {
+    const isDom = cand && cand.tp === 'dom';
+    return [
+      { id: 'r_air', title: isDom ? '✈️ 항공·KTX·교통 예매' : '✈️ 왕복 항공권 발권', owner: '각자', done: false, cancelBy: '', note: '' },
+      { id: 'r_stay', title: '🏨 숙소 예약 (무료취소 확인)', owner: '', done: false, cancelBy: '', note: '' },
+      { id: 'r_net', title: isDom ? '🚗 렌터카·주차 예약' : '📱 유심·eSIM / 공항철도', owner: '', done: false, cancelBy: '', note: '' },
+      { id: 'r_food', title: '🍽️ 대표 맛집·액티비티 예약', owner: '', done: false, cancelBy: '', note: '' },
+    ];
+  }
+  function syncSplitFromCrewRoom(room) {
+    if (!room) return;
+    if (Array.isArray(room.members) && room.members.length >= 2) {
+      const merged = [...new Set([...room.members, ...(S.split.members || []).filter((m) => m !== '친구1')])];
+      if (merged.length >= 2) S.split.members = merged.slice(0, 12);
+    }
+    if (Array.isArray(room.expenses) && room.expenses.length) {
+      S.split.items = room.expenses.slice(0, 120);
+    }
+  }
+  function applyCrewActionLocal(room, body) {
+    const act = body && body.action;
+    room.members = Array.isArray(room.members) ? room.members : [S.crewMe || '나'];
+    room.votes = (room.votes && typeof room.votes === 'object') ? room.votes : {};
+    room.roles = Array.isArray(room.roles) ? room.roles : [];
+    room.pace = (room.pace && typeof room.pace === 'object') ? room.pace : {};
+    room.expenses = Array.isArray(room.expenses) ? room.expenses : [];
+    room.accounts = (room.accounts && typeof room.accounts === 'object') ? room.accounts : {};
+    const ensureM = (n) => {
+      const m = String(n || '').trim().slice(0, 16);
+      if (m && !room.members.includes(m) && room.members.length < 12) room.members.push(m);
+      return m;
+    };
+    if (act === 'join') ensureM(body.member);
+    else if (act === 'vote') {
+      const m = ensureM(body.member);
+      if (m && body.candId) {
+        if (!room.votes[body.candId]) room.votes[body.candId] = {};
+        if (body.choice === 'none') delete room.votes[body.candId][m];
+        else room.votes[body.candId][m] = body.choice;
+      }
+    } else if (act === 'lock') {
+      room.lockedId = body.candId || '';
+      const picked = (room.candidates || []).find((c) => c.id === room.lockedId);
+      if (picked && !room.roles.length) room.roles = defaultCrewRoles(picked);
+    } else if (act === 'role') {
+      const row = room.roles.find((r) => r.id === body.roleId);
+      if (row) {
+        if (body.owner !== undefined) { row.owner = body.owner; if (body.owner && body.owner !== '각자') ensureM(body.owner); }
+        if (body.done !== undefined) row.done = !!body.done;
+        if (body.cancelBy !== undefined) row.cancelBy = body.cancelBy || '';
+        if (body.note !== undefined) row.note = body.note || '';
+      }
+    } else if (act === 'add_role' && body.title) {
+      room.roles.push({ id: 'r_' + Date.now().toString(36).slice(-5), title: body.title.slice(0, 50), owner: body.owner || '', done: false, cancelBy: body.cancelBy || '', note: '' });
+    } else if (act === 'del_role') {
+      room.roles = room.roles.filter((r) => r.id !== body.roleId);
+    } else if (act === 'pace') {
+      const m = ensureM(body.member);
+      if (m) room.pace[m] = { wake: body.wake === 'late' ? 'late' : 'early', walk: body.walk === 'chill' ? 'chill' : 'walk', focus: body.focus === 'spot' ? 'spot' : 'food' };
+    } else if (act === 'add_exp' && body.exp) {
+      if (body.exp.payer) ensureM(body.exp.payer);
+      room.expenses = room.expenses.filter((x) => x.id !== body.exp.id);
+      room.expenses.push(body.exp);
+    } else if (act === 'del_exp') {
+      room.expenses = room.expenses.filter((x) => x.id !== body.expId);
+    }
+    room.updatedAt = Date.now();
+    return room;
+  }
+  async function createCrewRoom(opts = {}) {
+    const me = (S.crewMe || '나').trim() || '나';
+    const dec = window.__DEC_PACK || computeHomeDecision();
+    const cands = (Array.isArray(opts.candidates) && opts.candidates.length) ? opts.candidates : (dec.packCands || []);
+    const title = opts.title || (cands[0] ? `${cands[0].name} 등 여행 모임방` : '우리 여행 모임방');
+    const payload = {
+      title, host: me, date: dec.d1 || S.date || '', nights: dec.nights || S.nights || 3, pax: dec.pax || S.pax || 2,
+      members: [me], candidates: cands, roles: defaultCrewRoles(cands[0]), expenses: S.split.items || [],
+    };
+    let room = null;
+    try {
+      const resp = await fetch(`${getCrewApiBase()}/room`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+      });
+      const data = await resp.json().catch(() => null);
+      if (resp.ok && data && data.ok && data.room) {
+        room = { ...data.room, mode: 'kv' };
+      }
+    } catch (_) {}
+    if (!room) {
+      room = {
+        v: 1, id: 'loc' + Date.now().toString(36).slice(-6), mode: 'local',
+        ...payload, votes: {}, lockedId: '', pace: {}, accounts: {}, createdAt: Date.now(), updatedAt: Date.now(),
+      };
+    }
+    S.crewRoom = room;
+    S.tab = 'plan';
+    S.planView = 'crew';
+    syncSplitFromCrewRoom(room);
+    persist();
+    renderAll();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    showToast(room.mode === 'kv' ? '🟢 실시간 친구 모임방을 만들었습니다!' : '🤝 친구 모임방을 만들었습니다 (링크로 공유하세요)');
+    return room;
+  }
+  async function joinCrewRoomById(rid, silent = false) {
+    if (!rid) return null;
+    try {
+      const resp = await fetch(`${getCrewApiBase()}/room/${encodeURIComponent(rid)}`, { cache: 'no-store' });
+      const data = await resp.json().catch(() => null);
+      if (resp.ok && data && data.ok && data.room) {
+        const prevTs = S.crewRoom && S.crewRoom.id === rid ? S.crewRoom.updatedAt : 0;
+        S.crewRoom = { ...data.room, mode: 'kv' };
+        syncSplitFromCrewRoom(S.crewRoom);
+        persist();
+        if (!silent || prevTs !== S.crewRoom.updatedAt) renderMain();
+        if (!silent) showToast(`🟢 [${S.crewRoom.title}] 모임방에 연결되었습니다!`);
+        return S.crewRoom;
+      }
+    } catch (_) {}
+    if (!silent) showToast('실시간 모임방을 불러오지 못했습니다. 링크를 다시 확인해 주세요.');
+    return null;
+  }
+  async function crewDispatch(body, { silent = false } = {}) {
+    if (!S.crewRoom) return null;
+    applyCrewActionLocal(S.crewRoom, body);
+    syncSplitFromCrewRoom(S.crewRoom);
+    persist();
+    renderMain();
+    if (S.crewRoom.mode === 'kv' && S.crewRoom.id) {
+      try {
+        const resp = await fetch(`${getCrewApiBase()}/room/${encodeURIComponent(S.crewRoom.id)}/action`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+        });
+        const data = await resp.json().catch(() => null);
+        if (resp.ok && data && data.ok && data.room) {
+          S.crewRoom = { ...data.room, mode: 'kv' };
+          syncSplitFromCrewRoom(S.crewRoom);
+          persist();
+          renderMain();
+        }
+      } catch (_) {
+        if (!silent) showToast('네트워크 지연으로 내 기기에 먼저 저장했습니다');
+      }
+    }
+    return S.crewRoom;
+  }
+  function startCrewPollIfNeeded() {
+    stopCrewPoll();
+    if (S.tab === 'plan' && S.planView === 'crew' && S.crewRoom && S.crewRoom.mode === 'kv' && S.crewRoom.id) {
+      _crewPollTimer = setInterval(() => {
+        if (document.visibilityState === 'visible' && S.tab === 'plan' && S.planView === 'crew' && S.crewRoom?.mode === 'kv') {
+          joinCrewRoomById(S.crewRoom.id, true);
+        }
+      }, 12000);
+    }
+  }
+  function openCrewInviteModal() {
+    const rm = S.crewRoom;
+    if (!rm) return;
+    let url = '';
+    if (rm.mode === 'kv') {
+      url = `${location.origin}${location.pathname}#crew=${encodeURIComponent(rm.id)}`;
+    } else {
+      const enc = encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(rm)))));
+      url = `${location.origin}${location.pathname}#crewdata=${enc}`;
+    }
+    const cLines = (rm.candidates || []).map((c, i) => `${i + 1}. ${c.flag || ''} ${c.name} (${c.nights}박 · 연차 ${c.leave}일 · 1인 약 ${fmtWon(c.totalPerPax)})`).join('\n');
+    const text = `🤝 [${rm.title || '우리 여행 모임방'}] 투표·역할분담 참여해 줘!\n${cLines ? `\n${cLines}\n` : ''}\n👇 앱 설치·로그인 없이 바로 투표하기\n${url}`;
+    openModal('단톡방 초대하기', `
+      <div class="notice">
+        ${rm.mode === 'kv'
+          ? '<strong>🟢 실시간 동기화 방</strong>입니다. 친구들이 링크를 열어 투표·역할 체크·지출을 입력하면 모든 폰에 자동 반영됩니다.'
+          : '<strong>🔗 링크 공유 모드</strong>로 생성되었습니다. (Cloudflare Worker에 <code>CREW_ROOMS</code> KV를 1회 연결하면 자동 실시간 동기화로 전환됩니다.)'}
+      </div>
+      <div class="field">
+        <label>카톡방 붙여넣기 메시지</label>
+        <textarea class="input" id="crewInviteArea" rows="7" style="padding:10px;line-height:1.5;">${esc(text)}</textarea>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <button class="btn primary" id="btnCopyCrewMsg" type="button">💬 카톡용 복사</button>
+        <button class="btn soft" id="btnCopyCrewUrl" type="button">🔗 초대 링크 복사</button>
+      </div>
+      ${navigator.share ? `<button class="btn full" id="btnNativeCrewShare" type="button" style="margin-top:8px;">📤 기기 공유 시트 열기</button>` : ''}
+    `);
+    $('#btnCopyCrewMsg').onclick = () => copyText($('#crewInviteArea').value, '단톡방 초대 메시지를 복사했습니다');
+    $('#btnCopyCrewUrl').onclick = () => copyText(url, '모임방 링크를 복사했습니다');
+    if ($('#btnNativeCrewShare')) {
+      $('#btnNativeCrewShare').onclick = () => navigator.share({ title: rm.title || '여행 모임방', text, url }).catch(() => {});
+    }
+  }
+  function openKvSetupGuideModal() {
+    openModal('🟢 실시간 동기화(Cloudflare KV) 1분 연결', `
+      <div class="notice">
+        현재도 링크 공유로 바로 쓸 수 있으며, 아래 3단계만 1회 설정하면 친구들 폰이 <strong>자동 실시간 동기화</strong>됩니다 (Cloudflare 무료 한도).
+      </div>
+      <div class="card" style="font-size:12px;line-height:1.65;display:flex;flex-direction:column;gap:8px;">
+        <div><strong>1단계. KV 만들기</strong><br>Cloudflare 대시보드 → Storage &amp; Databases → KV → <code>Create</code> (이름 예: <code>travel_guide_crew_rooms</code>)</div>
+        <div><strong>2단계. Worker에 연결</strong><br>Workers &amp; Pages → <code>travel-guide-live</code> → Settings → Bindings → Add KV Namespace<br>• Variable name: <code>CREW_ROOMS</code> (정확히 입력)</div>
+        <div><strong>3단계. 최신 Worker 코드 배포</strong><br>저장소의 <code>worker/index.js</code>(v4.0) 내용을 Edit code에 붙여넣고 Deploy 클릭</div>
+      </div>
+    `);
+  }
+  function renderCrewRoomView() {
+    const rm = S.crewRoom;
+    if (!rm) {
+      return `
+        <div class="empty-state" style="padding:26px 16px;">
+          <div style="font-size:34px;">🤝</div>
+          <h4>친구 단톡방 3초 투표 · 역할분담 모임방</h4>
+          <p style="font-size:12.2px;line-height:1.55;">
+            홈 추천 후보 3곳을 단톡방에 올리면, 친구들이 로그인 없이 <strong>👍 찬성 / 🙅 거부권 투표 → 숙소·항공 역할분담 → 성향 충돌 조율 → 공동 정산</strong>까지 한 방에서 끝낼 수 있어요.
+          </p>
+          <button class="btn primary" id="btnCreateCrewNow" type="button">🚀 지금 모임방 만들기 (추천 후보 3곳 자동 담기)</button>
+        </div>
+      `;
+    }
+    const me = S.crewMe || '나';
+    const members = Array.isArray(rm.members) && rm.members.length ? rm.members : [me];
+    const votes = rm.votes || {};
+    const cands = Array.isArray(rm.candidates) ? rm.candidates : [];
+    const roles = Array.isArray(rm.roles) ? rm.roles : [];
+    const pace = rm.pace || {};
+    const today = getTodayKstStr();
+
+    // Tally votes per candidate
+    const scoredCands = cands.map((c) => {
+      const cv = votes[c.id] || {};
+      const ups = Object.entries(cv).filter(([, v]) => v === 'up').map(([k]) => k);
+      const vetos = Object.entries(cv).filter(([, v]) => v === 'veto').map(([k]) => k);
+      const myVote = cv[me] || 'none';
+      return { c, ups, vetos, myVote, score: ups.length * 10 - vetos.length * 15 };
+    });
+    const topScore = scoredCands.length ? Math.max(...scoredCands.map((x) => x.score)) : 0;
+
+    // Detect pace friction across friends
+    const paceList = Object.entries(pace);
+    const earlyM = paceList.filter(([, p]) => p.wake === 'early').map(([k]) => k);
+    const lateM = paceList.filter(([, p]) => p.wake === 'late').map(([k]) => k);
+    const walkM = paceList.filter(([, p]) => p.walk === 'walk').map(([k]) => k);
+    const chillM = paceList.filter(([, p]) => p.walk === 'chill').map(([k]) => k);
+    const hasWakeClash = earlyM.length > 0 && lateM.length > 0;
+    const hasWalkClash = walkM.length > 0 && chillM.length > 0;
+    const myPace = pace[me] || { wake: 'early', walk: 'walk', focus: 'food' };
+
+    return `
+      <div class="crew-head-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="crew-sync-pill">
+            <i class="crew-sync-dot ${rm.mode === 'kv' ? '' : 'local'}"></i>
+            ${rm.mode === 'kv' ? '실시간 동기화' : '링크 공유 모드'}
+          </span>
+          <div style="display:flex;gap:5px;">
+            ${rm.mode === 'kv'
+              ? `<button class="tt-share-pill" id="btnCrewRefresh" type="button">🔄 새로고침</button>`
+              : `<button class="tt-share-pill" id="btnCrewKvGuide" type="button">⚡ 실시간 연결법</button>`}
+            <button class="tt-share-pill" id="btnCrewInvite" type="button">💬 단톡방 초대</button>
+          </div>
+        </div>
+        <div style="font-size:17px;font-weight:900;margin-top:8px;">🤝 ${esc(rm.title || '우리 여행 모임방')}</div>
+        <div style="font-size:11.5px;opacity:.92;margin-top:3px;">
+          참여 ${members.length}명 (${esc(members.join(', '))}) · ${rm.date ? fmtDateShort(rm.date) : ''} ${rm.nights || 3}박
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;margin-top:9px;flex-wrap:wrap;">
+          <span style="font-size:11px;opacity:.9;">내 이름:</span>
+          <input class="v-inp" id="crewMeInp" type="text" maxlength="12" value="${esc(me)}" style="width:94px;height:28px;font-size:11.5px;background:rgba(255,255,255,.92);color:#0f172a;border:0;">
+          <button class="tt-share-pill" id="btnCrewSaveMe" type="button" style="min-height:28px;">참여 저장</button>
+          <button class="tt-share-pill" id="btnCrewLeave" type="button" style="min-height:28px;margin-left:auto;opacity:.85;">방 나가기</button>
+        </div>
+      </div>
+
+      <!-- 1. Candidate Voting -->
+      <div class="sec-head" style="margin-top:4px;">
+        <h3 class="sec-title" style="font-size:14.5px;">🗳️ 1. 어디로 갈까? (👍 찬성 · 🙅 거부권)</h3>
+      </div>
+      <div class="item-list" style="margin-bottom:14px;">
+        ${scoredCands.map(({ c, ups, vetos, myVote, score }) => {
+          const isLocked = rm.lockedId === c.id;
+          const isWin = isLocked || (!rm.lockedId && topScore > 0 && score === topScore && vetos.length === 0);
+          return `
+            <div class="crew-cand ${isWin ? 'is-win' : (vetos.length ? 'is-veto' : '')}">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                <div style="min-width:0;">
+                  <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                    <span class="badge ${isLocked ? 'good' : 'brand'}" style="font-size:10px;">${isLocked ? '✅ 최종 확정' : esc(c.tag || '후보')}</span>
+                    ${c.ttang ? `<span class="badge bad" style="font-size:10px;">🔥 땡처리 ${c.seats || ''}석</span>` : ''}
+                  </div>
+                  <div style="font-size:15.5px;font-weight:900;margin-top:4px;">${c.flag || '✈️'} ${esc(c.name)} <small style="font-size:11.2px;font-weight:700;color:var(--muted);">${esc(c.sub || '')}</small></div>
+                  <div style="font-size:11.2px;color:var(--muted);margin-top:2px;">${c.d1 ? `${fmtDateShort(c.d1)}~${fmtDateShort(c.d2)} · ` : ''}${c.nights}박 · 연차 ${c.leave}일 · ${esc(c.weather || '')}</div>
+                </div>
+                <div style="text-align:right;white-space:nowrap;">
+                  <div style="font-size:16px;font-weight:900;color:var(--brand);">약 ${fmtWon(c.totalPerPax)}</div>
+                  <div style="font-size:10.5px;color:var(--muted);">1인 진짜 총액</div>
+                </div>
+              </div>
+              <div class="crew-vote-row">
+                <button class="chip ${myVote === 'up' ? 'brand active' : ''}" data-crew-vote="${esc(c.id)}:up" type="button" style="font-size:11.5px;padding:5px 10px;">👍 가자 (${ups.length})</button>
+                <button class="chip ${myVote === 'veto' ? 'active' : ''}" data-crew-vote="${esc(c.id)}:veto" type="button" style="font-size:11.5px;padding:5px 10px;${myVote === 'veto' ? 'background:#f43f5e;border-color:#f43f5e;color:#fff;' : ''}">🙅 패스 (${vetos.length})</button>
+                <button class="btn sm ${isLocked ? 'soft' : 'primary'}" data-crew-lock="${esc(c.id)}" type="button" style="margin-left:auto;">${isLocked ? '✨ 일정 재생성' : '✅ 확정→일정'}</button>
+              </div>
+              ${(ups.length || vetos.length) ? `
+                <div style="font-size:11px;color:var(--muted);">
+                  ${ups.length ? `👍 ${esc(ups.join(', '))}` : ''}${ups.length && vetos.length ? ' · ' : ''}${vetos.length ? `<span style="color:#f43f5e;">🙅 ${esc(vetos.join(', '))}</span>` : ''}
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }).join('')}
+      </div>
+
+      <!-- 2. Role Split & Free-Cancel Radar -->
+      <div class="sec-head">
+        <h3 class="sec-title" style="font-size:14.5px;">📋 2. 예약 역할분담 &amp; 무료취소 레이더</h3>
+      </div>
+      <div class="card" style="display:flex;flex-direction:column;gap:7px;margin-bottom:14px;">
+        ${roles.map((r) => {
+          const dd = r.cancelBy ? Math.round((Date.parse(`${r.cancelBy}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000) : null;
+          const ddBadge = dd !== null
+            ? `<span class="badge ${dd <= 3 ? 'bad' : 'warn'}" style="font-size:10px;">⏰ 취소 ${dd < 0 ? '경과' : (dd === 0 ? 'D-Day' : `D-${dd}`)}</span>`
+            : '';
+          return `
+            <div class="crew-role-row ${r.done ? 'is-done' : ''}">
+              <input type="checkbox" data-role-done="${esc(r.id)}" ${r.done ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--good);cursor:pointer;">
+              <div style="min-width:0;flex:1;">
+                <div class="crew-role-title" style="font-size:12.8px;font-weight:800;">${esc(r.title)} ${ddBadge}</div>
+                <div style="display:flex;align-items:center;gap:6px;margin-top:4px;flex-wrap:wrap;">
+                  <span class="badge ${r.owner ? 'brand' : ''}" style="font-size:10.5px;">담당: ${esc(r.owner || '미배정')}</span>
+                  <button class="mini-btn" data-role-claim="${esc(r.id)}" type="button">${r.owner === me ? '담당 해제' : '내가 맡기'}</button>
+                  <label style="font-size:10.5px;color:var(--muted);display:inline-flex;align-items:center;gap:3px;">
+                    취소기한 <input type="date" data-role-cancel="${esc(r.id)}" value="${esc(r.cancelBy || '')}" style="font-size:10.5px;border:1px solid var(--line);border-radius:6px;padding:1px 4px;background:var(--surface);color:var(--ink);">
+                  </label>
+                </div>
+              </div>
+              <button class="mini-btn" data-role-del="${esc(r.id)}" type="button" aria-label="삭제">✕</button>
+            </div>
+          `;
+        }).join('')}
+        <form id="crewAddRoleForm" style="display:flex;gap:6px;margin-top:4px;">
+          <input class="input" id="crewNewRoleTitle" type="text" maxlength="40" placeholder="역할 추가 (예: 유니버설 티켓 예매)" style="flex:1;min-width:0;">
+          <button class="btn sm soft" type="submit">+ 추가</button>
+        </form>
+      </div>
+
+      <!-- 3. Pace Conflict Cushion -->
+      <div class="sec-head">
+        <h3 class="sec-title" style="font-size:14.5px;">⚖️ 3. 싸움방지 성향 조율 (${esc(me)} 선택)</h3>
+      </div>
+      <div class="card" style="display:flex;flex-direction:column;gap:9px;margin-bottom:14px;">
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          <button class="chip ${myPace.wake === 'early' ? 'brand active' : ''}" data-crew-pace="wake:early" type="button">🌅 아침형</button>
+          <button class="chip ${myPace.wake === 'late' ? 'brand active' : ''}" data-crew-pace="wake:late" type="button">😴 늦잠형</button>
+          <button class="chip ${myPace.walk === 'walk' ? 'brand active' : ''}" data-crew-pace="walk:walk" type="button">🏃 알차게</button>
+          <button class="chip ${myPace.walk === 'chill' ? 'brand active' : ''}" data-crew-pace="walk:chill" type="button">🛋️ 여유롭게</button>
+          <button class="chip ${myPace.focus === 'food' ? 'brand active' : ''}" data-crew-pace="focus:food" type="button">🍜 맛집 위주</button>
+          <button class="chip ${myPace.focus === 'spot' ? 'brand active' : ''}" data-crew-pace="focus:spot" type="button">📸 명소 위주</button>
+        </div>
+        ${paceList.length ? `
+          <div style="font-size:11.2px;color:var(--muted);line-height:1.5;">
+            ${paceList.map(([m, p]) => `<strong>${esc(m)}</strong>: ${p.wake === 'early' ? '아침형' : '늦잠형'}·${p.walk === 'walk' ? '알차게' : '여유'}·${p.focus === 'food' ? '맛집' : '명소'}`).join(' / ')}
+          </div>
+        ` : `<div style="font-size:11.5px;color:var(--muted);">각자 성향을 1초 선택하면 충돌 시 오전 분리·저녁 합류 일정을 자동 제안합니다.</div>`}
+        ${(hasWakeClash || hasWalkClash) ? `
+          <div class="crew-pace-alert">
+            <strong>⚡ 성향 충돌 감지 → 분리·합류 솔루션</strong><br>
+            ${hasWakeClash ? `• 기상 차이(${esc(earlyM.join(','))} 아침형 vs ${esc(lateM.join(','))} 늦잠형): <strong>09:00~11:30 자유시간(아침 카페/산책 · 늦잠 휴식) → 12:00 점심 합류</strong><br>` : ''}
+            ${hasWalkClash ? `• 체력 차이(${esc(walkM.join(','))} 알차게 vs ${esc(chillM.join(','))} 여유): <strong>오후 15:00~17:00 카페 휴식조 vs 추가 명소조 분리 → 18:00 저녁 합류</strong>` : ''}
+            ${S.plan && S.plan.items && S.plan.items.length ? `<div style="margin-top:7px;"><button class="btn sm primary" id="btnApplyCrewSplitPlan" type="button">✨ 내 일정에 분리·합류 타임 자동 삽입</button></div>` : ''}
+          </div>
+        ` : ''}
+      </div>
+    `;
+  }
+
+  function openFieldEmergencySheet(cc) {
+    openModal('🆘 현장 비상 · 입국 · 약국 카드', `
+      <div class="notice">
+        오프라인에서도 바로 보여줄 수 있는 현장 필수 카드입니다.
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button class="btn primary full" id="btnEmgArrival" type="button" style="justify-content:space-between;padding:0 14px;min-height:46px;">
+          <span>🛂 기내 입국카드 베껴쓰기</span><span>열기 →</span>
+        </button>
+        <button class="btn soft full" id="btnEmgPharm" type="button" style="justify-content:space-between;padding:0 14px;min-height:46px;">
+          <span>💊 현지 약국 증상별 번역 카드</span><span>열기 →</span>
+        </button>
+        <button class="btn full" id="btnEmgFlight" type="button" style="justify-content:space-between;padding:0 14px;min-height:46px;">
+          <span>✈️ 항공 지연 보상 · 수하물 분실(PIR)</span><span>열기 →</span>
+        </button>
+      </div>
+    `);
+    $('#btnEmgArrival').onclick = () => openArrivalCardModal();
+    $('#btnEmgPharm').onclick = () => openSosBlackboxModal('pharmacy', cc);
+    $('#btnEmgFlight').onclick = () => openSosBlackboxModal('flight', cc);
+  }
+
+  function shareFieldMeetup(item, meta) {
+    const place = item ? cleanPlanPlaceName(item.name) : (meta?.id || '집합 장소');
+    const timeTxt = item && item.time ? `${item.time} ` : '';
+    const isDom = meta && meta.tp === 'dom';
+    const cityHint = meta && meta.tp === 'ovs' && CLIMATE[meta.id] ? ` ${CLIMATE[meta.id].name}` : (isDom ? ` ${meta.id}` : '');
+    const mapUrl = (item && item.mapUrl) || (isDom ? linkKakaoMap(place + cityHint) : linkGoogleMap(place + cityHint));
+    const msg = `📍 [지금 여기 모여!] ${timeTxt}${place}\n🗺️ 위치 바로가기: ${mapUrl}`;
+    copyText(msg, '📍 집합 알림 메시지를 복사했습니다! 단톡방에 붙여넣으세요');
+  }
+
   function renderPlan() {
     const days = Math.max(S.plan.days || 3, 1);
     const nights = Math.max(days - 1, 0);
@@ -15305,20 +16486,76 @@ a { color: inherit; text-decoration: none; }
       { k: 'normal', l: '보통' },
       { k: 'rich', l: '여유' },
     ];
-    const vaultBar = S.savedPlans.length ? `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap;">
-        <div class="chip-strip">
-          <button class="chip brand ${S.planView !== 'compare' ? 'active' : ''}" data-planview="detail" type="button" style="font-size:11px;padding:5px 10px;">📋 내 여행지 (${S.savedPlans.length})</button>
-          <button class="chip ${S.planView === 'compare' ? 'active' : ''}" data-planview="compare" type="button" style="font-size:11px;padding:5px 10px;${S.planView === 'compare' ? 'background:#f59e0b;border-color:#f59e0b;color:#0f172a;' : ''}" ${S.savedPlans.length < 2 ? 'title="일정을 2개 이상 만들면 비교할 수 있어요"' : ''}>🏆 추천순위 비교 (${S.savedPlans.length})</button>
-        </div>
-        <button class="mini-btn" id="btnNewSavedPlan" type="button">+ 새 일정</button>
+    const crewCnt = S.crewRoom && Array.isArray(S.crewRoom.members) ? S.crewRoom.members.length : 0;
+    const pv = ['detail', 'crew', 'compare'].includes(S.planView) ? S.planView : 'detail';
+
+    const topModeBar = `
+      <div class="tt-subtabs" style="grid-template-columns:${S.savedPlans.length >= 2 ? 'repeat(3,minmax(0,1fr))' : 'repeat(2,minmax(0,1fr))'};" role="tablist" aria-label="내 여행 메뉴">
+        <button class="tt-subtab ${pv === 'detail' ? 'active' : ''}" data-planview="detail" type="button">📅 일정·현장</button>
+        <button class="tt-subtab ${pv === 'crew' ? 'active' : ''}" data-planview="crew" type="button">🤝 친구 모임방${crewCnt ? `<span class="tt-cnt">${crewCnt}</span>` : ''}</button>
+        ${S.savedPlans.length >= 2 ? `<button class="tt-subtab ${pv === 'compare' ? 'active' : ''}" data-planview="compare" type="button">🏆 비교 (${S.savedPlans.length})</button>` : ''}
       </div>
-      ${S.planView !== 'compare' ? `<p class="sec-sub" style="margin:0 0 4px;font-size:11px;">여행지 배너를 누르면 일정표와 예상 예산이 펼쳐집니다.</p>` : ''}
+    `;
+
+    if (pv === 'crew') {
+      return topModeBar + renderCrewRoomView();
+    }
+    if (pv === 'compare' && S.savedPlans.length >= 2) {
+      return topModeBar + renderPlanCompareView(bd.foodTier, foodTiers);
+    }
+
+    // Compact trip switcher strip (active trip is ALWAYS expanded immediately!)
+    const switcherBar = S.savedPlans.length ? `
+      <div class="plan-switcher" aria-label="저장된 여행 전환">
+        ${S.savedPlans.map((sp) => {
+          const isAct = sp.id === S.activePlanId;
+          const cleanT = String(sp.title || '내 여행').replace(/^(?:🔥\s*|📍\s*|🧳\s*)/, '').slice(0, 18);
+          return `
+            <span class="pv-chip ${isAct ? 'active' : ''}" data-selplan="${esc(sp.id)}" style="${isAct ? 'border-color:var(--brand);background:var(--brand-soft);color:var(--brand-ink);' : ''}cursor:pointer;">
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(cleanT)}</span>
+              <button class="pv-chip-del" data-delplanid="${esc(sp.id)}" type="button" aria-label="삭제" style="width:18px;height:18px;font-size:10.5px;">✕</button>
+            </span>
+          `;
+        }).join('')}
+        <button class="pv-chip" id="btnNewSavedPlan" type="button" style="cursor:pointer;">+ 새 일정</button>
+      </div>
     ` : '';
 
-    if (S.planView === 'compare' && S.savedPlans.length >= 2) {
-      return vaultBar + renderPlanCompareView(bd.foodTier, foodTiers);
-    }
+    // Embedded Live Field Execution Board (always 1-tap away!)
+    const nextIt = dayItems.find((x) => !x.done) || dayItems[0] || null;
+    const doneDayCnt = dayItems.filter((x) => x.done).length;
+    const rainOn = Boolean(S.plan && S.plan.rainBackup && S.plan.rainBackup[S.activePlanDay]);
+    const isDomPlanTop = meta && meta.tp === 'dom';
+    const nextClean = nextIt ? cleanPlanPlaceName(nextIt.name) : '';
+    const nextHint = meta && meta.tp === 'ovs' && CLIMATE[meta.id] ? ` ${CLIMATE[meta.id].name}` : (isDomPlanTop ? ` ${meta.id}` : '');
+    const nextMapUrl = nextIt ? (nextIt.mapUrl || (isDomPlanTop ? linkKakaoMap(nextClean + nextHint) : linkGoogleMap(nextClean + nextHint))) : '';
+    const fieldBoardHtml = S.plan.items.length ? `
+      <section class="field-board" aria-label="현장 실행 보드">
+        <div class="field-top">
+          <span>⚡ 지금 당장 · Day ${S.activePlanDay}/${days} (완료 ${doneDayCnt}/${dayItems.length})</span>
+          <button type="button" id="btnOpenNowMode" style="border:0;background:transparent;color:#93c5fd;font-size:11px;font-weight:800;cursor:pointer;">전체 현장화면 ↗</button>
+        </div>
+        ${nextIt ? `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div style="min-width:0;flex:1;">
+              <div style="font-size:11px;opacity:.82;">${nextIt.time ? `${esc(nextIt.time)} · ` : ''}다음 일정</div>
+              <div class="field-next-title">${esc(nextIt.name)}</div>
+            </div>
+            <div style="display:flex;gap:5px;flex:none;">
+              <button class="btn sm" data-done-plan="${esc(nextIt.id)}" type="button" style="background:${nextIt.done ? '#10b981' : 'rgba(255,255,255,.18)'};color:#fff;border:1px solid rgba(255,255,255,.3);">✓</button>
+              <a class="btn sm" href="${esc(nextMapUrl)}" target="_blank" rel="noopener noreferrer" style="background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.3);">🗺 길찾기</a>
+              <button class="btn sm primary" data-taxi-card="${esc(nextIt.id)}" type="button">🚕 기사님</button>
+            </div>
+          </div>
+        ` : `<div class="field-next-title">🎉 Day ${S.activePlanDay} 일정 완료!</div>`}
+        <div class="field-quick-4">
+          <button class="field-qbtn ${rainOn ? 'is-on' : ''}" data-rain-b="${S.activePlanDay}" type="button">${rainOn ? '☀️ 비 원복' : '🌧️ 비 교체'}</button>
+          <button class="field-qbtn" data-domino="${S.activePlanDay}:30" type="button">⏱️ +30분 밀기</button>
+          <button class="field-qbtn" id="btnFieldEmergency" type="button">🆘 약국·입국</button>
+          <button class="field-qbtn" id="btnFieldMeetup" type="button">📍 여기 모여</button>
+        </div>
+      </section>
+    ` : '';
 
     const stayRouteHtml = (meta && Array.isArray(meta.stays) && meta.stays.length) ? (() => {
       const mRec = getRecommendedMoveDay(nights, meta.date || S.date || '');
@@ -15449,7 +16686,7 @@ a { color: inherit; text-decoration: none; }
       <div class="card" style="margin-bottom:14px;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
           <div>
-            <div style="font-size:12px;color:var(--muted);font-weight:700;">MY TRIP PLANNER${S.savedPlans.length ? ` · 저장됨 ${S.savedPlans.length}` : ''}</div>
+            <div style="font-size:11.5px;color:var(--muted);font-weight:700;">내 여행 일정${S.savedPlans.length ? ` · 저장됨 ${S.savedPlans.length}` : ''}</div>
             <h2 style="margin:2px 0 4px;font-size:18px;font-weight:900;line-height:1.25;word-break:keep-all;display:flex;align-items:center;gap:6px;">
               <span>${esc(S.plan.title || '나의 다음 여행')}</span>
               <button class="mini-btn" id="btnEditPlanMeta" type="button" title="제목·일수 수정" style="flex:none;">✎</button>
@@ -15462,7 +16699,7 @@ a { color: inherit; text-decoration: none; }
             </div>
           </div>
           <div style="display:flex;gap:5px;flex-wrap:wrap;">
-            ${S.plan.items.length ? `<button class="btn sm primary" id="btnOpenNowMode" type="button">🧭 현장</button>` : `<button class="btn sm primary" id="btnAutoPlanFromTab" type="button">✨ 자동 생성</button>`}
+            ${!S.plan.items.length ? `<button class="btn sm primary" id="btnAutoPlanFromTab" type="button">✨ 자동 생성</button>` : ''}
             ${S.plan.items.length ? (() => { const au = auditTripPlan(S.plan); return `<button class="btn sm" id="btnPlanRedPen" type="button" style="${au.issues.length ? 'border-color:rgba(244,63,94,.45);color:#f43f5e;' : ''}">🔴 점검${au.issues.length ? ` (${au.issues.length})` : ''}</button>`; })() : ''}
             <button class="btn sm soft" id="btnOpenPlanTools" type="button">⋯ 도구</button>
           </div>
@@ -15585,53 +16822,7 @@ a { color: inherit; text-decoration: none; }
       `}
     `;
 
-    const renderPlanBanner = (sp, bodyWhenOpen, isCurrentOnly = false) => {
-      const m = sp.meta || {};
-      const sbd = computePlanBudget(sp);
-      const sd = m.date || sp.date || '';
-      const dCnt = Math.max(sp.days || (m.nights ? m.nights + 1 : 3), 1);
-      const rangeTxt = sd ? `${fmtDateShort(sd)}${dCnt > 1 ? `~${fmtDateShort(addDays(sd, dCnt - 1))}` : ''}` : `${Math.max(dCnt - 1, 0)}박 ${dCnt}일`;
-      const wxIco = (m.tp && m.id && sd) ? wxSlotHtml(m.tp, m.id, sd, 'icon') : '';
-      const ico = m.ttang ? '🔥' : (m.tp === 'ovs' && CLIMATE[m.id] ? CLIMATE[m.id].flag : (m.tp === 'dom' ? '📍' : '🧳'));
-      const col = m.ttang ? '#f43f5e' : (m.tp === 'dom' ? '#10b981' : '#2563eb');
-      const pid = isCurrentOnly ? '__current__' : sp.id;
-      const isOpen = S.planExpandedId === pid && (isCurrentOnly || S.activePlanId === sp.id);
-      const cleanTitle = String(sp.title || '나의 다음 여행').replace(/^(?:🔥\s*|📍\s*|🧳\s*)/, '');
-      const pillTxt = sbd.perPax > 0 ? `1인 ${fmtMan(sbd.perPax)}` : `${(sp.items || []).length}건`;
-      return `
-        <section class="sec-fold ${isOpen ? 'open' : ''}" style="--fold-c:${col};">
-          <div class="sec-fold-btn" role="button" tabindex="0" data-toggle-plan="${esc(pid)}" aria-expanded="${isOpen ? 'true' : 'false'}">
-            <span class="sec-fold-left">
-              <span class="sec-fold-ico">${ico}</span>
-              <span class="sec-fold-txt">
-                <div class="sec-fold-title">${esc(cleanTitle)}</div>
-                <div class="sec-fold-sub">${rangeTxt}${wxIco} · ${sbd.pax}명 · 총 ${(sp.items || []).length}건</div>
-              </span>
-            </span>
-            <span class="sec-fold-right">
-              <span class="sec-fold-pill">${esc(pillTxt)}</span>
-              ${!isCurrentOnly ? `<button class="pv-chip-del" data-delplanid="${esc(sp.id)}" type="button" title="이 일정 삭제" aria-label="삭제" style="width:20px;height:20px;font-size:11px;">✕</button>` : ''}
-              <span class="sec-fold-chev">▼</span>
-            </span>
-          </div>
-          ${isOpen ? `<div class="sec-fold-body" style="padding:10px 8px 12px;">${bodyWhenOpen}</div>` : ''}
-        </section>
-      `;
-    };
-
-    if (S.savedPlans.length) {
-      return vaultBar + S.savedPlans.map((sp) => renderPlanBanner(sp, detailHtml, false)).join('');
-    }
-    if ((S.plan.items || []).length) {
-      return `
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
-          <strong style="font-size:13.5px;">📋 내 여행지 (1)</strong>
-          <button class="mini-btn" id="btnNewSavedPlan" type="button">+ 새 일정</button>
-        </div>
-        <p class="sec-sub" style="margin:0 0 4px;font-size:11px;">배너를 누르면 일정표가 펼쳐집니다.</p>
-      ` + renderPlanBanner(S.plan, detailHtml, true);
-    }
-    return detailHtml;
+    return topModeBar + switcherBar + fieldBoardHtml + detailHtml;
   }
 
   /* =========================================================================
@@ -15719,6 +16910,9 @@ a { color: inherit; text-decoration: none; }
     } else {
       lines.push('• 정산할 차액이 없습니다.');
     }
+    if (sp && sp.accountNote && String(sp.accountNote).trim()) {
+      lines.push(`• 입금 계좌: ${String(sp.accountNote).trim()}`);
+    }
     if (res.enriched.length) {
       lines.push('');
       lines.push(`📋 지출 내역 (${res.enriched.length}건)`);
@@ -15734,15 +16928,18 @@ a { color: inherit; text-decoration: none; }
   function renderSplitTool() {
     const sp = S.split;
     const res = computeSplitSettlement(sp);
-    const defCurr = sp.defaultCurr || 'KRW';
+    const planMeta = S.plan && S.plan.meta;
+    const tripCurr = (planMeta && planMeta.tp === 'ovs' && CITY_CURRENCY_MAP[planMeta.id]) ? CITY_CURRENCY_MAP[planMeta.id] : '';
+    const defCurr = sp.defaultCurr || tripCurr || 'KRW';
     const currOpts = [{ code: 'KRW', flag: '🇰🇷', name: '원' }, ...FX_LIST];
     const hasFx = res.enriched.some((it) => it.curr && it.curr !== 'KRW');
+    const inCrew = Boolean(S.crewRoom && S.crewRoom.id);
 
     return `
       <div class="sec-head" style="margin-top:0;">
         <div>
-          <h2 class="sec-title">🧾 N분의 1 더치페이 · 실지출 정산</h2>
-          <p class="sec-sub">외화 입력 시 실시간 환율 자동 환산 · 기기 내에만 저장됩니다</p>
+          <h2 class="sec-title">🧾 10초 최소송금 정산</h2>
+          <p class="sec-sub">${inCrew ? `🤝 [${esc(S.crewRoom.title)}] 모임방과 공동 연동 중` : '외화 자동 환산 · 최소 송금 횟수 계산 · 카톡 1탭 복사'}</p>
         </div>
       </div>
 
@@ -15765,8 +16962,16 @@ a { color: inherit; text-decoration: none; }
 
       <!-- Add Expense -->
       <div class="card" style="margin-bottom:10px;">
-        <div style="font-size:12px;font-weight:800;color:var(--muted);margin-bottom:8px;">➕ 지출 추가</div>
-        <form id="splitAddExpForm" style="display:flex;flex-direction:column;gap:9px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;">
+          <span style="font-size:12px;font-weight:800;color:var(--muted);">➕ 지출 추가</span>
+          ${tripCurr && tripCurr !== 'KRW' ? `<button class="mini-btn" type="button" data-split-qcurr="${esc(tripCurr)}">💱 현지화(${esc(tripCurr)})</button>` : ''}
+        </div>
+        <div class="split-quick-row">
+          ${['🍜 식사', '☕ 카페', '🚕 택시', '🏨 숙소', '🎟️ 입장권', '🛒 마트'].map((q) => `
+            <button class="chip" type="button" data-split-qcat="${esc(q.slice(2).trim())}" style="font-size:11px;padding:4px 9px;flex:none;">${q}</button>
+          `).join('')}
+        </div>
+        <form id="splitAddExpForm" style="display:flex;flex-direction:column;gap:9px;margin-top:6px;">
           <input class="input" id="splitExpTitle" type="text" maxlength="30" placeholder="항목명 (예: 라멘, 택시, 숙소)" required>
           <div style="display:grid;grid-template-columns:minmax(0,1fr) 108px;gap:6px;">
             <input class="input" id="splitExpAmt" type="number" inputmode="decimal" min="0.01" step="any" placeholder="금액 입력" required>
@@ -15778,7 +16983,7 @@ a { color: inherit; text-decoration: none; }
           <div style="display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;">
             <label for="splitExpPayer" style="font-size:12px;font-weight:800;color:var(--muted);white-space:nowrap;">결제자</label>
             <select class="select" id="splitExpPayer">
-              ${res.members.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join('')}
+              ${res.members.map((m) => `<option value="${esc(m)}" ${m === S.crewMe ? 'selected' : ''}>${esc(m)}</option>`).join('')}
             </select>
           </div>
           <div>
@@ -15817,11 +17022,16 @@ a { color: inherit; text-decoration: none; }
                 <span>예산 대비 실지출 (${pct}%)</span>
                 <strong style="color:${diff >= 0 ? 'var(--good)' : 'var(--coral)'};">${diff >= 0 ? `잔여 ${fmtWon(diff)}` : `+${fmtWon(Math.abs(diff))} 초과`}</strong>
               </div>
-              <div style="font-size:9.8px;color:var(--muted);margin-top:1px;">${res.totalKrw.toLocaleString('ko-KR')}원 / ${esc(S.plan.title || '내 일정')} 예상 ${fmtWon(bTot)}</div>
+              <div style="font-size:10.5px;color:var(--muted);margin-top:1px;">${res.totalKrw.toLocaleString('ko-KR')}원 / ${esc(S.plan.title || '내 일정')} 예상 ${fmtWon(bTot)}</div>
               <div class="split-budget-track"><i class="${diff < 0 ? 'over' : ''}" style="width:${Math.min(100, pct)}%;"></i></div>
             </div>
           `;
         })()}
+
+        <div class="field" style="margin:8px 0 10px;">
+          <label style="font-size:11.2px;">입금 계좌 메모 (선택 · 카톡 송금서에 자동 첨부)</label>
+          <input class="input" id="splitAccountInp" type="text" maxlength="50" value="${esc(sp.accountNote || '')}" placeholder="예: 토스뱅크 1000-0000-0000 홍길동">
+        </div>
 
         ${res.enriched.length ? `
           <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px;">
@@ -15842,12 +17052,13 @@ a { color: inherit; text-decoration: none; }
               </div>
             `).join('') : `<div style="font-size:12.5px;color:var(--muted);padding:4px 0;">모두 딱 맞아 보낼 금액이 없습니다.</div>`}
           </div>
-          <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:12px;">
-            <button class="btn primary sm" id="btnCopySplitKakao" type="button">💬 카톡 정산 복사</button>
+          <div style="display:grid;grid-template-columns:1.2fr 1fr auto;gap:6px;margin-top:12px;">
+            <button class="btn primary sm" id="btnCopySplitKakao" type="button">💬 카톡 송금서</button>
+            <button class="btn soft sm" id="btnShareSplitLink" type="button">🔗 링크 공유</button>
             <button class="btn sm" id="btnResetSplit" type="button">초기화</button>
           </div>
-          <div style="font-size:10.5px;color:var(--muted);margin-top:8px;">
-            1원 단위 정산${hasFx ? ` · 외화 환산: ${FX.isLive ? '실시간 기준 환율' : '내장 기준 환율'}` : ''}
+          <div style="font-size:10.8px;color:var(--muted);margin-top:8px;">
+            1원 단위 최소 송금${hasFx ? ` · 외화 환산: ${FX.isLive ? '실시간 기준 환율' : '내장 기준 환율'}` : ''}
           </div>
         ` : `
           <div style="font-size:12.5px;color:var(--muted);text-align:center;padding:8px 0;">
@@ -15882,118 +17093,73 @@ a { color: inherit; text-decoration: none; }
     `;
   }
 
-  function renderTools() {
-    // Budget calculation
-    const b = S.budget;
-    const perPaxFlight = Number(b.flightPerPax) || 0;
-    const stayTot = Number(b.stayTotal) || 0;
-    const foodTot = (Number(b.foodPerDay) || 0) * (S.nights + 1) * S.pax;
-    const transTot = Number(b.transportTotal) || 0;
-    const etcTot = Number(b.etcTotal) || 0;
-    const grandTotal = perPaxFlight * S.pax + stayTot + foodTot + transTot + etcTot;
-    const perPaxTotal = S.pax > 0 ? grandTotal / S.pax : 0;
+  function getDestSmartPack(meta) {
+    if (!meta || !meta.id) return null;
+    if (meta.tp === 'dom') {
+      if (meta.id === '제주') {
+        return {
+          title: '📍 제주 여행 필수 체크',
+          items: ['🪪 실물 운전면허증 (렌터카 인수 필수)', '🌬️ 바람막이 겉옷 (해안 강풍 대비)', '🔋 차량용 충전기·거치대'],
+        };
+      }
+      return {
+        title: `📍 ${meta.id} 국내 여행 필수 체크`,
+        items: ['🚗 하이패스 카드 또는 KTX 모바일 티켓', '🔋 보조배터리·충전기', '☂️ 접이식 우산·편한 신발'],
+      };
+    }
+    const info = OVS_INFO[meta.id] || {};
+    const city = CLIMATE[meta.id];
+    const cc = info.cc || '';
+    const map = {
+      JP: ['🔌 일본 110V 2구 돼지코 어댑터', '🛂 Visit Japan Web (입국·세관 QR) 사전등록', '💳 트래블카드(엔화) + 소액 현금(현금전용 식당)'],
+      TW: ['🔌 대만 110V 2구 돼지코 어댑터', '🛂 대만 온라인 입국신고서 (출발 3일전)', '☂️ 접이식 우산 + 이지카드(교통카드)'],
+      VN: ['📱 그랩(Grab) 앱 설치 및 결제카드 등록', '🦟 모기 기피제·선크림', '💊 소화제·지사제 상비약'],
+      TH: ['📱 그랩(Grab)/볼트(Bolt) 앱 설치', '🧣 실내용 얇은 겉옷 + 사원용 긴바지', '🦟 모기 기피제·선크림'],
+      HK: ['🔌 영국식 3구(G타입) 멀티 어댑터 필수', '💳 컨택리스(트래블카드·애플페이) 대중교통 준비', '🧥 냉방 대비 얇은 겉옷'],
+      SG: ['🔌 영국식 3구(G타입) 멀티 어댑터 필수', '🛂 SG Arrival Card (입국 3일전 온라인 작성)', '💳 컨택리스 카드 (지하철·버스 직결)'],
+      CN: ['📱 알리페이·위챗페이 해외카드 사전 등록 필수', '🌐 중국 무차단 로밍/eSIM 필수', '🗺️ 고덕지도(Amap) 또는 애플지도 설치'],
+    };
+    return {
+      title: `${city ? `${city.flag} ${city.name}` : meta.id} 맞춤 필수 체크`,
+      volt: info.volt || '',
+      items: map[cc] || ['🛂 여권 유효기간 6개월↑ 확인', '🔌 현지 전압 멀티 어댑터', '📱 해외 eSIM / 로밍 준비'],
+    };
+  }
 
+  function renderTools() {
     // Checklist
     const list = S.checklists[S.checklistMode] || [];
     const doneCnt = list.filter((x) => x.done).length;
     const pct = list.length ? Math.round((doneCnt / list.length) * 100) : 0;
 
-    const allDomCnt = getAllDomesticKeys().length;
     const splitCnt = (S.split && S.split.items) ? S.split.items.length : 0;
     const savedCnt = S.savedCities.length + S.savedPlaces.length;
-    const sub = ['budget', 'split', 'check', 'saved'].includes(S.toolsSub) ? S.toolsSub : 'budget';
+    const sub = ['split', 'check', 'saved'].includes(S.toolsSub) ? S.toolsSub : 'split';
 
     const subBar = `
-      <div class="tools-tabs" role="tablist" aria-label="여행도구 메뉴">
-        <button class="tools-tab-btn ${sub === 'budget' ? 'active' : ''}" data-toolssub="budget" type="button">💰 예산</button>
-        <button class="tools-tab-btn ${sub === 'split' ? 'active' : ''}" data-toolssub="split" type="button">🧾 정산${splitCnt ? ` ${splitCnt}` : ''}</button>
-        <button class="tools-tab-btn ${sub === 'check' ? 'active' : ''}" data-toolssub="check" type="button">✅ 준비물</button>
-        <button class="tools-tab-btn ${sub === 'saved' ? 'active' : ''}" data-toolssub="saved" type="button">♥ 찜·정보</button>
+      <div class="tt-subtabs" role="tablist" aria-label="정산·준비 메뉴">
+        <button class="tt-subtab ${sub === 'split' ? 'active' : ''}" data-toolssub="split" type="button">🧾 10초 정산${splitCnt ? `<span class="tt-cnt">${splitCnt}</span>` : ''}</button>
+        <button class="tt-subtab ${sub === 'check' ? 'active' : ''}" data-toolssub="check" type="button">✅ 맞춤 준비물</button>
+        <button class="tt-subtab ${sub === 'saved' ? 'active' : ''}" data-toolssub="saved" type="button">♥ 찜·정보</button>
       </div>
     `;
 
-    const budgetHtml = `
-      <div class="sec-head" style="margin-top:0;">
-        <div>
-          <h2 class="sec-title">💰 여행 예산 계산기</h2>
-          <p class="sec-sub"><strong>${esc(getSelectedTripWindow().winMd)}</strong> · ${S.nights}박 ${S.nights + 1}일 · ${S.pax}명 기준 선택일 운임·숙소 보통가 자동 연동</p>
-        </div>
-      </div>
-      <div class="card">
-        <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px;">
-          <div class="field" style="flex:1;min-width:170px;">
-            <label>도시 선택 (수집 데이터 자동 연동)</label>
-            <select class="select" id="budgetCitySelect">
-              <optgroup label="해외 ${OVS_CODES.length}개 도시">
-                ${OVS_CODES.map((cd) => `<option value="ovs:${cd}" ${b.cityKey === 'ovs:' + cd || b.cityKey === cd ? 'selected' : ''}>${CLIMATE[cd].flag} ${CLIMATE[cd].name} (${fmtMonthKo(S.month)})</option>`).join('')}
-              </optgroup>
-              <optgroup label="국내 ${allDomCnt}개 지역">
-                ${getAllDomesticKeys().map((dk) => `<option value="dom:${esc(dk)}" ${b.cityKey === 'dom:' + dk ? 'selected' : ''}>📍 ${esc(dk)}</option>`).join('')}
-              </optgroup>
-            </select>
-          </div>
-          <button class="btn soft" id="btnLoadCollectedCost" type="button">수집가 불러오기</button>
-          ${S.plan.items.length ? `<button class="btn" id="btnImportPlanBudget" type="button">📋 내 일정에서 가져오기</button>` : ''}
-        </div>
-
-        <div class="form-grid">
-          <div class="field">
-            <label>항공/교통 1인 왕복 (원) ${b.flightSource ? `<span class="badge good" style="margin-left:4px;font-size:10px;">${esc(b.flightSource)}</span>` : ''}</label>
-            <input class="input budget-inp" data-bfield="flightPerPax" type="number" min="0" step="10000" value="${perPaxFlight}">
-          </div>
-          <div class="field">
-            <label>숙소 전체 ${S.nights}박 총액 (원) ${b.staySource ? `<span class="badge good" style="margin-left:4px;font-size:10px;">${esc(b.staySource)}</span>` : ''}</label>
-            <input class="input budget-inp" data-bfield="stayTotal" type="number" min="0" step="10000" value="${stayTot}">
-          </div>
-          <div class="field">
-            <label>식비 1인/1일 (×${S.nights + 1}일 · 직접 입력)</label>
-            <input class="input budget-inp" data-bfield="foodPerDay" type="number" min="0" step="5000" value="${Number(b.foodPerDay) || 0}">
-          </div>
-          <div class="field">
-            <label>현지 교통·입장료 전체 (직접 입력)</label>
-            <input class="input budget-inp" data-bfield="transportTotal" type="number" min="0" step="5000" value="${transTot}">
-          </div>
-        </div>
-        <div class="field" style="margin-top:10px;">
-          <label>쇼핑·예비비 전체 (직접 입력)</label>
-          <input class="input budget-inp" data-bfield="etcTotal" type="number" min="0" step="10000" value="${etcTot}">
-        </div>
-
-        <div style="margin-top:14px;padding:14px;border-radius:14px;background:var(--brand-soft);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-          <div>
-            <div style="font-size:12px;color:var(--brand-ink);font-weight:700;">1인 예상 경비 (${S.nights}박 기준)</div>
-            <div style="font-size:22px;font-weight:900;color:var(--brand);">${perPaxTotal > 0 ? fmtWon(perPaxTotal) : '0원'}</div>
-          </div>
-          <div style="text-align:right;">
-            <div style="font-size:12px;color:var(--muted);font-weight:700;">${S.pax}명 총합계</div>
-            <div style="font-size:18px;font-weight:800;color:var(--ink);">${grandTotal > 0 ? fmtWon(grandTotal) : '0원'}</div>
-          </div>
-        </div>
-        ${(() => {
-          const rawCk = String(b.cityKey || 'ovs:TYO');
-          const bTp = rawCk.startsWith('dom:') ? 'dom' : 'ovs';
-          const bId = rawCk.includes(':') ? rawCk.split(':')[1] : rawCk;
-          return renderTrueReceiptHtml({
-            tp: bTp,
-            id: bId,
-            d1: S.date || defaultDatesForMonth(S.month).d1,
-            nights: S.nights,
-            days: S.nights + 1,
-            pax: S.pax,
-            flight: perPaxFlight * S.pax,
-            stay: stayTot,
-            transit: transTot,
-            foodEst: foodTot,
-            other: etcTot,
-          }, { collapsible: false, open: true });
-        })()}
-      </div>
-    `;
-
+    const destPack = getDestSmartPack(S.plan && S.plan.meta);
     const checkHtml = `
+      ${destPack ? `
+        <div class="dest-pack-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+            <strong style="font-size:13px;">${esc(destPack.title)}</strong>
+            ${S.plan?.meta?.tp === 'ovs' ? `<button class="mini-btn" id="btnPackArrivalCard" type="button">🛂 기내 입국카드</button>` : ''}
+          </div>
+          <div style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--ink-2);">
+            ${destPack.items.map((it) => `<div>• ${esc(it)}</div>`).join('')}
+          </div>
+        </div>
+      ` : ''}
       <div class="sec-head" style="margin-top:0;">
         <div>
-          <h2 class="sec-title">✅ 준비물 체크리스트</h2>
+          <h2 class="sec-title">✅ 기본 준비물 체크리스트</h2>
           <p class="sec-sub">${doneCnt}/${list.length} 완료 (${pct}%)${doneCnt > 0 ? ` <button class="mini-btn" id="btnResetChecklist" type="button" style="margin-left:6px;">체크 해제</button>` : ''}</p>
         </div>
         <div class="chip-strip">
@@ -16039,15 +17205,23 @@ a { color: inherit; text-decoration: none; }
       </div>
 
       <div class="sec-head">
+        <h2 class="sec-title">🛠️ 빠른 현장 도구</h2>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+        <button class="btn sm soft" id="btnToolsArrival" type="button" style="min-height:40px;">🛂 기내 입국카드</button>
+        <button class="btn sm soft" id="btnToolsSos" type="button" style="min-height:40px;">🆘 약국·비상 카드</button>
+      </div>
+
+      <div class="sec-head">
         <h2 class="sec-title">ℹ️ 앱 정보 · 데이터 안내</h2>
       </div>
       <div class="card" style="display:flex;flex-direction:column;gap:8px;font-size:12px;line-height:1.5;color:var(--ink-2);">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v8.0</span></div>
+          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v9.0</span></div>
           <button class="mini-btn" id="btnForceReload" type="button">🔄 최신 버전 새로고침</button>
         </div>
         <div style="font-size:11.3px;color:var(--muted);">
-          숙소·땡처리·환율·날씨는 정기적으로 자동 갱신되며, <strong>식비·일부 교통비는 1인 평균 참고치(추정)</strong>입니다. 실제 예약 시점의 요금과 잔여석이 최종 기준이며, 모든 일정·메모·정산 내역은 내 기기에만 저장됩니다.
+          숙소·땡처리·환율·날씨는 정기적으로 자동 갱신되며, <strong>식비·일부 교통비는 1인 평균 참고치(추정)</strong>입니다. 실제 예약 시점의 요금과 잔여석이 최종 기준이며, 개인 일정과 정산은 기기 내(또는 실시간 모임방 선택 시 30일 임시방)에 저장됩니다.
         </div>
       </div>
 
@@ -16077,7 +17251,7 @@ a { color: inherit; text-decoration: none; }
       })() : ''}
     `;
 
-    return subBar + (sub === 'split' ? renderSplitTool() : sub === 'check' ? checkHtml : sub === 'saved' ? savedHtml : budgetHtml);
+    return subBar + (sub === 'check' ? checkHtml : sub === 'saved' ? savedHtml : renderSplitTool());
   }
 
   /* =========================================================================
@@ -18424,12 +19598,13 @@ a { color: inherit; text-decoration: none; }
       b.classList.toggle('active', b.dataset.tab === S.tab);
       if (b.dataset.tab === 'plan') {
         const lbl = b.querySelector('span:last-child');
-        if (lbl) lbl.textContent = '내 일정';
+        if (lbl) lbl.textContent = '내 여행';
       }
     });
     updateHeaderBadges();
 
     bindMainEvents();
+    startCrewPollIfNeeded();
     hydrateWeatherSlots(main);
     if (S.tab === 'explore') {
       hydrateHomeBudgets(main);
@@ -18452,6 +19627,244 @@ a { color: inherit; text-decoration: none; }
 
   function bindMainEvents() {
     const main = $('#mainView');
+
+    // v9.0 Decision Home events
+    const launchInstantTrip = ({ tp, id, date, nights, pax, ttang = null }) => {
+      generateSmartItinerary({ tp, id, date, nights, pax, style: 'value', stayMode: 'auto', pace: 'normal', ttang });
+      applyFoodTierToPlan(S.plan, S.planFoodTier || 'normal');
+      upsertSavedPlan(S.plan, { setActive: true });
+      S.planExpandedId = S.activePlanId;
+      S.tab = 'plan';
+      S.planView = 'detail';
+      S.activePlanDay = 1;
+      persist();
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      showToast(`✨ ${S.plan.title} 일정이 바로 생성되었습니다!`);
+    };
+    if ($('#btnHomeOpenCrew')) {
+      $('#btnHomeOpenCrew').onclick = () => { S.tab = 'plan'; S.planView = 'crew'; renderMain(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+    }
+    main.querySelectorAll('[data-decscope]').forEach((b) => {
+      b.onclick = () => {
+        S.decScope = b.dataset.decscope;
+        if (S.decScope === 'dom') S.scope = 'dom';
+        else if (S.decScope === 'ovs') S.scope = 'ovs';
+        persist();
+        renderMain();
+      };
+    });
+    main.querySelectorAll('[data-decpax]').forEach((b) => {
+      b.onclick = () => {
+        S.pax = Number(b.dataset.decpax) || 2;
+        persist();
+        updateSearchPill();
+        renderMain();
+      };
+    });
+    main.querySelectorAll('[data-declv]').forEach((b) => {
+      b.onclick = () => {
+        const pr = b.dataset.declv;
+        S.decLeavePreset = pr;
+        const w = pickBestWindowForLeavePreset(pr);
+        if (w) {
+          S.date = w.d1;
+          S.nights = w.nights;
+          if (MONTHS.includes(w.d1.slice(0, 7))) S.month = w.d1.slice(0, 7);
+        }
+        persist();
+        updateSearchPill();
+        renderMain();
+      };
+    });
+    main.querySelectorAll('[data-decbg]').forEach((b) => {
+      b.onclick = () => {
+        S.decBudget = Number(b.dataset.decbg) || 0;
+        persist();
+        renderMain();
+      };
+    });
+    if ($('#decDateInp')) {
+      $('#decDateInp').onchange = (e) => {
+        const v = e.target.value;
+        if (!v) return;
+        S.date = v;
+        S.decLeavePreset = '';
+        if (MONTHS.includes(v.slice(0, 7))) S.month = v.slice(0, 7);
+        persist();
+        updateSearchPill();
+        renderMain();
+      };
+    }
+    if ($('#decEndInp')) {
+      $('#decEndInp').onchange = (e) => {
+        const v = e.target.value;
+        const start = S.date || defaultDatesForMonth(S.month).d1;
+        if (!v || !start) return;
+        S.nights = calcNights(start, v, S.nights, 7);
+        S.decLeavePreset = '';
+        persist();
+        updateSearchPill();
+        renderMain();
+      };
+    }
+    if ($('#decDepSel')) {
+      $('#decDepSel').onchange = (e) => {
+        const v = e.target.value;
+        if (DEP_AIRPORTS.some((a) => a.k === v)) {
+          S.depAirport = v;
+          const info = DEP_AIRPORTS.find((a) => a.k === v);
+          if (info && info.tdep) S.ttangDep = info.tdep;
+          persist();
+          renderMain();
+        }
+      };
+    }
+    main.querySelectorAll('[data-dec-open]').forEach((el) => {
+      el.onclick = () => {
+        const [tp, code] = String(el.dataset.decOpen || '').split(':');
+        if (tp && code) openDetail(tp, code);
+      };
+    });
+    if ($('#btnDecGoWinner')) {
+      $('#btnDecGoWinner').onclick = () => {
+        const w = window.__DEC_PACK && window.__DEC_PACK.winner;
+        if (!w) return;
+        launchInstantTrip({ tp: w.tp, id: w.code, date: w.d1, nights: w.nights, pax: S.pax || 2, ttang: w.usedTtang || null });
+      };
+    }
+    if ($('#btnDecStartCrew')) {
+      $('#btnDecStartCrew').onclick = () => createCrewRoom();
+    }
+    if ($('#btnDecGoAltTtang')) {
+      $('#btnDecGoAltTtang').onclick = () => {
+        const t = window.__DEC_PACK && window.__DEC_PACK.altTtang;
+        if (t && t.deal && t.deal.app) {
+          launchInstantTrip({ tp: 'ovs', id: t.deal.app, date: t.d1, nights: Math.min(7, Math.max(1, t.nights)), pax: S.pax || 2, ttang: t.deal });
+        }
+      };
+    }
+    if ($('#btnDecMoreTtang')) {
+      $('#btnDecMoreTtang').onclick = () => { S.tab = 'deals'; S.ttangTab = 'list'; renderMain(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+    }
+    if ($('#btnDecGoAltContrast')) {
+      $('#btnDecGoAltContrast').onclick = () => {
+        const c = window.__DEC_PACK && window.__DEC_PACK.altContrast;
+        if (c) launchInstantTrip({ tp: c.tp, id: c.code, date: c.d1, nights: c.nights, pax: S.pax || 2, ttang: c.usedTtang || null });
+      };
+    }
+
+    // Crew Room events
+    if ($('#btnCreateCrewNow')) $('#btnCreateCrewNow').onclick = () => createCrewRoom();
+    if ($('#btnCrewRefresh')) $('#btnCrewRefresh').onclick = () => S.crewRoom && joinCrewRoomById(S.crewRoom.id, false);
+    if ($('#btnCrewKvGuide')) $('#btnCrewKvGuide').onclick = () => openKvSetupGuideModal();
+    if ($('#btnCrewInvite')) $('#btnCrewInvite').onclick = () => openCrewInviteModal();
+    if ($('#btnCrewSaveMe')) {
+      $('#btnCrewSaveMe').onclick = () => {
+        const v = ($('#crewMeInp') && $('#crewMeInp').value || '').trim().slice(0, 12);
+        if (!v) return;
+        S.crewMe = v;
+        persist();
+        crewDispatch({ action: 'join', member: v });
+        showToast(`‘${v}’ 이름으로 참여했습니다`);
+      };
+    }
+    if ($('#btnCrewLeave')) {
+      $('#btnCrewLeave').onclick = () => {
+        if (!confirm('현재 모임방에서 나갈까요?')) return;
+        stopCrewPoll();
+        S.crewRoom = null;
+        persist();
+        renderMain();
+      };
+    }
+    main.querySelectorAll('[data-crew-vote]').forEach((b) => {
+      b.onclick = () => {
+        const [candId, choice] = String(b.dataset.crewVote || '').split(':');
+        if (!candId || !S.crewRoom) return;
+        const cur = (S.crewRoom.votes && S.crewRoom.votes[candId] && S.crewRoom.votes[candId][S.crewMe]) || 'none';
+        crewDispatch({ action: 'vote', member: S.crewMe, candId, choice: cur === choice ? 'none' : choice });
+      };
+    });
+    main.querySelectorAll('[data-crew-lock]').forEach((b) => {
+      b.onclick = () => {
+        const cid = b.dataset.crewLock;
+        if (!cid || !S.crewRoom) return;
+        const cand = (S.crewRoom.candidates || []).find((c) => c.id === cid);
+        crewDispatch({ action: 'lock', candId: cid });
+        if (cand && (cand.tp === 'dom' || CLIMATE[cand.code])) {
+          const ttDeal = cand.ttang ? TTANG_DEALS.find((t) => (t.app === cand.code || t.arr === cand.code) && t.d1 === cand.d1) : null;
+          launchInstantTrip({ tp: cand.tp, id: cand.code, date: cand.d1 || S.date || defaultDatesForMonth(S.month).d1, nights: cand.nights || 3, pax: Math.max(S.crewRoom.members?.length || 2, S.pax || 2), ttang: ttDeal || null });
+        } else {
+          showToast('✅ 여행지를 확정했습니다!');
+        }
+      };
+    });
+    main.querySelectorAll('[data-role-done]').forEach((chk) => {
+      chk.onchange = () => crewDispatch({ action: 'role', roleId: chk.dataset.roleDone, done: chk.checked });
+    });
+    main.querySelectorAll('[data-role-claim]').forEach((b) => {
+      b.onclick = () => {
+        const rid = b.dataset.roleClaim;
+        const row = S.crewRoom && (S.crewRoom.roles || []).find((r) => r.id === rid);
+        if (!row) return;
+        crewDispatch({ action: 'role', roleId: rid, owner: row.owner === S.crewMe ? '' : S.crewMe });
+      };
+    });
+    main.querySelectorAll('[data-role-cancel]').forEach((inp) => {
+      inp.onchange = () => crewDispatch({ action: 'role', roleId: inp.dataset.roleCancel, cancelBy: inp.value });
+    });
+    main.querySelectorAll('[data-role-del]').forEach((b) => {
+      b.onclick = () => crewDispatch({ action: 'del_role', roleId: b.dataset.roleDel });
+    });
+    if ($('#crewAddRoleForm')) {
+      $('#crewAddRoleForm').onsubmit = (e) => {
+        e.preventDefault();
+        const t = ($('#crewNewRoleTitle').value || '').trim();
+        if (!t) return;
+        crewDispatch({ action: 'add_role', title: t, owner: S.crewMe });
+      };
+    }
+    main.querySelectorAll('[data-crew-pace]').forEach((b) => {
+      b.onclick = () => {
+        const [k, v] = String(b.dataset.crewPace || '').split(':');
+        if (!k || !S.crewRoom) return;
+        const cur = (S.crewRoom.pace && S.crewRoom.pace[S.crewMe]) || { wake: 'early', walk: 'walk', focus: 'food' };
+        crewDispatch({ action: 'pace', member: S.crewMe, ...cur, [k]: v });
+      };
+    });
+    if ($('#btnApplyCrewSplitPlan')) {
+      $('#btnApplyCrewSplitPlan').onclick = () => {
+        if (!S.plan || !Array.isArray(S.plan.items)) return;
+        const targetDay = S.plan.days >= 2 ? 2 : 1;
+        S.plan.items = S.plan.items.filter((it) => !String(it.id || '').startsWith('crew_split_'));
+        S.plan.items.push(
+          { id: `crew_split_am_${Date.now()}`, day: targetDay, time: '09:30', cat: 'act', name: '⚖️ [분리 자유시간] 아침형 산책·카페 / 늦잠형 휴식', note: '동행자 성향 조율 반영 — 각자 컨디션에 맞게 오전 자유시간', cost: 0, mapUrl: '' },
+          { id: `crew_split_pm_${Date.now() + 1}`, day: targetDay, time: '12:00', cat: 'food', name: '🤝 [전원 합류] 점심 식사 & 오후 메인 동선', note: '분리 일정 종료 후 전원 합류', cost: 0, mapUrl: '' },
+        );
+        upsertSavedPlan(S.plan, { setActive: true, idOverride: S.activePlanId || undefined });
+        S.planView = 'detail';
+        S.activePlanDay = targetDay;
+        persist();
+        renderMain();
+        showToast(`✨ Day ${targetDay}에 오전 분리·점심 합류 일정을 넣었습니다!`);
+      };
+    }
+
+    // Embedded Field Board events
+    if ($('#btnFieldEmergency')) {
+      $('#btnFieldEmergency').onclick = () => {
+        const cc = (S.plan?.meta?.tp === 'ovs' && OVS_INFO[S.plan.meta.id]?.cc) || 'JP';
+        openFieldEmergencySheet(cc);
+      };
+    }
+    if ($('#btnFieldMeetup')) {
+      $('#btnFieldMeetup').onclick = () => {
+        const dItems = (S.plan.items || []).filter((x) => x.day === S.activePlanDay).sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
+        const nextIt = dItems.find((x) => !x.done) || dItems[0] || null;
+        shareFieldMeetup(nextIt, S.plan.meta || {});
+      };
+    }
 
     if ($('#btnRedoWiz')) $('#btnRedoWiz').onclick = () => openOnboard('where');
     if ($('#btnOpenWizRes')) $('#btnOpenWizRes').onclick = () => openOnboard('result');
@@ -19038,7 +20451,42 @@ a { color: inherit; text-decoration: none; }
       b.onclick = () => { S.toolsSub = b.dataset.toolssub; persist(); renderMain(); };
     });
 
-    // Dutch-pay split calculator events
+    // Dutch-pay split calculator events (with Crew Room live sync + Quick presets + Account memo)
+    main.querySelectorAll('[data-split-qcat]').forEach((b) => {
+      b.onclick = () => {
+        const ti = $('#splitExpTitle');
+        const ai = $('#splitExpAmt');
+        if (ti) ti.value = b.dataset.splitQcat || '';
+        if (ai) ai.focus();
+      };
+    });
+    main.querySelectorAll('[data-split-qcurr]').forEach((b) => {
+      b.onclick = () => {
+        const cs = $('#splitExpCurr');
+        if (cs) { cs.value = b.dataset.splitQcurr; cs.dispatchEvent(new Event('change')); }
+      };
+    });
+    if ($('#splitAccountInp')) {
+      $('#splitAccountInp').oninput = (e) => {
+        S.split.accountNote = String(e.target.value || '').slice(0, 50);
+        persist();
+      };
+    }
+    if ($('#btnShareSplitLink')) {
+      $('#btnShareSplitLink').onclick = () => {
+        const enc = encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(S.split)))));
+        const url = `${location.origin}${location.pathname}#split=${enc}`;
+        copyText(url, '🔗 정산 내역 공유 링크를 복사했습니다!');
+      };
+    }
+    if ($('#btnPackArrivalCard')) $('#btnPackArrivalCard').onclick = () => openArrivalCardModal();
+    if ($('#btnToolsArrival')) $('#btnToolsArrival').onclick = () => openArrivalCardModal();
+    if ($('#btnToolsSos')) {
+      $('#btnToolsSos').onclick = () => {
+        const cc = (S.plan?.meta?.tp === 'ovs' && OVS_INFO[S.plan.meta.id]?.cc) || 'JP';
+        openSosBlackboxModal('pharmacy', cc);
+      };
+    }
     const addMemForm = $('#splitAddMemberForm');
     if (addMemForm) {
       addMemForm.onsubmit = (e) => {
@@ -19048,6 +20496,7 @@ a { color: inherit; text-decoration: none; }
         if (!name) return;
         if (S.split.members.includes(name)) { showToast('이미 등록된 이름입니다'); return; }
         S.split.members.push(name);
+        if (S.crewRoom) crewDispatch({ action: 'join', member: name }, { silent: true });
         persist();
         renderMain();
       };
@@ -19098,8 +20547,10 @@ a { color: inherit; text-decoration: none; }
         const parts = Array.from(addExpForm.querySelectorAll('[data-split-part].active')).map((b) => b.dataset.splitPart);
         if (!title || !(amount > 0)) { showToast('항목명과 금액을 입력하세요'); return; }
         if (!parts.length) { showToast('나눌 사람을 1명 이상 선택하세요'); return; }
-        S.split.items.push({ id: 'sp_' + Date.now() + '_' + Math.floor(Math.random() * 1000), title, payer, amount, curr, participants: parts, at: Date.now() });
+        const exp = { id: 'sp_' + Date.now() + '_' + Math.floor(Math.random() * 1000), title, payer, amount, curr, participants: parts, at: Date.now() };
+        S.split.items.push(exp);
         S.split.defaultCurr = curr;
+        if (S.crewRoom) crewDispatch({ action: 'add_exp', exp }, { silent: true });
         persist();
         renderMain();
         showToast('지출을 추가했습니다');
@@ -19107,7 +20558,9 @@ a { color: inherit; text-decoration: none; }
     }
     main.querySelectorAll('[data-del-exp]').forEach((b) => {
       b.onclick = () => {
-        S.split.items = S.split.items.filter((it) => it.id !== b.dataset.delExp);
+        const eid = b.dataset.delExp;
+        S.split.items = S.split.items.filter((it) => it.id !== eid);
+        if (S.crewRoom) crewDispatch({ action: 'del_exp', expId: eid }, { silent: true });
         persist();
         renderMain();
         showToast('지출 내역을 삭제했습니다');
@@ -26996,17 +28449,13 @@ a { color: inherit; text-decoration: none; }
     }
   });
 
-  // Boot
+  // Boot (v9.0: land directly on 3-Second Decision Home without blocking entry gate)
   checkShareHash();
   applyTheme();
   renderFxTicker();
   renderAll();
   fetchLiveFx();
-  if (!(location.hash || '').startsWith('#share=') && !(location.hash || '').startsWith('#match=') && !(location.hash || '').startsWith('#ttang=')) {
-    try {
-      if (sessionStorage.getItem('tg_ob_done') !== '1') openOnboard('gate');
-    } catch (_) { openOnboard('gate'); }
-  }
+  try { sessionStorage.setItem('tg_ob_done', '1'); } catch (_) {}
 })();
 </script>
   <script>

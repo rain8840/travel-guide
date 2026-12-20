@@ -30,7 +30,171 @@ const XOTELO_TTL_SEC = 10800;      // 3 hours — Xotelo free multi-OTA rates (0
 const YEOGI_TTL_SEC = 900;         // 15 min — Yeogi direct detail page (0 SerpApi credits)
 const SERP_BASE = 'https://serpapi.com/search.json';
 const ENDPOINTS = ['flights', 'hotels', 'hotel-detail', 'explore', 'places', 'events', 'reviews'];
-const FREE_ENDPOINTS = ['xotelo', 'yeogi'];
+const FREE_ENDPOINTS = ['xotelo', 'yeogi', 'room'];
+const ROOM_TTL_SEC = 30 * 24 * 3600; // 30 days auto-expiry for Crew Rooms
+const ROOM_MAX_BYTES = 48000;
+
+function isValidRoomId(id) { return /^[a-z0-9]{6,16}$/.test(String(id || '')); }
+function makeRoomId() {
+  const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const buf = new Uint8Array(8);
+  crypto.getRandomValues(buf);
+  return Array.from(buf, (b) => chars[b % chars.length]).join('');
+}
+function cleanStr(v, max = 60) {
+  return String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, max);
+}
+function sanitizeCandidates(arr) {
+  if (!Array.isArray(arr)) return [];
+  return arr.slice(0, 6).map((c, idx) => ({
+    id: cleanStr(c?.id || `c${idx}`, 32) || `c${idx}`,
+    tp: c?.tp === 'dom' ? 'dom' : 'ovs',
+    code: cleanStr(c?.code || c?.id || '', 24),
+    name: cleanStr(c?.name || '', 40),
+    sub: cleanStr(c?.sub || '', 60),
+    flag: cleanStr(c?.flag || '', 8),
+    tag: cleanStr(c?.tag || '', 28),
+    d1: isIsoDate(c?.d1) ? c.d1 : '',
+    d2: isIsoDate(c?.d2) ? c.d2 : '',
+    nights: Math.min(14, Math.max(1, Math.round(Number(c?.nights) || 3))),
+    leave: Math.min(14, Math.max(0, Math.round(Number(c?.leave) || 0))),
+    totalPerPax: Math.max(0, Math.round(Number(c?.totalPerPax) || 0)),
+    flightPerPax: Math.max(0, Math.round(Number(c?.flightPerPax) || 0)),
+    stayPerPax: Math.max(0, Math.round(Number(c?.stayPerPax) || 0)),
+    weather: cleanStr(c?.weather || '', 30),
+    ttang: Boolean(c?.ttang),
+    seats: Math.max(0, Math.round(Number(c?.seats) || 0)),
+    url: safeHttp(c?.url || ''),
+  })).filter((c) => c.name);
+}
+function sanitizeRoles(arr) {
+  if (!Array.isArray(arr)) return [];
+  return arr.slice(0, 20).map((r, idx) => ({
+    id: cleanStr(r?.id || `r${idx}`, 24) || `r${idx}`,
+    title: cleanStr(r?.title || '', 50),
+    owner: cleanStr(r?.owner || '', 20),
+    done: Boolean(r?.done),
+    cancelBy: isIsoDate(r?.cancelBy) ? r.cancelBy : '',
+    note: cleanStr(r?.note || '', 80),
+  })).filter((r) => r.title);
+}
+function sanitizeExpenses(arr) {
+  if (!Array.isArray(arr)) return [];
+  return arr.slice(0, 120).map((e, idx) => ({
+    id: cleanStr(e?.id || `e${idx}`, 32) || `e${idx}`,
+    title: cleanStr(e?.title || '', 40),
+    amount: Math.max(0, Number(e?.amount) || 0),
+    curr: cleanStr(e?.curr || 'KRW', 6).toUpperCase() || 'KRW',
+    payer: cleanStr(e?.payer || '', 20),
+    participants: Array.isArray(e?.participants) ? e.participants.slice(0, 12).map((p) => cleanStr(p, 20)).filter(Boolean) : [],
+    at: Number(e?.at) || Date.now(),
+  })).filter((e) => e.title && e.amount > 0);
+}
+function defaultRolesFor(cand) {
+  const isDom = cand && cand.tp === 'dom';
+  const base = [
+    { id: 'r_air', title: isDom ? '✈️ 항공·KTX·교통 예매' : '✈️ 왕복 항공권 발권', owner: '각자', done: false, cancelBy: '', note: '' },
+    { id: 'r_stay', title: '🏨 숙소 예약 (무료취소 확인)', owner: '', done: false, cancelBy: '', note: '' },
+    { id: 'r_net', title: isDom ? '🚗 렌터카·주차 예약' : '📱 유심·eSIM / 공항철도', owner: '', done: false, cancelBy: '', note: '' },
+    { id: 'r_food', title: '🍽️ 대표 맛집·액티비티 예약', owner: '', done: false, cancelBy: '', note: '' },
+  ];
+  return base;
+}
+function applyRoomAction(room, body) {
+  const act = cleanStr(body?.action || '', 24);
+  room.members = Array.isArray(room.members) ? room.members : [];
+  room.votes = (room.votes && typeof room.votes === 'object') ? room.votes : {};
+  room.roles = Array.isArray(room.roles) ? room.roles : [];
+  room.pace = (room.pace && typeof room.pace === 'object') ? room.pace : {};
+  room.expenses = Array.isArray(room.expenses) ? room.expenses : [];
+  room.accounts = (room.accounts && typeof room.accounts === 'object') ? room.accounts : {};
+
+  const ensureMember = (name) => {
+    const m = cleanStr(name, 16);
+    if (m && !room.members.includes(m) && room.members.length < 12) room.members.push(m);
+    return m;
+  };
+
+  if (act === 'join') {
+    ensureMember(body.member);
+  } else if (act === 'vote') {
+    const m = ensureMember(body.member);
+    const cid = cleanStr(body.candId, 32);
+    const ch = ['up', 'veto', 'none'].includes(body.choice) ? body.choice : 'none';
+    if (m && cid) {
+      if (!room.votes[cid] || typeof room.votes[cid] !== 'object') room.votes[cid] = {};
+      if (ch === 'none') delete room.votes[cid][m];
+      else room.votes[cid][m] = ch;
+    }
+  } else if (act === 'lock') {
+    const cid = cleanStr(body.candId, 32);
+    room.lockedId = cid || '';
+    const picked = (room.candidates || []).find((c) => c.id === cid) || null;
+    if (picked && !room.roles.length) room.roles = defaultRolesFor(picked);
+  } else if (act === 'role') {
+    const rid = cleanStr(body.roleId, 24);
+    const row = room.roles.find((r) => r.id === rid);
+    if (row) {
+      if (body.owner !== undefined) {
+        const own = cleanStr(body.owner, 20);
+        row.owner = own;
+        if (own && own !== '각자') ensureMember(own);
+      }
+      if (body.done !== undefined) row.done = Boolean(body.done);
+      if (body.cancelBy !== undefined) row.cancelBy = isIsoDate(body.cancelBy) ? body.cancelBy : '';
+      if (body.note !== undefined) row.note = cleanStr(body.note, 80);
+    }
+  } else if (act === 'add_role') {
+    const title = cleanStr(body.title, 50);
+    if (title && room.roles.length < 20) {
+      room.roles.push({
+        id: 'r_' + Date.now().toString(36).slice(-5),
+        title,
+        owner: cleanStr(body.owner || '', 20),
+        done: false,
+        cancelBy: isIsoDate(body.cancelBy) ? body.cancelBy : '',
+        note: cleanStr(body.note || '', 80),
+      });
+    }
+  } else if (act === 'del_role') {
+    const rid = cleanStr(body.roleId, 24);
+    room.roles = room.roles.filter((r) => r.id !== rid);
+  } else if (act === 'pace') {
+    const m = ensureMember(body.member);
+    if (m) {
+      room.pace[m] = {
+        wake: body.wake === 'late' ? 'late' : 'early',
+        walk: body.walk === 'chill' ? 'chill' : 'walk',
+        focus: body.focus === 'spot' ? 'spot' : 'food',
+      };
+    }
+  } else if (act === 'add_exp') {
+    const exp = sanitizeExpenses([body.exp])[0];
+    if (exp && room.expenses.length < 120) {
+      if (exp.payer) ensureMember(exp.payer);
+      room.expenses = room.expenses.filter((x) => x.id !== exp.id);
+      room.expenses.push(exp);
+    }
+  } else if (act === 'del_exp') {
+    const eid = cleanStr(body.expId, 32);
+    room.expenses = room.expenses.filter((x) => x.id !== eid);
+  } else if (act === 'set_account') {
+    const m = ensureMember(body.member);
+    if (m) {
+      const bank = cleanStr(body.bankInfo, 60);
+      if (bank) room.accounts[m] = bank;
+      else delete room.accounts[m];
+    }
+  } else if (act === 'sync_meta') {
+    if (body.title) room.title = cleanStr(body.title, 48);
+    if (isIsoDate(body.date)) room.date = body.date;
+    if (body.nights) room.nights = Math.min(14, Math.max(1, Math.round(Number(body.nights) || 3)));
+    if (body.pax) room.pax = Math.min(12, Math.max(1, Math.round(Number(body.pax) || 2)));
+    if (Array.isArray(body.candidates) && body.candidates.length) room.candidates = sanitizeCandidates(body.candidates);
+  }
+  room.updatedAt = Date.now();
+  return room;
+}
 
 function isAllowedOrigin(origin) {
   if (!origin) return true;
@@ -43,7 +207,7 @@ function corsHeaders(origin) {
   const allow = origin && isAllowedOrigin(origin) ? origin : 'https://rain8840.github.io';
   return {
     'Access-Control-Allow-Origin': allow,
-    'Access-Control-Allow-Methods': 'GET, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type',
     'Access-Control-Expose-Headers': 'X-TG-Cache',
     'Access-Control-Max-Age': '86400',
@@ -211,19 +375,86 @@ export default {
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: corsHeaders(origin) });
     }
+    const url = new URL(request.url);
+    const path = url.pathname.replace(/\/+$/, '') || '/';
+
+    // FREE Real-Time Crew Room Sync (Cloudflare KV: env.CREW_ROOMS)
+    if (path === '/room' || path.startsWith('/room/')) {
+      const kv = env && env.CREW_ROOMS;
+      if (!kv) {
+        return jsonResp({ ok: false, error: 'kv_unconfigured', message: 'CREW_ROOMS KV binding not set' }, 503, origin, { 'Cache-Control': 'no-store' });
+      }
+      const parts = path.split('/').filter(Boolean); // ['room'] or ['room', id] or ['room', id, 'action']
+      if (request.method === 'POST' && parts.length === 1) {
+        let body;
+        try { body = await request.json(); } catch (_) { return jsonResp({ ok: false, error: 'Invalid JSON' }, 400, origin); }
+        const id = makeRoomId();
+        const host = cleanStr(body?.host || '나', 16) || '나';
+        const cands = sanitizeCandidates(body?.candidates);
+        const members = Array.isArray(body?.members) && body.members.length
+          ? [...new Set(body.members.map((m) => cleanStr(m, 16)).filter(Boolean))].slice(0, 12)
+          : [host];
+        if (!members.includes(host)) members.unshift(host);
+        const lockedId = cleanStr(body?.lockedId || '', 32);
+        const roles = sanitizeRoles(body?.roles).length ? sanitizeRoles(body?.roles) : defaultRolesFor(cands[0]);
+        const room = {
+          v: 1,
+          id,
+          title: cleanStr(body?.title || '우리 여행 모임방', 48) || '우리 여행 모임방',
+          host,
+          date: isIsoDate(body?.date) ? body.date : '',
+          nights: Math.min(14, Math.max(1, Math.round(Number(body?.nights) || 3))),
+          pax: Math.min(12, Math.max(1, Math.round(Number(body?.pax) || members.length || 2))),
+          members,
+          candidates: cands,
+          votes: (body?.votes && typeof body.votes === 'object') ? body.votes : {},
+          lockedId,
+          roles,
+          pace: (body?.pace && typeof body.pace === 'object') ? body.pace : {},
+          expenses: sanitizeExpenses(body?.expenses),
+          accounts: (body?.accounts && typeof body.accounts === 'object') ? body.accounts : {},
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        };
+        const raw = JSON.stringify(room);
+        if (raw.length > ROOM_MAX_BYTES) return jsonResp({ ok: false, error: 'Payload too large' }, 413, origin);
+        await kv.put(`room:${id}`, raw, { expirationTtl: ROOM_TTL_SEC });
+        return jsonResp({ ok: true, id, room }, 200, origin, { 'Cache-Control': 'no-store' });
+      }
+      if (parts.length === 2 && request.method === 'GET') {
+        const id = parts[1];
+        if (!isValidRoomId(id)) return jsonResp({ ok: false, error: 'Invalid room id' }, 400, origin);
+        const raw = await kv.get(`room:${id}`);
+        if (!raw) return jsonResp({ ok: false, error: 'Room not found' }, 404, origin, { 'Cache-Control': 'no-store' });
+        return jsonResp({ ok: true, room: JSON.parse(raw) }, 200, origin, { 'Cache-Control': 'no-store' });
+      }
+      if (parts.length === 3 && parts[2] === 'action' && request.method === 'POST') {
+        const id = parts[1];
+        if (!isValidRoomId(id)) return jsonResp({ ok: false, error: 'Invalid room id' }, 400, origin);
+        let body;
+        try { body = await request.json(); } catch (_) { return jsonResp({ ok: false, error: 'Invalid JSON' }, 400, origin); }
+        const raw = await kv.get(`room:${id}`);
+        if (!raw) return jsonResp({ ok: false, error: 'Room not found' }, 404, origin, { 'Cache-Control': 'no-store' });
+        const room = applyRoomAction(JSON.parse(raw), body || {});
+        const nextRaw = JSON.stringify(room);
+        if (nextRaw.length > ROOM_MAX_BYTES) return jsonResp({ ok: false, error: 'Room limit reached' }, 413, origin);
+        await kv.put(`room:${id}`, nextRaw, { expirationTtl: ROOM_TTL_SEC });
+        return jsonResp({ ok: true, room }, 200, origin, { 'Cache-Control': 'no-store' });
+      }
+      return jsonResp({ ok: false, error: 'Method or path not allowed' }, 405, origin);
+    }
+
     if (request.method !== 'GET') {
       return jsonResp({ ok: false, error: 'Method not allowed' }, 405, origin);
     }
-
-    const url = new URL(request.url);
-    const path = url.pathname.replace(/\/+$/, '') || '/';
 
     if (path === '/' || path === '/health') {
       return jsonResp({
         ok: true,
         service: 'travel-guide-live-proxy',
-        version: '3.2',
+        version: '4.0',
         hasKey: Boolean(env && env.SERPAPI_KEY),
+        hasCrewKv: Boolean(env && env.CREW_ROOMS),
         cacheTtlSec: CACHE_TTL_SEC,
         endpoints: ENDPOINTS,
         freeEndpoints: FREE_ENDPOINTS,

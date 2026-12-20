@@ -5357,3 +5357,383 @@ a { color: inherit; text-decoration: none; }
   min-height: 30px;
 }
 .tt-share-pill:active { background: rgba(255, 255, 255, 0.3); }
+
+/* =========================================================================
+   v9.0 DECISION HOME · CREW ROOM · LIVE FIELD BOARD · 10s SPLIT
+   ========================================================================= */
+.dec-bar {
+  padding: 11px 12px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.dec-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.dec-lbl {
+  font-size: 11.2px;
+  font-weight: 800;
+  color: var(--ink-2);
+  min-width: 44px;
+  white-space: nowrap;
+  flex: none;
+}
+.dec-chips {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 5px;
+  flex: 1;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.dec-chips::-webkit-scrollbar { display: none; }
+.dec-chips .chip {
+  flex: none;
+  font-size: 11.2px;
+  padding: 4px 10px;
+  min-height: 30px;
+  white-space: nowrap;
+}
+.dec-date-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line);
+  flex-wrap: wrap;
+}
+.dec-date-row .v-inp {
+  height: 30px;
+  font-size: 11.5px;
+  padding: 2px 7px;
+}
+.dec-hero {
+  position: relative;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  margin-bottom: 12px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+}
+.dec-hero-head {
+  position: relative;
+  padding: 16px 15px 14px;
+  color: #fff;
+  overflow: hidden;
+  cursor: pointer;
+}
+.dec-hero-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.45;
+  pointer-events: none;
+}
+.dec-hero-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.25) 0%, rgba(15, 23, 42, 0.82) 100%);
+  pointer-events: none;
+}
+.dec-hero-in {
+  position: relative;
+  z-index: 1;
+}
+.dec-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 900;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(6px);
+}
+.dec-title-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+}
+.dec-city {
+  font-size: 23px;
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.dec-city small {
+  display: block;
+  font-size: 11.8px;
+  font-weight: 700;
+  opacity: 0.88;
+  margin-top: 2px;
+}
+.dec-price-col {
+  text-align: right;
+  white-space: nowrap;
+}
+.dec-price-big {
+  font-size: 21px;
+  font-weight: 900;
+  line-height: 1.1;
+}
+.dec-price-sub {
+  font-size: 10.8px;
+  opacity: 0.88;
+  margin-top: 2px;
+}
+.dec-hero-body {
+  padding: 13px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dec-reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: var(--surface-pill);
+  border: 1px solid var(--line);
+}
+.dec-reason {
+  font-size: 12px;
+  line-height: 1.48;
+  color: var(--ink);
+  display: block;
+}
+.dec-tco-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.dec-ctas {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 8px;
+}
+.dec-ctas .btn {
+  min-height: 42px;
+  justify-content: center;
+  font-size: 12.8px;
+}
+.dec-alts-lbl {
+  font-size: 12.5px;
+  font-weight: 900;
+  color: var(--ink);
+  margin: 14px 0 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.dec-alt-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.dec-alt-card {
+  padding: 12px 13px;
+  border-radius: 15px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.dec-alt-card.is-tt { border-color: color-mix(in srgb, #f43f5e 40%, var(--line)); }
+.dec-alt-card.is-dom { border-color: color-mix(in srgb, #10b981 40%, var(--line)); }
+.dec-alt-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.dec-util-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+.dec-util-btn {
+  padding: 10px 11px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.dec-util-btn small {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* Crew Room (Real-Time Synced Friends Hub) */
+.crew-banner-home {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--brand) 10%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--brand) 36%, var(--line));
+  margin-bottom: 10px;
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+  color: var(--ink);
+}
+.crew-head-card {
+  padding: 13px 14px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #1d4ed8 0%, #0f766e 100%);
+  color: #fff;
+  margin-bottom: 10px;
+}
+.crew-sync-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.8px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+}
+.crew-sync-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4ade80;
+}
+.crew-sync-dot.local { background: #fbbf24; }
+.crew-cand {
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.crew-cand.is-win { border-color: #10b981; background: color-mix(in srgb, #10b981 5%, var(--surface)); }
+.crew-cand.is-veto { border-color: rgba(244, 63, 94, 0.45); opacity: 0.85; }
+.crew-vote-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.crew-role-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: var(--surface-pill);
+  border: 1px solid var(--line);
+}
+.crew-role-row.is-done { opacity: 0.68; }
+.crew-role-row.is-done .crew-role-title { text-decoration: line-through; }
+.crew-pace-alert {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, #f59e0b 10%, var(--surface));
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+/* Field Execution Board (Embedded in My Trip) */
+.field-board {
+  padding: 12px 13px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+  color: #fff;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.field-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  opacity: 0.9;
+}
+.field-next-title {
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1.25;
+}
+.field-quick-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.field-qbtn {
+  padding: 7px 4px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 10.8px;
+  font-weight: 800;
+  text-align: center;
+  cursor: pointer;
+  line-height: 1.25;
+}
+.field-qbtn.is-on {
+  background: #38bdf8;
+  color: #0f172a;
+  border-color: #38bdf8;
+}
+.plan-switcher {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-bottom: 8px;
+  padding-bottom: 2px;
+}
+.plan-switcher::-webkit-scrollbar { display: none; }
+.split-quick-row {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-bottom: 4px;
+}
+.split-quick-row::-webkit-scrollbar { display: none; }
+.dest-pack-card {
+  padding: 11px 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--brand) 7%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--brand) 30%, var(--line));
+  margin-bottom: 10px;
+}
