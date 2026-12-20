@@ -508,6 +508,16 @@ def main():
     }
     OUT_PATH.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"Saved {len(compact)} deals ({payload['meta']['saved_steal_count']} steals) out of {len(deals)} unique verified RT seated deals -> {OUT_PATH.name} ({OUT_PATH.stat().st_size:,} bytes)")
+    try:
+        try:
+            import ttang_history
+        except ImportError:
+            import sys
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            import ttang_history
+        ttang_history.update_from_run(deals, compact, payload["meta"])
+    except Exception as e:
+        print(f"History tracker warn: {e}")
     print("Top 15 steals:")
     for r in [x for x in compact if x["st"]][:15]:
         pct_s = f" (-{r['pct']}% vs {r['rt']} {r['ref']:,}원)" if r.get("pct") and r["pct"] > 0 else ""

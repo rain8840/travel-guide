@@ -204,6 +204,14 @@
   const OVS_SPOTS_DATA = D.ovs_spots || {};
   const TTANG_DATA = D.ttang_flights || { meta: {}, deals: [] };
   const TTANG_DEALS = Array.isArray(TTANG_DATA.deals) ? TTANG_DATA.deals : [];
+  const TTANG_HIST = D.ttang_history || { meta: {}, k: {}, ended: [], routes: {}, log: [] };
+  const TTANG_DEP_LABEL = { ICN: '인천', GMP: '김포', SEL: '서울', PUS: '부산', CJJ: '청주', TAE: '대구', MWX: '무안', CJU: '제주', KWJ: '광주', YNY: '양양' };
+  const TTANG_ARR_LABEL = {
+    KIX: '오사카', NRT: '도쿄(나리타)', HND: '도쿄(하네다)', FUK: '후쿠오카', CTS: '삿포로', OKA: '오키나와',
+    TPE: '타이베이', DAD: '다낭', BKK: '방콕', CEB: '세부', HKG: '홍콩', SIN: '싱가포르', PVG: '상하이', TAO: '칭다오',
+    CXR: '나트랑', GUM: '괌', SPN: '사이판', HAN: '하노이', KHH: '가오슝', KMJ: '구마모토', SGN: '호치민',
+    PQC: '푸꾸옥', MFM: '마카오', BKI: '코타키나발루', TAG: '보홀', KLO: '보라카이', KOJ: '가고시마', TAK: '다카마쓰', DPS: '발리', CNX: '치앙마이',
+  };
   const TTANG_AGENCIES = [
     { name: '네이버 항공권', sub: '모바일 최저가·항공사 직결', url: 'https://flight.naver.com/' },
     { name: '모두투어 공동구매', sub: '잔여석·최저가순 바로보기', url: 'https://www.modetour.com/flights/discount-flight' },
@@ -4624,11 +4632,22 @@
     planView: 'detail',          // detail | compare
     planRankSort: 'score',       // score | perPax | perPaxDay | quality | climate
     dealsSub: 'ttang',           // ttang | monthly
+    ttangTab: ['list', 'match', 'track'].includes(saved.ttangTab) ? saved.ttangTab : 'list',
     ttangScope: 'real',          // real (D-21 진짜 땡처리) | group (D-90 공동구매)
     ttangStealOnly: true,        // default ON: show genuinely cheap deals only
     ttangDep: 'all',             // all | metro | local
     ttangReg: 'all',             // all | lim | JP | SEA | TW | CN | PAC
     ttangPax: 0,                 // 0 | 2 | 4
+    ttangSort: ['price', 'total', 'leave'].includes(saved.ttangSort) ? saved.ttangSort : 'price',
+    ttangListMaxLeave: -1,       // -1 (전체) | 1 | 2
+    ttangRouteFilter: '',        // '' or 'ICN|DAD'
+    ttangMaxLeave: (saved.ttangMaxLeave != null && [-1, 0, 1, 2, 3].includes(Number(saved.ttangMaxLeave))) ? Number(saved.ttangMaxLeave) : 2,
+    ttangMaxBudget: Number(saved.ttangMaxBudget) > 0 ? Number(saved.ttangMaxBudget) : 0,
+    ttangMatchScope: saved.ttangMatchScope === 'real' ? 'real' : 'group',
+    ttangMatchPax: (Number(saved.ttangMatchPax) >= 1 && Number(saved.ttangMatchPax) <= 4) ? Number(saved.ttangMatchPax) : Math.min(4, Math.max(1, Number(saved.pax) || 2)),
+    ttangMatchSort: ['total', 'eff', 'price'].includes(saved.ttangMatchSort) ? saved.ttangMatchSort : 'total',
+    ttangMatchShowBonus: false,
+    ttangTrackFilter: 'all',     // all | price_dn | seat_dn | new | ended | routes
     ttangShowAll: false,
     toolsSub: saved.toolsSub || 'budget', // budget | split | check | saved
     split: (saved.split && Array.isArray(saved.split.members) && Array.isArray(saved.split.items)) ? saved.split : {
@@ -4682,6 +4701,13 @@
         compMatch: S.compMatch,
         arrivalCard: S.arrivalCard,
         pppBudget: S.pppBudget,
+        ttangTab: S.ttangTab,
+        ttangSort: S.ttangSort,
+        ttangMaxLeave: S.ttangMaxLeave,
+        ttangMaxBudget: S.ttangMaxBudget,
+        ttangMatchScope: S.ttangMatchScope,
+        ttangMatchPax: S.ttangMatchPax,
+        ttangMatchSort: S.ttangMatchSort,
       }));
     } catch (_) {}
   }
@@ -4786,6 +4812,37 @@
           S.compMatch = { a: p.a, b: p.b || S.compMatch.b };
           persist();
           setTimeout(() => { if (typeof openCompMatchModal === 'function') openCompMatchModal(true); }, 350);
+        }
+        return;
+      }
+      if (h.startsWith('#ttang=')) {
+        const b64 = decodeURIComponent(h.slice(7));
+        const json = decodeURIComponent(escape(atob(b64)));
+        const p = JSON.parse(json);
+        if (p && p.m === 'view') {
+          S.tab = 'deals';
+          if (['list', 'match', 'track'].includes(p.tab)) S.ttangTab = p.tab;
+          if (['real', 'group'].includes(p.scope)) S.ttangScope = p.scope;
+          if (['all', 'metro', 'local'].includes(p.dep)) S.ttangDep = p.dep;
+          if (typeof p.reg === 'string') S.ttangReg = p.reg;
+          if (typeof p.pax === 'number') S.ttangPax = p.pax;
+          if (typeof p.steal === 'boolean') S.ttangStealOnly = p.steal;
+          if (['price', 'total', 'leave'].includes(p.sort)) S.ttangSort = p.sort;
+          if (typeof p.listLv === 'number') S.ttangListMaxLeave = p.listLv;
+          if (typeof p.route === 'string') S.ttangRouteFilter = p.route;
+          if (typeof p.maxLeave === 'number') S.ttangMaxLeave = p.maxLeave;
+          if (typeof p.maxBudget === 'number') S.ttangMaxBudget = p.maxBudget;
+          if (['real', 'group'].includes(p.matchScope)) S.ttangMatchScope = p.matchScope;
+          if (typeof p.matchPax === 'number' && p.matchPax >= 1 && p.matchPax <= 4) S.ttangMatchPax = p.matchPax;
+          if (['total', 'eff', 'price'].includes(p.matchSort)) S.ttangMatchSort = p.matchSort;
+          if (['all', 'price_dn', 'seat_dn', 'new', 'ended', 'routes'].includes(p.trkFilter)) S.ttangTrackFilter = p.trkFilter;
+          persist();
+          setTimeout(() => showToast('공유받은 항공·땡처리 조건을 적용했습니다!'), 300);
+        } else if (p && p.m === 'deal' && p.d) {
+          S.tab = 'deals';
+          if (['list', 'match', 'track'].includes(p.tab)) S.ttangTab = p.tab;
+          persist();
+          setTimeout(() => { if (typeof openSharedTtangDealModal === 'function') openSharedTtangDealModal(p); }, 350);
         }
         return;
       }
@@ -8413,10 +8470,118 @@
     const dt = String(d.d1 || '').replace(/-/g, '');
     return d.url.includes('exAirAvailStartDate') || !dt ? d.url : `${d.url}&exAirAvailStartDate=${dt}`;
   }
-  function getTtangFiltered({ scope = 'real', stealOnly = true, dep = 'all', reg = 'all', pax = 0, app = '' } = {}) {
+  function ttangMasterKey(url) {
+    const u = String(url || '');
+    const m = u.match(/[?&]masterId=([^&]+)/);
+    const g = u.match(/[?&]gubun=([A-Za-z]+)/);
+    return (m && g) ? `${m[1]}|${g[1].toUpperCase()}` : '';
+  }
+  function ttangDealKey(d) {
+    if (!d) return '';
+    const mk = ttangMasterKey(d.url);
+    return (mk && d.d1 && d.d2) ? `${mk}|${d.d1}|${d.d2}` : '';
+  }
+  function fmtKstMin(minVal) {
+    const n = Number(minVal);
+    if (!(n > 0)) return '-';
+    const dt = new Date((n + 540) * 60000);
+    const mo = String(dt.getUTCMonth() + 1).padStart(2, '0');
+    const da = String(dt.getUTCDate()).padStart(2, '0');
+    const hh = String(dt.getUTCHours()).padStart(2, '0');
+    const mm = String(dt.getUTCMinutes()).padStart(2, '0');
+    return `${mo}/${da} ${hh}:${mm}`;
+  }
+  function fmtWonDelta(diff) {
+    const a = Math.abs(Math.round(Number(diff) || 0));
+    if (!a) return '0원';
+    if (a >= 10000 && a % 10000 === 0) return `${a / 10000}만원`;
+    if (a >= 10000) return `${(a / 10000).toFixed(1).replace(/\.0$/, '')}만원`;
+    return `${a.toLocaleString('ko-KR')}원`;
+  }
+  function ttangRouteLabel(rk) {
+    const [dep, arr] = String(rk || '').split('|');
+    const depKo = TTANG_DEP_LABEL[dep] || dep || '';
+    const liveArr = TTANG_DEALS.find((x) => x.arr === arr);
+    const arrKo = (liveArr && liveArr.city) || TTANG_ARR_LABEL[arr] || arr || '';
+    return `${depKo} → ${arrKo}`;
+  }
+  function getTtangDealHist(d) {
+    const key = ttangDealKey(d);
+    const rec = key && TTANG_HIST && TTANG_HIST.k ? TTANG_HIST.k[key] : null;
+    if (!rec || !Array.isArray(rec[1]) || !rec[1].length) return null;
+    const firstMin = Number(rec[0]) || 0;
+    const pts = rec[1];
+    const firstPt = pts[0];
+    const lastPt = pts[pts.length - 1];
+    const prevPt = pts.length > 1 ? pts[pts.length - 2] : firstPt;
+    const atMin = Number(TTANG_HIST.meta?.at) || 0;
+    const priceDelta = lastPt[2] - firstPt[2];
+    const lastPriceStep = lastPt[2] - prevPt[2];
+    const seatDelta = lastPt[1] - firstPt[1];
+    const lastSeatStep = lastPt[1] - prevPt[1];
+    const isNew24h = Boolean(firstMin > 0 && atMin > 0 && (atMin - firstMin) <= 1440);
+    const isPriceDrop = priceDelta < 0 || lastPriceStep < 0;
+    const isPriceUp = !isPriceDrop && (priceDelta > 0 || lastPriceStep > 0);
+    const isSeatDrop = seatDelta < 0 || lastSeatStep < 0;
+    const isSeatUp = !isSeatDrop && (seatDelta > 0 || lastSeatStep > 0);
+    const hasChanges = pts.length > 1;
+    const seatFrom = seatDelta < 0 ? firstPt[1] : prevPt[1];
+    const priceDropAmt = priceDelta < 0 ? -priceDelta : (lastPriceStep < 0 ? -lastPriceStep : 0);
+    const priceUpAmt = priceDelta > 0 ? priceDelta : (lastPriceStep > 0 ? lastPriceStep : 0);
+    return {
+      key, firstMin, pts, firstPt, prevPt, lastPt,
+      priceDelta, lastPriceStep, seatDelta, lastSeatStep,
+      isNew24h, isPriceDrop, isPriceUp, isSeatDrop, isSeatUp, hasChanges,
+      seatFrom, priceDropAmt, priceUpAmt,
+    };
+  }
+  let _ttTotalCache = new Map();
+  function calcTtangTotalBundle(d, paxOverride = 0) {
+    const pax = Math.min(6, Math.max(1, Number(paxOverride) || Number(S.pax) || 2));
+    const nights = Math.max(1, Number(d.n) || 1);
+    const ck = `${d.app || ''}|${d.d1}|${nights}|${pax}|${d.p}`;
+    if (_ttTotalCache.has(ck)) return _ttTotalCache.get(ck);
+    if (_ttTotalCache.size > 500) _ttTotalCache.clear();
+    const lv = countKrLeaveDays(d.d1, nights);
+    const days = nights + 1;
+    const eff = lv.leave > 0 ? +(days / lv.leave).toFixed(1) : days;
+    let res;
+    if (d.app && CLIMATE[d.app]) {
+      const ym = MONTHS.includes(String(d.d1 || '').slice(0, 7)) ? String(d.d1).slice(0, 7) : S.month;
+      const b = getCityValueBundle(d.app, ym, nights, pax, d.d1);
+      const stayPerPax = b.stayPerPax || 0;
+      const transitPerPax = b.transitPerPax || 0;
+      const foodPerPax = b.foodPerPax || 0;
+      const totalPerPax = d.p + stayPerPax + transitPerPax + foodPerPax;
+      const cc = OVS_INFO[d.app]?.cc || '';
+      const locPeaks = cc ? getLocalPeakNotes(cc, d.d1, nights) : [];
+      res = {
+        hasTotal: true, pax, nights, days, leave: lv.leave, krHols: lv.krHols, eff,
+        locPeaks, isReverseGem: lv.krHols.length > 0 && locPeaks.length === 0,
+        flightPerPax: d.p, stayPerPax, stayIsExact: Boolean(b.isExactDate),
+        stayLabel: b.stayLabel || '', transitPerPax, foodPerPax,
+        totalPerPax, totalAll: totalPerPax * pax,
+      };
+    } else {
+      res = {
+        hasTotal: false, pax, nights, days, leave: lv.leave, krHols: lv.krHols, eff,
+        locPeaks: [], isReverseGem: false,
+        flightPerPax: d.p, stayPerPax: 0, stayIsExact: false,
+        stayLabel: '', transitPerPax: 0, foodPerPax: 0,
+        totalPerPax: null, totalAll: null,
+      };
+    }
+    _ttTotalCache.set(ck, res);
+    return res;
+  }
+  function encodeTtangHash(payload) {
+    return '#ttang=' + encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(payload)))));
+  }
+  function getTtangFiltered({ scope = 'real', stealOnly = true, dep = 'all', reg = 'all', pax = 0, app = '', route = '', maxLeave = -1 } = {}) {
     return TTANG_DEALS.map((d) => ({ ...d, _dd: getTtangLiveDd(d.d1) })).filter((d) => {
       if (d._dd < 0) return false; // Exclude already-departed flights
       if (app && d.app !== app) return false;
+      if (route && `${d.dep}|${d.arr}` !== route) return false;
       if (scope === 'real') {
         // True last-minute clearance: within 21 days, genuinely cheap, and exclude >420k holiday spikes
         if (d._dd > 21) return false;
@@ -8429,70 +8594,366 @@
       if (reg === 'lim' && d._dd > 7) return false;
       else if (reg !== 'all' && reg !== 'lim' && d.reg !== reg) return false;
       if (pax > 0 && !(d.s >= pax && pax >= (d.mp || 1))) return false;
+      if (maxLeave >= 0) {
+        const lv = countKrLeaveDays(d.d1, d.n);
+        if (lv.leave > maxLeave) return false;
+      }
       return true;
     }).sort((a, b) => a.p - b.p || (b.dir - a.dir) || (a._dd - b._dd));
   }
 
-  function renderTtangDealCard(d, compact = false, slotIdx = -1) {
+  function renderTtangTimelineHtml(hist) {
+    if (!hist || !hist.pts || !hist.pts.length) return '';
+    return `
+      <div class="tt-timeline">
+        ${hist.pts.map((pt, i) => {
+          const prev = i > 0 ? hist.pts[i - 1] : null;
+          const pDiff = prev ? pt[2] - prev[2] : 0;
+          const sDiff = prev ? pt[1] - prev[1] : 0;
+          const tags = [];
+          if (i === 0 && hist.firstMin > 0) tags.push('<span style="color:var(--brand);font-weight:800;">첫 포착</span>');
+          if (pDiff < 0) tags.push(`<span style="color:var(--good);font-weight:800;">-${fmtWonDelta(pDiff)}↓</span>`);
+          else if (pDiff > 0) tags.push(`<span style="color:#d97706;font-weight:800;">+${fmtWonDelta(pDiff)}↑</span>`);
+          if (sDiff < 0) tags.push(`<span style="color:#f43f5e;font-weight:800;">${sDiff}석</span>`);
+          else if (sDiff > 0) tags.push(`<span style="color:var(--brand);font-weight:800;">+${sDiff}석</span>`);
+          const isLast = i === hist.pts.length - 1;
+          return `
+            <div class="tt-tl-row ${isLast ? 'is-last' : ''}">
+              <span class="tt-tl-time">${isLast ? '●' : '○'} ${fmtKstMin(pt[0])}</span>
+              <span>${pt[1]}석 · ${fmtWon(pt[2])}${tags.length ? ' ' + tags.join(' ') : ''}</span>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  function renderTtangDealCard(d, compact = false, slotIdx = -1, opts = {}) {
     const dd = typeof d._dd === 'number' ? d._dd : getTtangLiveDd(d.d1);
     const isLow = d.s <= 3;
     const isLim = dd <= 7;
     const isReal = dd <= 21 && d.st && d.p <= 420000;
     const dTag = dd === 0 ? '오늘 출발' : `D-${dd}`;
-    const saveWon = (d.ref && d.p < d.ref) ? (d.ref - d.p) : 0;
-    const saveTxt = (saveWon > 0 && d.pct > 0)
-      ? `🔥 -${d.pct}% (${esc(d.rt || '정가')} 대비 ${saveWon >= 5000 ? fmtMan(saveWon) : fmtWon(saveWon)}↓)`
-      : (d.bm ? '🏆 월 최저가 이하' : (isReal ? '⚡ 임박 확정 특가' : (d.st ? '📦 공동구매 특가' : '')));
+    const hist = getTtangDealHist(d);
+    const pax = Number(opts.pax) || (S.ttangTab === 'match' ? S.ttangMatchPax : (S.pax || 2));
+    const tot = calcTtangTotalBundle(d, pax);
     const deepUrl = ttangDeepUrl(d);
     const gubunMatch = String(d.url || '').match(/[?&]gubun=([A-Z]+)/i);
     const gubun = gubunMatch ? gubunMatch[1].toUpperCase() : '';
     const ttAtShort = esc((TTANG_DATA.meta?.at || '').slice(5, 16) || '수집시점');
     const altBook = gubun === 'VM'
-      ? { label: '모두투어 목록 ↗', url: 'https://www.modetour.com/flights/discount-flight' }
+      ? { label: '모두투어 ↗', url: 'https://www.modetour.com/flights/discount-flight' }
       : (gubun === 'VH'
-        ? { label: '하나투어 목록 ↗', url: 'https://www.hanatour.com/trp/air/CHPC0AIR0233M200' }
-        : { label: '네이버 일반가 ↗', url: linkNaverFlights(d.app || d.arr, d.d1, d.d2, Math.max(S.pax || 1, d.mp || 1), d.dep || 'ICN') });
-    const naverTtangUrl = linkNaverFlights(d.app || d.arr, d.d1, d.d2, Math.max(S.pax || 1, d.mp || 1), d.dep || 'ICN');
+        ? { label: '하나투어 ↗', url: 'https://www.hanatour.com/trp/air/CHPC0AIR0233M200' }
+        : { label: '네이버 일반가 ↗', url: linkNaverFlights(d.app || d.arr, d.d1, d.d2, Math.max(pax, d.mp || 1), d.dep || 'ICN') });
+    const naverTtangUrl = linkNaverFlights(d.app || d.arr, d.d1, d.d2, Math.max(pax, d.mp || 1), d.dep || 'ICN');
     const addPayload = esc(JSON.stringify({
       cat: 'flight',
       name: `[땡처리] ${d.dep_ko}(${d.dep}) → ${d.city}(${d.arr})`,
       note: `${d.air} · ${d.dir ? '직항' : '경유'} · ${d.d1}~${d.d2}(${d.n}박) · 잔여 ${d.s}석(수집시점) · 왕복 유류·제세 포함`,
-      cost: d.p * (S.pax || 1),
+      cost: d.p * pax,
       mapUrl: deepUrl,
     }));
-    const bonusStayUrl = linkBooking(d.city.replace(/\([^)]*\)/g, ''), d.d1, d.d2, S.pax || 2);
-    const bonusFoodUrl = linkGoogleMap(`${d.city.replace(/\([^)]*\)/g, '')} 맛집`);
+    const bonusStayUrl = linkBooking(d.city.replace(/\([^)]*\)/g, ''), d.d1, d.d2, pax);
+
+    const histBadges = [];
+    if (hist) {
+      if (hist.isPriceDrop && hist.priceDropAmt > 0) histBadges.push(`<span class="tt-chg down">📉 ${fmtWonDelta(hist.priceDropAmt)} 인하</span>`);
+      else if (hist.isPriceUp && hist.priceUpAmt > 0) histBadges.push(`<span class="tt-chg up">📈 +${fmtWonDelta(hist.priceUpAmt)}</span>`);
+      if (hist.isSeatDrop) histBadges.push(`<span class="tt-chg seat">🔻 ${hist.seatFrom}→${d.s}석</span>`);
+      else if (hist.isSeatUp) histBadges.push(`<span class="tt-chg new">➕ 좌석 보충</span>`);
+      if (hist.isNew24h) histBadges.push(`<span class="tt-chg new">🆕 신규</span>`);
+    }
+
+    let totalBlockHtml = '';
+    if (!compact && tot.hasTotal) {
+      const etcPP = tot.transitPerPax + tot.foodPerPax;
+      if (opts.matchMode) {
+        const denom = Math.max(tot.totalPerPax, 1);
+        const fPct = Math.max(8, Math.round((d.p / denom) * 100));
+        const sPct = Math.max(8, Math.round((tot.stayPerPax / denom) * 100));
+        const ePct = Math.max(5, 100 - fPct - sPct);
+        totalBlockHtml = `
+          <div class="tt-total-strip">
+            <div class="tt-total-main">
+              <span>💰 1인 예상 총액 (${pax}인 기준)</span>
+              <strong>약 ${fmtWon(tot.totalPerPax)}</strong>
+            </div>
+            <div class="tt-bar-wrap" aria-hidden="true">
+              <span class="tt-bar-seg fl" style="width:${fPct}%"></span>
+              <span class="tt-bar-seg st" style="width:${sPct}%"></span>
+              <span class="tt-bar-seg et" style="width:${ePct}%"></span>
+            </div>
+            <div class="tt-bar-legend">
+              <span><i style="background:#f43f5e"></i>항공 확정 ${fmtMan(d.p)}</span>
+              <span><i style="background:#2563eb"></i>숙소 ${fmtMan(tot.stayPerPax)}(${tot.stayIsExact ? '동일일' : '참고'})</span>
+              <span><i style="background:#10b981"></i>교통·식비 ${fmtMan(etcPP)}(추정)</span>
+            </div>
+            <div class="tt-total-sub">
+              ${tot.leave === 0 ? `🎉 연차 0일 · 주말/연휴 ${tot.nights}박${tot.days}일` : `📅 연차 ${tot.leave}일로 ${tot.nights}박${tot.days}일 (효율 ${tot.eff}배)`}${tot.krHols.length ? ` · 🇰🇷 ${esc(tot.krHols.join('·'))}` : ''}${tot.locPeaks.length ? ` · <span style="color:#d97706;font-weight:700;">⚠️ 현지연휴(${esc(tot.locPeaks[0])})</span>` : ''}
+            </div>
+          </div>
+        `;
+      } else {
+        totalBlockHtml = `
+          <div class="tt-total-strip">
+            <div class="tt-total-main">
+              <span>💰 1인 예상 총액 (${pax}인)</span>
+              <strong>약 ${fmtWon(tot.totalPerPax)}</strong>
+            </div>
+            <div class="tt-total-sub">
+              항공 확정 ${fmtMan(d.p)} + 숙소 ${fmtMan(tot.stayPerPax)}(${tot.stayIsExact ? '동일일' : '참고'}) + 교통·식비 ${fmtMan(etcPP)}(추정)${tot.locPeaks.length ? ` · <span style="color:#d97706;">⚠️ ${esc(tot.locPeaks[0])}</span>` : ''}
+            </div>
+          </div>
+        `;
+      }
+    } else if (!compact && opts.matchMode && !tot.hasTotal) {
+      totalBlockHtml = `
+        <div class="tt-total-strip">
+          <div class="tt-total-sub">
+            ${tot.leave === 0 ? `🎉 연차 0일 · 주말/연휴 ${tot.nights}박${tot.days}일` : `📅 연차 ${tot.leave}일로 ${tot.nights}박${tot.days}일 (효율 ${tot.eff}배)`}${tot.krHols.length ? ` · 🇰🇷 ${esc(tot.krHols.join('·'))}` : ''} · 숙소·식비 시세 미수집 노선(항공 확정가만 표기)
+          </div>
+        </div>
+      `;
+    }
+
+    const timelineHtml = opts.showTimeline ? renderTtangTimelineHtml(hist) : '';
+
     return `
       <div class="tt-card ${isReal ? 'steal' : ''}" ${d.app && slotIdx >= 0 ? `data-tt-card="${slotIdx}" style="cursor:pointer;"` : ''}>
         <div class="tt-top">
           <div style="min-width:0;">
-            <div class="tt-route">${esc(d.dep_ko)} → ${esc(d.city)} <span style="font-size:11px;font-weight:700;color:var(--muted);">${esc(d.ctry)}</span></div>
+            <div class="tt-route">${esc(d.dep_ko)} → ${esc(d.city)} <span style="font-size:11.5px;font-weight:700;color:var(--muted);">${esc(d.ctry)}</span></div>
             <div class="tt-meta">${esc(d.air)} · ${d.dir ? '직항' : '경유'} · 왕복 · ${fmtDateShort(d.d1)}${wxSlotHtml('ovs', d.app || d.arr, d.d1, 'icon')} → ${fmtDateShort(d.d2)}${wxSlotHtml('ovs', d.app || d.arr, d.d2, 'icon')} (${d.n}박)</div>
           </div>
           <div>
             <div class="tt-price ${isReal ? '' : 'ok'}">${fmtWon(d.p)}</div>
-            <div style="font-size:9.3px;color:var(--muted);text-align:right;margin-top:2px;">1인 왕복 · ${ttAtShort}</div>
+            <div style="font-size:10.5px;color:var(--muted);text-align:right;margin-top:2px;">1인 왕복 · ${ttAtShort}</div>
           </div>
         </div>
         <div class="tt-badges">
           <span class="tt-seat ${isLow ? 'low' : 'mid'}">🪑 잔여 ${d.s}석</span>
-          ${isLim ? `<span class="badge bad" style="font-size:10px;">⏰ ${dTag} 마감임박</span>` : `<span class="badge" style="font-size:10px;">${dTag}</span>`}
-          <span class="badge ${isReal ? 'good' : ''}" style="font-size:10px;">${isReal ? '땡처리 특가' : '공동구매 특가'}</span>
-          ${d.bm ? `<span class="badge good" style="font-size:10px;">월최저 돌파</span>` : ''}
-          ${d.mp > 1 ? `<span class="badge warn" style="font-size:10px;">${d.mp}인↑ 필수</span>` : ''}
-          ${!d.m ? `<span class="badge" style="font-size:10px;">${esc(d.dep_ko)} 출발</span>` : ''}
+          ${isLim ? `<span class="badge bad" style="font-size:10.5px;">⏰ ${dTag} 마감임박</span>` : `<span class="badge" style="font-size:10.5px;">${dTag}</span>`}
+          <span class="badge ${tot.leave === 0 ? 'good' : ''}" style="font-size:10.5px;">📅 연차 ${tot.leave}일</span>
+          ${tot.krHols.length ? `<span class="badge good" style="font-size:10.5px;">🇰🇷 ${esc(tot.krHols[0])}</span>` : ''}
+          ${histBadges.join('')}
+          ${d.bm ? `<span class="badge good" style="font-size:10.5px;">월최저 돌파</span>` : ''}
+          ${d.mp > 1 ? `<span class="badge warn" style="font-size:10.5px;">${d.mp}인↑ 필수</span>` : ''}
+          ${!d.m ? `<span class="badge" style="font-size:10.5px;">${esc(d.dep_ko)} 출발</span>` : ''}
         </div>
+        ${totalBlockHtml}
+        ${timelineHtml}
         <div class="tt-actions">
           ${d.app && slotIdx >= 0
-            ? `<button class="btn primary sm" data-tt-pick="${slotIdx}" type="button" style="flex:1;min-width:108px;justify-content:center;padding:0 8px;">✨ 자동일정 짜기</button>`
-            : `<a class="btn primary sm" href="${esc(naverTtangUrl)}" target="_blank" rel="noopener noreferrer" style="flex:1;min-width:108px;justify-content:center;padding:0 8px;">네이버 검색 ↗</a>`}
-          <a class="btn soft sm" href="${esc(deepUrl)}" target="_blank" rel="noopener noreferrer">예약하기 ↗</a>
-          <a class="btn sm" href="${esc(altBook.url)}" target="_blank" rel="noopener noreferrer">${altBook.label}</a>
-          ${!d.app ? `<a class="btn sm" href="${esc(bonusStayUrl)}" target="_blank" rel="noopener noreferrer">🏨 숙소</a>` : ''}
-          ${!compact && d.app ? `<button class="btn sm" data-add-plan="${addPayload}" type="button">+ 담기</button>` : ''}
+            ? `<button class="btn primary sm" data-tt-pick="${slotIdx}" type="button" style="flex:1;min-width:96px;justify-content:center;padding:0 8px;">✨ 자동일정</button>`
+            : `<a class="btn primary sm" href="${esc(naverTtangUrl)}" target="_blank" rel="noopener noreferrer" style="flex:1;min-width:96px;justify-content:center;padding:0 8px;">네이버 검색 ↗</a>`}
+          <a class="btn soft sm" href="${esc(deepUrl)}" target="_blank" rel="noopener noreferrer" style="padding:0 9px;">예약 ↗</a>
+          ${slotIdx >= 0 ? `<button class="btn sm" data-tt-share="${slotIdx}" type="button" style="padding:0 9px;">🔗 공유</button>` : ''}
+          ${!d.app ? `<a class="btn sm" href="${esc(bonusStayUrl)}" target="_blank" rel="noopener noreferrer" style="padding:0 9px;">🏨 숙소</a>` : (!compact ? `<button class="btn sm" data-add-plan="${addPayload}" type="button" style="padding:0 9px;">+ 담기</button>` : `<a class="btn sm" href="${esc(altBook.url)}" target="_blank" rel="noopener noreferrer" style="padding:0 9px;">${altBook.label}</a>`)}
         </div>
       </div>
     `;
+  }
+
+  function openTtangDealShareModal(d) {
+    if (!d) return;
+    const pax = S.ttangTab === 'match' ? S.ttangMatchPax : (S.pax || 2);
+    const tot = calcTtangTotalBundle(d, pax);
+    const hist = getTtangDealHist(d);
+    const deepUrl = ttangDeepUrl(d);
+    const payload = {
+      m: 'deal',
+      k: ttangDealKey(d),
+      tab: S.ttangTab || 'list',
+      at: TTANG_DATA.meta?.at || '',
+      d: {
+        dep: d.dep, dep_ko: d.dep_ko, arr: d.arr, city: d.city, ctry: d.ctry || '',
+        air: d.air, dir: d.dir ? 1 : 0, d1: d.d1, d2: d.d2, n: d.n, s: d.s, p: d.p,
+        app: d.app || '', mp: d.mp || 1, url: d.url || '',
+      },
+    };
+    const shareUrl = `${location.origin}${location.pathname}${encodeTtangHash(payload)}`;
+    const lines = [
+      `🔥 [땡처리 항공권] ${d.dep_ko} → ${d.city} (${d.air} · ${d.dir ? '직항' : '경유'})`,
+      `• 일정: ${d.d1} ~ ${d.d2} (${d.n}박 ${d.n + 1}일 · 연차 ${tot.leave}일${tot.krHols.length ? ` · ${tot.krHols.join('/')}` : ''})`,
+      `• 왕복 확정가: 1인 ${fmtWon(d.p)} (잔여 ${d.s}석 · ${TTANG_DATA.meta?.at || '수집시점'} 기준)`,
+    ];
+    if (hist && hist.isPriceDrop && hist.priceDropAmt > 0) {
+      lines.push(`• 변동 추적: ${fmtWon(hist.firstPt[2])} → ${fmtWon(d.p)} (${fmtWonDelta(hist.priceDropAmt)} 인하)`);
+    } else if (hist && hist.isSeatDrop) {
+      lines.push(`• 좌석 추적: ${hist.seatFrom}석 → ${d.s}석 감소`);
+    }
+    if (tot.hasTotal) {
+      lines.push(`• 1인 예상 총액(${pax}인): 약 ${fmtWon(tot.totalPerPax)} (항공 ${fmtMan(d.p)} + 숙소 ${fmtMan(tot.stayPerPax)} + 교통·식비 ${fmtMan(tot.transitPerPax + tot.foodPerPax)} 추정)`);
+    }
+    lines.push(`• 바로 예약: ${deepUrl}`);
+    lines.push(`• 앱에서 최신 좌석·일정 보기: ${shareUrl}`);
+    const text = lines.join('\n');
+
+    openModal('땡처리 특가 공유', `
+      <div class="notice">
+        링크를 열면 <strong>공유 시점 가격·좌석과 현재 최신 수집 상태</strong>를 자동 대조해 보여줍니다.
+      </div>
+      <div class="field">
+        <label>공유 메시지 미리보기</label>
+        <textarea class="input" id="ttShareTextArea" rows="8" style="padding:10px;line-height:1.5;resize:vertical;">${esc(text)}</textarea>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <button class="btn primary" id="btnCopyTtText" type="button">📋 카톡용 복사</button>
+        <button class="btn soft" id="btnCopyTtLink" type="button">🔗 공유 링크 복사</button>
+      </div>
+      ${navigator.share ? `<button class="btn full" id="btnNativeTtShare" type="button" style="margin-top:8px;">📤 기기 공유 시트 열기</button>` : ''}
+    `);
+    $('#btnCopyTtText').onclick = () => copyText($('#ttShareTextArea').value, '특가 공유 텍스트를 복사했습니다');
+    $('#btnCopyTtLink').onclick = () => copyText(shareUrl, '특가 공유 링크를 복사했습니다');
+    if ($('#btnNativeTtShare')) {
+      $('#btnNativeTtShare').onclick = () => navigator.share({ title: `${d.dep_ko}→${d.city} ${fmtWon(d.p)} 땡처리`, text, url: shareUrl }).catch(() => {});
+    }
+  }
+
+  function openTtangViewShareModal() {
+    const tab = S.ttangTab || 'list';
+    const payload = {
+      m: 'view',
+      tab,
+      scope: S.ttangScope,
+      dep: S.ttangDep,
+      reg: S.ttangReg,
+      pax: S.ttangPax,
+      steal: S.ttangStealOnly,
+      sort: S.ttangSort,
+      listLv: S.ttangListMaxLeave,
+      route: S.ttangRouteFilter,
+      maxLeave: S.ttangMaxLeave,
+      maxBudget: S.ttangMaxBudget,
+      matchScope: S.ttangMatchScope,
+      matchPax: S.ttangMatchPax,
+      matchSort: S.ttangMatchSort,
+      trkFilter: S.ttangTrackFilter,
+    };
+    const shareUrl = `${location.origin}${location.pathname}${encodeTtangHash(payload)}`;
+    const tabName = tab === 'match' ? '연차·총액 매칭' : (tab === 'track' ? '좌석·가격 추적' : '땡처리 특가 목록');
+    const conds = [];
+    if (tab === 'match') {
+      conds.push(S.ttangMaxLeave < 0 ? '연차 무관' : `연차 ${S.ttangMaxLeave}일↓`);
+      if (S.ttangMaxBudget > 0) conds.push(`1인 총액 ${fmtMan(S.ttangMaxBudget)}↓`);
+      conds.push(`${S.ttangMatchPax}인`);
+      if (S.ttangDep !== 'all') conds.push(S.ttangDep === 'metro' ? '인천·김포' : '부산·지방');
+    } else if (tab === 'list') {
+      conds.push(S.ttangScope === 'real' ? 'D-21 땡처리' : 'D-90 공동구매');
+      if (S.ttangDep !== 'all') conds.push(S.ttangDep === 'metro' ? '인천·김포' : '부산·지방');
+      if (S.ttangRouteFilter) conds.push(ttangRouteLabel(S.ttangRouteFilter));
+    } else {
+      conds.push(`누적 ${TTANG_HIST.meta?.runs || 0}회 수집 추적`);
+    }
+    const topDeals = (window.__TTANG_SHOWN || []).slice(0, 5);
+    const lines = [
+      `✈️ [여행 길잡이 · ${tabName}] (${conds.join(' · ')})`,
+      `기준: ${TTANG_DATA.meta?.at || '최신 수집'}`,
+    ];
+    if (topDeals.length) {
+      lines.push('');
+      topDeals.forEach((d, i) => {
+        const pax = tab === 'match' ? S.ttangMatchPax : (S.pax || 2);
+        const tot = calcTtangTotalBundle(d, pax);
+        const totTxt = tot.hasTotal ? ` / 총액 약 ${fmtMan(tot.totalPerPax)}` : '';
+        lines.push(`${i + 1}. ${d.dep_ko}→${d.city} ${fmtDateShort(d.d1)}~${fmtDateShort(d.d2)}(${d.n}박·연차${tot.leave}일) · 항공 ${fmtWon(d.p)}(${d.s}석)${totTxt}`);
+      });
+    }
+    lines.push(`\n🔗 같은 조건으로 바로 보기: ${shareUrl}`);
+    const text = lines.join('\n');
+
+    openModal(`${tabName} 공유`, `
+      <div class="notice">
+        현재 필터·연차·예산 조건 그대로 열리는 공유 링크와 상위 특가 요약을 만들었습니다.
+      </div>
+      <div class="field">
+        <label>공유 메시지 미리보기</label>
+        <textarea class="input" id="ttViewShareArea" rows="8" style="padding:10px;line-height:1.5;resize:vertical;">${esc(text)}</textarea>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <button class="btn primary" id="btnCopyTtViewText" type="button">📋 요약 텍스트 복사</button>
+        <button class="btn soft" id="btnCopyTtViewLink" type="button">🔗 조건 링크 복사</button>
+      </div>
+      ${navigator.share ? `<button class="btn full" id="btnNativeTtViewShare" type="button" style="margin-top:8px;">📤 기기 공유 시트 열기</button>` : ''}
+    `);
+    $('#btnCopyTtViewText').onclick = () => copyText($('#ttViewShareArea').value, '요약 텍스트를 복사했습니다');
+    $('#btnCopyTtViewLink').onclick = () => copyText(shareUrl, '조건 공유 링크를 복사했습니다');
+    if ($('#btnNativeTtViewShare')) {
+      $('#btnNativeTtViewShare').onclick = () => navigator.share({ title: `여행 길잡이 ${tabName}`, text, url: shareUrl }).catch(() => {});
+    }
+  }
+
+  function openSharedTtangDealModal(payload) {
+    const sd = payload && payload.d;
+    if (!sd) return;
+    const live = TTANG_DEALS.find((x) => (payload.k && ttangDealKey(x) === payload.k))
+      || TTANG_DEALS.find((x) => x.dep === sd.dep && x.arr === sd.arr && x.d1 === sd.d1 && x.d2 === sd.d2 && x.air === sd.air)
+      || null;
+    const endedRow = !live && Array.isArray(TTANG_HIST.ended)
+      ? TTANG_HIST.ended.find((e) => e[11] === sd.dep && e[12] === sd.arr && e[6] === sd.d1 && e[7] === sd.d2)
+      : null;
+    const cur = live || sd;
+    const tot = calcTtangTotalBundle(cur, S.pax || 2);
+    const deepUrl = ttangDeepUrl(cur);
+
+    let statusHtml = '';
+    if (live) {
+      const pDiff = live.p - sd.p;
+      const sDiff = live.s - sd.s;
+      const diffNotes = [];
+      if (pDiff < 0) diffNotes.push(`가격 ${fmtWonDelta(pDiff)} 인하`);
+      else if (pDiff > 0) diffNotes.push(`가격 +${fmtWonDelta(pDiff)} 상승`);
+      if (sDiff < 0) diffNotes.push(`좌석 ${sd.s}→${live.s}석 감소`);
+      else if (sDiff > 0) diffNotes.push(`좌석 ${sd.s}→${live.s}석 증가`);
+      statusHtml = `
+        <div class="notice" style="border-color:rgba(16,185,129,.4);">
+          <strong>✅ 현재 판매 확인됨</strong> (${esc(TTANG_DATA.meta?.at || '최신 수집')} 기준 · <strong>${fmtWon(live.p)} / 잔여 ${live.s}석</strong>)<br>
+          ${diffNotes.length ? `공유 시점 대비 변동: <strong>${diffNotes.join(' · ')}</strong>` : '공유 시점과 가격·좌석이 동일합니다.'}
+        </div>
+      `;
+    } else if (endedRow) {
+      statusHtml = `
+        <div class="notice" style="border-color:rgba(244,63,94,.4);">
+          <strong>⛔ 마감 확인됨</strong> (${fmtKstMin(endedRow[0])} 수집에서 좌석표 제외 확인 · 마지막 ${endedRow[8]}석 / ${fmtWon(endedRow[9])})
+        </div>
+      `;
+    } else {
+      statusHtml = `
+        <div class="notice" style="border-color:rgba(245,158,11,.4);">
+          <strong>⚠️ 현재 최신 목록에 없음</strong> (공유 시점 ${esc(payload.at || '-')}: ${fmtWon(sd.p)} / ${sd.s}석 · 마감되었거나 조건이 변경되었을 수 있어 예약 페이지에서 직접 확인해 주세요.)
+        </div>
+      `;
+    }
+
+    openModal('공유받은 땡처리 특가', `
+      ${statusHtml}
+      <div class="tt-card" style="margin:10px 0;">
+        <div class="tt-top">
+          <div>
+            <div class="tt-route">${esc(cur.dep_ko)} → ${esc(cur.city)}</div>
+            <div class="tt-meta">${esc(cur.air)} · ${cur.dir ? '직항' : '경유'} · ${fmtDateShort(cur.d1)} → ${fmtDateShort(cur.d2)} (${cur.n}박 · 연차 ${tot.leave}일)</div>
+          </div>
+          <div class="tt-price">${fmtWon(cur.p)}</div>
+        </div>
+        ${tot.hasTotal ? `
+          <div class="tt-total-strip">
+            <div class="tt-total-main"><span>💰 1인 예상 총액 (${tot.pax}인)</span><strong>약 ${fmtWon(tot.totalPerPax)}</strong></div>
+            <div class="tt-total-sub">항공 ${fmtMan(cur.p)} + 숙소 ${fmtMan(tot.stayPerPax)} + 교통·식비 ${fmtMan(tot.transitPerPax + tot.foodPerPax)}(추정)</div>
+          </div>
+        ` : ''}
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        ${cur.app ? `<button class="btn primary" id="btnSharedTtPlan" type="button" style="flex:1;">✨ 자동일정 짜기</button>` : ''}
+        <a class="btn soft" href="${esc(deepUrl)}" target="_blank" rel="noopener noreferrer" style="flex:1;justify-content:center;">예약 페이지 확인 ↗</a>
+      </div>
+    `);
+    if ($('#btnSharedTtPlan') && cur.app) {
+      $('#btnSharedTtPlan').onclick = () => {
+        closeModal();
+        openAutoPlanModal('ovs', cur.app, cur.d1, Math.min(7, Math.max(1, cur.n || 3)), cur);
+      };
+    }
   }
 
   function renderTtangAgenciesCard() {
@@ -8501,7 +8962,7 @@
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
           <strong style="font-size:13.5px;">🔗 국내 주요 땡처리 · 공동구매 10곳 바로가기</strong>
         </div>
-        <div style="font-size:10.8px;color:var(--muted);margin-top:3px;line-height:1.4;">
+        <div style="font-size:11.2px;color:var(--muted);margin-top:3px;line-height:1.45;">
           모두투어·하나투어·노랑풍선 등 자체 페이지는 실시간 인증/토큰이 필요해 1탭 바로가기로 연결합니다. (땡처리닷컴 공개 피드에 주요 제휴사 특가 좌석도 함께 집계됩니다.)
         </div>
         <div class="tt-agencies">
@@ -8516,12 +8977,76 @@
     `;
   }
 
-  function renderTtangSection() {
-    const meta = TTANG_DATA.meta || {};
+  function renderRouteSparkSvg(pts) {
+    if (!Array.isArray(pts) || !pts.length) return '';
+    const W = 280;
+    const H = 44;
+    const padX = 10;
+    const padY = 8;
+    const firstP = pts[0][1];
+    const lastP = pts[pts.length - 1][1];
+    const stroke = lastP < firstP ? '#10b981' : (lastP > firstP ? '#f59e0b' : '#3b82f6');
+    if (pts.length === 1) {
+      return `
+        <svg class="tt-spark-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+          <line x1="${padX}" y1="${H / 2}" x2="${W - padX}" y2="${H / 2}" stroke="${stroke}" stroke-width="2" stroke-dasharray="4 3" opacity="0.7" />
+          <circle cx="${W - padX}" cy="${H / 2}" r="3.5" fill="${stroke}" />
+        </svg>
+      `;
+    }
+    const atMin = Number(TTANG_HIST.meta?.at) || pts[pts.length - 1][0];
+    const tMin = pts[0][0];
+    const tEnd = Math.max(atMin, pts[pts.length - 1][0], tMin + 1);
+    const prices = pts.map((p) => p[1]);
+    const pMin = Math.min(...prices);
+    const pMax = Math.max(...prices);
+    const pSpan = Math.max(pMax - pMin, 10000);
+    const xOf = (t) => padX + ((t - tMin) / (tEnd - tMin)) * (W - padX * 2);
+    const yOf = (p) => padY + (1 - (p - pMin) / pSpan) * (H - padY * 2);
+    let dPath = `M ${xOf(pts[0][0]).toFixed(1)} ${yOf(pts[0][1]).toFixed(1)}`;
+    for (let i = 1; i < pts.length; i++) {
+      const x = xOf(pts[i][0]).toFixed(1);
+      const py = yOf(pts[i - 1][1]).toFixed(1);
+      const y = yOf(pts[i][1]).toFixed(1);
+      dPath += ` L ${x} ${py} L ${x} ${y}`;
+    }
+    const lastY = yOf(lastP).toFixed(1);
+    const endX = xOf(tEnd).toFixed(1);
+    if (tEnd > pts[pts.length - 1][0]) {
+      dPath += ` L ${endX} ${lastY}`;
+    }
+    const circles = pts.map((pt, i) => `<circle cx="${xOf(pt[0]).toFixed(1)}" cy="${yOf(pt[1]).toFixed(1)}" r="${i === pts.length - 1 ? 3.6 : 2.6}" fill="${stroke}" />`).join('');
+    const endDot = tEnd > pts[pts.length - 1][0] ? `<circle cx="${endX}" cy="${lastY}" r="3.6" fill="${stroke}" opacity="0.85" />` : '';
+    return `
+      <svg class="tt-spark-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+        <path d="${dPath}" fill="none" stroke="${stroke}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+        ${circles}${endDot}
+      </svg>
+    `;
+  }
+
+  function renderTtangListPane() {
     const scope = S.ttangScope || 'real';
     const realSteals = getTtangFiltered({ scope: 'real', stealOnly: true });
     const groupSteals = getTtangFiltered({ scope: 'group', stealOnly: true });
-    const filtered = getTtangFiltered({ scope, stealOnly: S.ttangStealOnly, dep: S.ttangDep, reg: S.ttangReg, pax: S.ttangPax });
+    let filtered = getTtangFiltered({
+      scope, stealOnly: S.ttangStealOnly, dep: S.ttangDep, reg: S.ttangReg,
+      pax: S.ttangPax, route: S.ttangRouteFilter, maxLeave: S.ttangListMaxLeave,
+    });
+    const sortBy = S.ttangSort || 'price';
+    if (sortBy === 'total') {
+      filtered = filtered.slice().sort((a, b) => {
+        const ta = calcTtangTotalBundle(a, S.pax || 2).totalPerPax || 9e9;
+        const tb = calcTtangTotalBundle(b, S.pax || 2).totalPerPax || 9e9;
+        return ta - tb || a.p - b.p;
+      });
+    } else if (sortBy === 'leave') {
+      filtered = filtered.slice().sort((a, b) => {
+        const la = calcTtangTotalBundle(a, S.pax || 2).leave;
+        const lb = calcTtangTotalBundle(b, S.pax || 2).leave;
+        return la - lb || a.p - b.p;
+      });
+    }
     const shown = S.ttangShowAll ? filtered : filtered.slice(0, 15);
     window.__TTANG_SHOWN = shown;
     const regs = [
@@ -8533,75 +9058,418 @@
       { k: 'CN', l: '🇨🇳 중국' },
       { k: 'PAC', l: '🏝 괌·사이판' },
     ];
-    const activeFilterCnt = (S.ttangDep && S.ttangDep !== 'all' ? 1 : 0) + (S.ttangReg && S.ttangReg !== 'all' ? 1 : 0) + (S.ttangPax > 0 ? 1 : 0) + (!S.ttangStealOnly ? 1 : 0);
+    const activeFilterCnt = (S.ttangDep && S.ttangDep !== 'all' ? 1 : 0)
+      + (S.ttangReg && S.ttangReg !== 'all' ? 1 : 0)
+      + (S.ttangPax > 0 ? 1 : 0)
+      + (!S.ttangStealOnly ? 1 : 0)
+      + (S.ttangListMaxLeave >= 0 ? 1 : 0)
+      + (S.ttangRouteFilter ? 1 : 0);
+    const sortLbl = sortBy === 'total' ? '1인 총액순' : (sortBy === 'leave' ? '연차 최소순' : '항공 최저가순');
     return `
-      <div class="tt-hero" style="padding:11px 14px;margin-bottom:10px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;">
+        <div class="chip-strip">
+          <button class="chip ${scope === 'real' ? 'active' : ''}" data-ttscope="real" type="button" style="font-size:11.5px;padding:6px 10px;${scope === 'real' ? 'background:#f43f5e;border-color:#f43f5e;color:#fff;' : ''}">🔥 땡처리 (${realSteals.length})</button>
+          <button class="chip brand ${scope === 'group' ? 'active' : ''}" data-ttscope="group" type="button" style="font-size:11.5px;padding:6px 10px;">📦 공동구매 (${groupSteals.length})</button>
+        </div>
+        <button class="chip ${S.ttangFilterOpen || activeFilterCnt ? 'brand active' : ''}" id="btnToggleTtangFilter" type="button" style="flex:none;font-size:11.2px;padding:6px 10px;">⚙️ 필터${activeFilterCnt ? ` ${activeFilterCnt}` : ''} ${S.ttangFilterOpen ? '▲' : '▾'}</button>
+      </div>
+      ${S.ttangRouteFilter ? `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;margin-bottom:8px;border-radius:10px;background:color-mix(in srgb, var(--brand) 9%, var(--surface));border:1px solid color-mix(in srgb, var(--brand) 35%, var(--line));font-size:11.5px;">
+          <span>🧭 선택 노선: <strong>${esc(ttangRouteLabel(S.ttangRouteFilter))}</strong></span>
+          <button class="mini-btn" id="btnClearTtangRoute" type="button">노선 해제 ✕</button>
+        </div>
+      ` : ''}
+      ${S.ttangFilterOpen ? `
+        <div class="tt-filter-drawer">
+          <div class="tt-filter-row">
+            <span class="tt-filter-lbl">출발지</span>
+            <div class="chip-strip">
+              <button class="chip ${S.ttangDep === 'all' ? 'active' : ''}" data-ttdep="all" type="button" style="font-size:11px;padding:5px 9px;">전체</button>
+              <button class="chip ${S.ttangDep === 'metro' ? 'active' : ''}" data-ttdep="metro" type="button" style="font-size:11px;padding:5px 9px;">인천·김포</button>
+              <button class="chip ${S.ttangDep === 'local' ? 'active' : ''}" data-ttdep="local" type="button" style="font-size:11px;padding:5px 9px;">부산·지방</button>
+            </div>
+          </div>
+          <div class="tt-filter-row" style="align-items:flex-start;">
+            <span class="tt-filter-lbl" style="padding-top:5px;">지역</span>
+            <div style="display:flex;flex-wrap:wrap;gap:5px;flex:1;justify-content:flex-end;">
+              ${regs.map((r) => `<button class="chip brand ${S.ttangReg === r.k ? 'active' : ''}" data-ttreg="${r.k}" type="button" style="font-size:11px;padding:4px 9px;">${r.l}</button>`).join('')}
+            </div>
+          </div>
+          <div class="tt-filter-row">
+            <span class="tt-filter-lbl">연차</span>
+            <div class="chip-strip">
+              ${[{ k: -1, l: '전체' }, { k: 1, l: '0~1일' }, { k: 2, l: '2일↓' }].map((lv) => `<button class="chip ${S.ttangListMaxLeave === lv.k ? 'active' : ''}" data-ttlistlv="${lv.k}" type="button" style="font-size:11px;padding:4px 9px;">${lv.l}</button>`).join('')}
+            </div>
+          </div>
+          <div class="tt-filter-row">
+            <span class="tt-filter-lbl">좌석·가격</span>
+            <div class="chip-strip">
+              ${[{ k: 0, l: '전체' }, { k: 2, l: '2인↑' }, { k: 4, l: '4인↑' }].map((px) => `<button class="chip ${S.ttangPax === px.k ? 'active' : ''}" data-ttpax="${px.k}" type="button" style="font-size:11px;padding:4px 8px;">${px.l}</button>`).join('')}
+              <button class="chip ${S.ttangStealOnly ? 'active' : ''}" id="btnToggleTtangSteal" type="button" style="font-size:11px;padding:4px 9px;${S.ttangStealOnly ? 'background:#10b981;border-color:#10b981;color:#fff;' : ''}">${S.ttangStealOnly ? '✓ 초특가만' : '전체가'}</button>
+            </div>
+          </div>
+          <div class="tt-filter-row">
+            <span class="tt-filter-lbl">정렬</span>
+            <div class="chip-strip">
+              ${[{ k: 'price', l: '항공 최저' }, { k: 'total', l: '1인 총액순' }, { k: 'leave', l: '연차 최소' }].map((sr) => `<button class="chip brand ${sortBy === sr.k ? 'active' : ''}" data-ttsort="${sr.k}" type="button" style="font-size:11px;padding:4px 9px;">${sr.l}</button>`).join('')}
+            </div>
+          </div>
+          ${activeFilterCnt ? `<button class="mini-btn" id="btnResetTtangFilter" type="button" style="align-self:flex-end;">필터 초기화</button>` : ''}
+        </div>
+      ` : ''}
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:7px;">
+        <div style="font-size:11.5px;color:var(--muted);font-weight:700;">${sortLbl} <strong>${filtered.length}건</strong>${activeFilterCnt ? ' (필터 적용)' : ''}</div>
+        <div class="chip-strip">
+          ${[{ k: 'price', l: '항공가' }, { k: 'total', l: '총액순' }, { k: 'leave', l: '연차순' }].map((sr) => `<button class="chip ${sortBy === sr.k ? 'brand active' : ''}" data-ttsort="${sr.k}" type="button" style="font-size:10.8px;padding:3px 8px;">${sr.l}</button>`).join('')}
+        </div>
+      </div>
+      ${shown.length ? `
+        <div class="item-list">
+          ${shown.map((d, idx) => renderTtangDealCard(d, false, idx, { pax: S.pax || 2 })).join('')}
+        </div>
+        ${filtered.length > shown.length ? `<button class="btn full" id="btnTtangMore" type="button" style="margin-top:10px;">더보기 (${filtered.length - shown.length}건 남음)</button>` : ''}
+      ` : `
+        <div class="empty-state" style="padding:24px 14px;">
+          <div style="font-size:26px;">🪑</div>
+          <h4>조건에 맞는 특가 좌석이 없습니다</h4>
+          <p style="font-size:12px;">${scope === 'real' ? '‘공동구매’로 전환하거나 ' : ''}필터에서 출발지·지역·연차 조건을 넓혀 보세요.</p>
+        </div>
+      `}
+    `;
+  }
+
+  function renderTtangMatchPane() {
+    const pax = S.ttangMatchPax || 2;
+    const scope = S.ttangMatchScope || 'group';
+    const maxLv = S.ttangMaxLeave;
+    const maxBg = Number(S.ttangMaxBudget) || 0;
+    const sortBy = S.ttangMatchSort || 'total';
+    const pool = getTtangFiltered({ scope, stealOnly: false, dep: S.ttangDep, pax, maxLeave: maxLv });
+
+    const enriched = pool.map((d) => ({ d, tot: calcTtangTotalBundle(d, pax) }));
+    const appMatched = enriched
+      .filter(({ tot }) => tot.hasTotal && (!maxBg || tot.totalPerPax <= maxBg))
+      .sort((a, b) => {
+        if (sortBy === 'eff') return (b.tot.eff - a.tot.eff) || (a.tot.leave - b.tot.leave) || (a.tot.totalPerPax - b.tot.totalPerPax);
+        if (sortBy === 'price') return (a.d.p - b.d.p) || (a.tot.totalPerPax - b.tot.totalPerPax);
+        return (a.tot.totalPerPax - b.tot.totalPerPax) || (a.tot.leave - b.tot.leave);
+      });
+    const bonusMatched = enriched
+      .filter(({ tot }) => !tot.hasTotal)
+      .sort((a, b) => (a.tot.leave - b.tot.leave) || (a.d.p - b.d.p));
+
+    const shownApp = S.ttangShowAll ? appMatched : appMatched.slice(0, 15);
+    const shownBonus = S.ttangMatchShowBonus ? bonusMatched.slice(0, 20) : [];
+    window.__TTANG_SHOWN = [...shownApp.map((x) => x.d), ...shownBonus.map((x) => x.d)];
+
+    const bestTotal = appMatched.length ? appMatched[0].tot.totalPerPax : 0;
+    return `
+      <div class="tt-match-ctrl">
+        <div class="tt-ctrl-row">
+          <span class="tt-ctrl-lbl">최대 연차</span>
+          <div class="tt-ctrl-chips">
+            ${[{ k: 0, l: '0일(주말·연휴)' }, { k: 1, l: '1일↓' }, { k: 2, l: '2일↓' }, { k: 3, l: '3일↓' }, { k: -1, l: '무관' }].map((o) => `
+              <button class="chip brand ${maxLv === o.k ? 'active' : ''}" data-ttmaxlv="${o.k}" type="button">${o.l}</button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="tt-ctrl-row">
+          <span class="tt-ctrl-lbl">1인 총액</span>
+          <div class="tt-ctrl-chips">
+            ${[{ k: 0, l: '전체' }, { k: 600000, l: '60만↓' }, { k: 800000, l: '80만↓' }, { k: 1000000, l: '100만↓' }, { k: 1300000, l: '130만↓' }].map((o) => `
+              <button class="chip brand ${maxBg === o.k ? 'active' : ''}" data-ttmaxbg="${o.k}" type="button">${o.l}</button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="tt-ctrl-row">
+          <span class="tt-ctrl-lbl">출발·인원</span>
+          <div class="tt-ctrl-chips">
+            ${[{ k: 'all', l: '전 공항' }, { k: 'metro', l: '인천·김포' }, { k: 'local', l: '부산·지방' }].map((o) => `
+              <button class="chip ${S.ttangDep === o.k ? 'active' : ''}" data-ttdep="${o.k}" type="button">${o.l}</button>
+            `).join('')}
+            ${[1, 2, 3, 4].map((p) => `
+              <button class="chip ${pax === p ? 'active' : ''}" data-ttmpax="${p}" type="button">${p}인</button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="tt-ctrl-row">
+          <span class="tt-ctrl-lbl">범위·정렬</span>
+          <div class="tt-ctrl-chips">
+            <button class="chip ${scope === 'real' ? 'active' : ''}" data-ttmscope="real" type="button" style="${scope === 'real' ? 'background:#f43f5e;border-color:#f43f5e;color:#fff;' : ''}">D-21 땡처리</button>
+            <button class="chip ${scope === 'group' ? 'active' : ''}" data-ttmscope="group" type="button">D-90 전체</button>
+            ${[{ k: 'total', l: '총액 최저' }, { k: 'eff', l: '연차 효율' }, { k: 'price', l: '항공 최저' }].map((o) => `
+              <button class="chip brand ${sortBy === o.k ? 'active' : ''}" data-ttmsort="${o.k}" type="button">${o.l}</button>
+            `).join('')}
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+        <div style="font-size:11.8px;color:var(--muted);font-weight:700;">
+          총액 계산 매칭 <strong style="color:var(--ink);">${appMatched.length}건</strong>${bestTotal ? ` · 최저 약 <strong style="color:var(--brand);">${fmtWon(bestTotal)}</strong>/인` : ''}
+        </div>
+        <button class="mini-btn" id="btnShareTtangMatch" type="button">🔗 이 조건 공유</button>
+      </div>
+
+      ${shownApp.length ? `
+        <div class="item-list">
+          ${shownApp.map((x, idx) => renderTtangDealCard(x.d, false, idx, { pax, matchMode: true })).join('')}
+        </div>
+        ${appMatched.length > shownApp.length ? `<button class="btn full" id="btnTtangMore" type="button" style="margin-top:10px;">더보기 (${appMatched.length - shownApp.length}건 남음)</button>` : ''}
+      ` : `
+        <div class="empty-state" style="padding:22px 14px;">
+          <div style="font-size:26px;">🎯</div>
+          <h4>조건에 맞는 총액 계산 노선이 없습니다</h4>
+          <p style="font-size:12px;">연차 한도나 1인 총액 예산을 넓히거나, 범위를 ‘D-90 전체’로 바꿔 보세요.</p>
+        </div>
+      `}
+
+      ${bonusMatched.length ? `
+        <div style="margin-top:14px;">
+          <button class="btn full" id="btnToggleMatchBonus" type="button" style="justify-content:space-between;padding:0 14px;">
+            <span>✈️ 보너스 노선 ${bonusMatched.length}건 (연차 일치 · 숙소/식비 미수집)</span>
+            <span>${S.ttangMatchShowBonus ? '▲ 접기' : '▼ 보기'}</span>
+          </button>
+          ${S.ttangMatchShowBonus ? `
+            <div class="item-list" style="margin-top:8px;">
+              ${shownBonus.map((x, idx) => renderTtangDealCard(x.d, false, shownApp.length + idx, { pax, matchMode: true })).join('')}
+            </div>
+          ` : ''}
+        </div>
+      ` : ''}
+
+      <div style="font-size:11px;color:var(--muted);margin-top:10px;line-height:1.45;">
+        ※ 항공권은 수집 시점 잔여석 확정가, 숙소는 동일일·표본 시세(2인 1실 분할 기준), 교통·식비는 1인 평균 추정치입니다. 숙소 시세가 미수집된 보너스 노선은 총액을 임의 추정하지 않고 별도 구분합니다.
+      </div>
+    `;
+  }
+
+  function renderTtangTrackPane() {
+    const hmeta = TTANG_HIST.meta || {};
+    const liveWithHist = TTANG_DEALS
+      .map((d) => ({ d: { ...d, _dd: getTtangLiveDd(d.d1) }, hist: getTtangDealHist(d) }))
+      .filter(({ d, hist }) => d._dd >= 0 && hist);
+    const priceDropDeals = liveWithHist
+      .filter(({ hist }) => hist.isPriceDrop)
+      .sort((a, b) => (b.hist.priceDropAmt - a.hist.priceDropAmt) || (a.d.p - b.d.p));
+    const seatDropDeals = liveWithHist
+      .filter(({ hist }) => hist.isSeatDrop)
+      .sort((a, b) => (a.d.s - b.d.s) || (a.hist.seatDelta - b.hist.seatDelta));
+    const newDeals = liveWithHist
+      .filter(({ hist }) => hist.isNew24h)
+      .sort((a, b) => (b.hist.firstMin - a.hist.firstMin) || (a.d.p - b.d.p));
+    const allChangedDeals = liveWithHist
+      .filter(({ hist }) => hist.hasChanges || hist.isNew24h)
+      .sort((a, b) => {
+        const score = (x) => (x.hist.isPriceDrop ? 40 : 0) + (x.hist.isSeatDrop ? 25 : 0) + (x.hist.isNew24h ? 10 : 0) + (x.hist.hasChanges ? 5 : 0);
+        return (score(b) - score(a)) || (b.hist.lastPt[0] - a.hist.lastPt[0]) || (a.d.p - b.d.p);
+      });
+    const endedList = Array.isArray(TTANG_HIST.ended) ? TTANG_HIST.ended : [];
+    const routeEntries = Object.entries(TTANG_HIST.routes || {}).map(([rk, pts]) => {
+      const firstP = pts[0] ? pts[0][1] : 0;
+      const lastP = pts[pts.length - 1] ? pts[pts.length - 1][1] : 0;
+      const diff = lastP - firstP;
+      const liveCnt = TTANG_DEALS.filter((x) => `${x.dep}|${x.arr}` === rk && getTtangLiveDd(x.d1) >= 0).length;
+      return { rk, pts, firstP, lastP, diff, liveCnt };
+    }).sort((a, b) => {
+      const chgA = a.diff < 0 ? 0 : (a.pts.length > 1 ? 1 : 2);
+      const chgB = b.diff < 0 ? 0 : (b.pts.length > 1 ? 1 : 2);
+      return (chgA - chgB) || (a.diff - b.diff) || (a.lastP - b.lastP);
+    });
+
+    const f = S.ttangTrackFilter || 'all';
+    const filters = [
+      { k: 'all', l: `전체 변동 (${allChangedDeals.length})` },
+      { k: 'price_dn', l: `📉 가격 인하 (${priceDropDeals.length})` },
+      { k: 'seat_dn', l: `🔻 좌석 감소 (${seatDropDeals.length})` },
+      { k: 'new', l: `🆕 신규 (${newDeals.length})` },
+      { k: 'ended', l: `⛔ 마감 (${endedList.length})` },
+      { k: 'routes', l: `📊 노선 최저가 (${routeEntries.length})` },
+    ];
+
+    let bodyHtml = '';
+    if (f === 'routes') {
+      window.__TTANG_SHOWN = [];
+      bodyHtml = routeEntries.length ? `
+        <div class="item-list">
+          ${routeEntries.map((r) => {
+            const diffBadge = r.diff < 0
+              ? `<span class="tt-chg down">📉 -${fmtWonDelta(r.diff)}</span>`
+              : (r.diff > 0 ? `<span class="tt-chg up">📈 +${fmtWonDelta(r.diff)}</span>` : `<span class="badge" style="font-size:10.5px;">변동 없음</span>`);
+            return `
+              <div class="tt-route-card">
+                <div class="tt-route-top">
+                  <div>
+                    <strong style="font-size:13.8px;">${esc(ttangRouteLabel(r.rk))}</strong>
+                    <div style="font-size:11px;color:var(--muted);margin-top:2px;">
+                      시작 ${fmtWon(r.firstP)} (${fmtKstMin(r.pts[0][0])}) → 최근 <strong>${fmtWon(r.lastP)}</strong>
+                    </div>
+                  </div>
+                  <div style="text-align:right;">
+                    <div style="font-size:15.5px;font-weight:900;color:${r.diff < 0 ? 'var(--good)' : 'var(--ink)'};">${fmtWon(r.lastP)}</div>
+                    <div style="margin-top:2px;">${diffBadge}</div>
+                  </div>
+                </div>
+                ${renderRouteSparkSvg(r.pts)}
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--muted);">
+                  <span>관측 ${r.pts.length}회 변동 · 현재 활성 ${r.liveCnt}건</span>
+                  ${r.liveCnt > 0 ? `<button class="mini-btn" data-tt-jump-route="${esc(r.rk)}" type="button">이 노선 특가 보기 →</button>` : ''}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      ` : `<div class="notice">노선별 최저가 추적 데이터가 아직 없습니다.</div>`;
+    } else if (f === 'ended') {
+      window.__TTANG_SHOWN = [];
+      bodyHtml = endedList.length ? `
+        <div class="item-list">
+          ${endedList.map((e) => `
+            <div class="tt-ended-card">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                <div>
+                  <strong style="font-size:13.5px;">${esc(e[3])} → ${esc(e[4])}</strong>
+                  <div style="font-size:11.2px;color:var(--muted);margin-top:2px;">${esc(e[5])} · ${fmtDateShort(e[6])} → ${fmtDateShort(e[7])}</div>
+                </div>
+                <span class="badge bad" style="font-size:10.5px;">⛔ 마감 확인</span>
+              </div>
+              <div style="font-size:11.2px;color:var(--ink-2);">
+                마지막 확인: <strong>${e[8]}석 · ${fmtWon(e[9])}</strong> (${fmtKstMin(e[1])}) → 마감 확인 ${fmtKstMin(e[0])}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      ` : `
+        <div class="empty-state" style="padding:22px 14px;">
+          <div style="font-size:26px;">📋</div>
+          <h4>최근 72시간 내 확정 마감 기록이 없습니다</h4>
+          <p style="font-size:12px;line-height:1.5;">
+            ${Number(hmeta.full_from) > 0
+              ? '동일 상세 좌석표 재관측(30시간 이내)에서 사라진 건만 마감으로 정확히 기록합니다.'
+              : '동일 상세 좌석표 기반 마감 추적은 다음 정기 수집(하루 4회)부터 기록됩니다. 가격·좌석 변동과 노선 최저가 추이는 위 탭에서 바로 확인할 수 있습니다.'}
+          </p>
+        </div>
+      `;
+    } else {
+      const list = f === 'price_dn' ? priceDropDeals : (f === 'seat_dn' ? seatDropDeals : (f === 'new' ? newDeals : allChangedDeals));
+      const shown = S.ttangShowAll ? list : list.slice(0, 15);
+      window.__TTANG_SHOWN = shown.map((x) => x.d);
+      bodyHtml = shown.length ? `
+        <div class="item-list">
+          ${shown.map((x, idx) => renderTtangDealCard(x.d, false, idx, { pax: S.pax || 2, showTimeline: true })).join('')}
+        </div>
+        ${list.length > shown.length ? `<button class="btn full" id="btnTtangMore" type="button" style="margin-top:10px;">더보기 (${list.length - shown.length}건 남음)</button>` : ''}
+      ` : `
+        <div class="empty-state" style="padding:22px 14px;">
+          <div style="font-size:26px;">📈</div>
+          <h4>해당 조건의 최근 변동 건이 없습니다</h4>
+          <p style="font-size:12px;">‘전체 변동’ 또는 ‘📊 노선 최저가’에서 누적 추이를 확인해 보세요.</p>
+        </div>
+      `;
+    }
+
+    const logRows = Array.isArray(TTANG_HIST.log) ? TTANG_HIST.log.slice(-10).reverse() : [];
+    return `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+        <div style="font-size:11.5px;color:var(--muted);font-weight:700;">
+          추적 기간 ${fmtKstMin(hmeta.since)} ~ ${fmtKstMin(hmeta.at)} · 누적 <strong>${hmeta.runs || 0}회</strong> 수집
+        </div>
+        <button class="mini-btn" id="btnShareTtangTrack" type="button">🔗 추적 공유</button>
+      </div>
+      <div class="tt-kpi-grid">
+        <button class="tt-kpi ${f === 'price_dn' ? 'active' : ''}" data-tttrk="price_dn" type="button">
+          <div class="tt-kpi-num good">${priceDropDeals.length}</div>
+          <div class="tt-kpi-lbl">📉 가격 인하</div>
+        </button>
+        <button class="tt-kpi ${f === 'seat_dn' ? 'active' : ''}" data-tttrk="seat_dn" type="button">
+          <div class="tt-kpi-num bad">${seatDropDeals.length}</div>
+          <div class="tt-kpi-lbl">🔻 좌석 감소</div>
+        </button>
+        <button class="tt-kpi ${f === 'new' ? 'active' : ''}" data-tttrk="new" type="button">
+          <div class="tt-kpi-num brand">${newDeals.length}</div>
+          <div class="tt-kpi-lbl">🆕 신규 24h</div>
+        </button>
+        <button class="tt-kpi ${f === 'ended' ? 'active' : ''}" data-tttrk="ended" type="button">
+          <div class="tt-kpi-num">${endedList.length}</div>
+          <div class="tt-kpi-lbl">⛔ 마감 72h</div>
+        </button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px;">
+        ${filters.map((fl) => `<button class="chip ${f === fl.k ? 'brand active' : ''}" data-tttrk="${fl.k}" type="button" style="font-size:11px;padding:5px 9px;white-space:nowrap;">${fl.l}</button>`).join('')}
+      </div>
+      ${bodyHtml}
+      ${logRows.length ? `
+        <details class="tt-log-details">
+          <summary>🕒 최근 수집 이력 (${logRows.length}회) 보기</summary>
+          <table class="tt-log-tbl">
+            <thead>
+              <tr><th>수집 시각(KST)</th><th>좌석표</th><th>신규</th><th>좌석↓</th><th>가격↓</th><th>마감</th></tr>
+            </thead>
+            <tbody>
+              ${logRows.map((r) => `
+                <tr>
+                  <td>${fmtKstMin(r[0])}${r[1] ? '' : ' *'}</td>
+                  <td>${r[2]}</td>
+                  <td>${r[3]}</td>
+                  <td>${r[4]}</td>
+                  <td>${r[5]}</td>
+                  <td>${r[7]}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+          <div style="font-size:10.5px;color:var(--muted);margin-top:6px;">※ ‘*’ 표시는 과거 스냅샷 재생분(마감 미집계)이며, 이후 정기 수집부터 전체 좌석표 기준 마감까지 자동 기록됩니다.</div>
+        </details>
+      ` : ''}
+    `;
+  }
+
+  function renderTtangSection() {
+    _ttTotalCache.clear();
+    const meta = TTANG_DATA.meta || {};
+    const tab = ['list', 'match', 'track'].includes(S.ttangTab) ? S.ttangTab : 'list';
+    const trackCnt = TTANG_DEALS.reduce((acc, d) => {
+      if (getTtangLiveDd(d.d1) < 0) return acc;
+      const h = getTtangDealHist(d);
+      return acc + (h && (h.hasChanges || h.isNew24h) ? 1 : 0);
+    }, 0);
+    const paneHtml = !TTANG_DEALS.length ? `
+      <div class="empty-state" style="padding:22px 14px;">
+        <div style="font-size:28px;">⚡</div>
+        <h4>실시간 땡처리 좌석 수집 대기 중</h4>
+        <p style="font-size:12px;">자동 갱신 스케줄(하루 4회)이 완료되면 잔여석 1석↑ 초특가 왕복 항공권이 여기에 자동으로 채워집니다. 지금 바로 아래 주요 여행사 10곳에서 확인하세요.</p>
+      </div>
+    ` : (tab === 'match' ? renderTtangMatchPane() : (tab === 'track' ? renderTtangTrackPane() : renderTtangListPane()));
+
+    return `
+      <div class="tt-hero" style="padding:12px 14px;margin-bottom:10px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
           <div style="min-width:0;">
             <div style="font-size:15.5px;font-weight:900;">🔥 나는 땡처리가...좋다...</div>
-            <div style="font-size:11px;opacity:.92;margin-top:2px;">잔여석 1석↑ 확정 특가 · 1인 왕복 (유류·세금 포함) · 하루 4회 갱신</div>
+            <div style="font-size:11.2px;opacity:.92;margin-top:2px;">잔여석 1석↑ 확정 특가 · 연차·총액 매칭 · 좌석·가격 추적</div>
           </div>
-          ${meta.at ? `<span style="flex:none;font-size:10px;font-weight:800;padding:3px 7px;border-radius:999px;background:rgba(255,255,255,.22);white-space:nowrap;">${esc(meta.at.slice(5, 16))}</span>` : ''}
+          <div class="tt-hero-actions">
+            ${meta.at ? `<span style="font-size:10.5px;font-weight:800;padding:4px 8px;border-radius:999px;background:rgba(255,255,255,.22);white-space:nowrap;">${esc(meta.at.slice(5, 16))}</span>` : ''}
+            <button class="tt-share-pill" id="btnShareTtangView" type="button" title="현재 화면 조건·목록 공유">🔗 공유</button>
+          </div>
         </div>
       </div>
 
       ${TTANG_DEALS.length ? `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;">
-          <div class="chip-strip">
-            <button class="chip ${scope === 'real' ? 'active' : ''}" data-ttscope="real" type="button" style="font-size:11px;padding:5px 10px;${scope === 'real' ? 'background:#f43f5e;border-color:#f43f5e;color:#fff;' : ''}">🔥 땡처리 (${realSteals.length})</button>
-            <button class="chip brand ${scope === 'group' ? 'active' : ''}" data-ttscope="group" type="button" style="font-size:11px;padding:5px 10px;">📦 공동구매 (${groupSteals.length})</button>
-          </div>
-          <button class="chip ${S.ttangFilterOpen || activeFilterCnt ? 'brand active' : ''}" id="btnToggleTtangFilter" type="button" style="flex:none;font-size:10.8px;padding:5px 9px;">⚙️ 필터${activeFilterCnt ? ` ${activeFilterCnt}` : ''} ${S.ttangFilterOpen ? '▲' : '▾'}</button>
+        <div class="tt-subtabs" role="tablist" aria-label="항공·땡처리 세부 메뉴">
+          <button class="tt-subtab ${tab === 'list' ? 'active' : ''}" data-tttab="list" role="tab" aria-selected="${tab === 'list'}" type="button">🔥 특가 목록</button>
+          <button class="tt-subtab ${tab === 'match' ? 'active' : ''}" data-tttab="match" role="tab" aria-selected="${tab === 'match'}" type="button">🎯 연차·총액</button>
+          <button class="tt-subtab ${tab === 'track' ? 'active' : ''}" data-tttab="track" role="tab" aria-selected="${tab === 'track'}" type="button">📈 좌석·가격${trackCnt ? `<span class="tt-cnt">${trackCnt}</span>` : ''}</button>
         </div>
-        ${S.ttangFilterOpen ? `
-          <div class="tt-filter-drawer">
-            <div class="tt-filter-row">
-              <span class="tt-filter-lbl">출발지</span>
-              <div class="chip-strip">
-                <button class="chip ${S.ttangDep === 'all' ? 'active' : ''}" data-ttdep="all" type="button" style="font-size:10.5px;padding:4px 8px;">전체</button>
-                <button class="chip ${S.ttangDep === 'metro' ? 'active' : ''}" data-ttdep="metro" type="button" style="font-size:10.5px;padding:4px 8px;">인천·김포</button>
-                <button class="chip ${S.ttangDep === 'local' ? 'active' : ''}" data-ttdep="local" type="button" style="font-size:10.5px;padding:4px 8px;">부산·지방</button>
-              </div>
-            </div>
-            <div class="tt-filter-row" style="align-items:flex-start;">
-              <span class="tt-filter-lbl" style="padding-top:4px;">지역</span>
-              <div style="display:flex;flex-wrap:wrap;gap:5px;flex:1;justify-content:flex-end;">
-                ${regs.map((r) => `<button class="chip brand ${S.ttangReg === r.k ? 'active' : ''}" data-ttreg="${r.k}" type="button" style="font-size:10.5px;padding:3px 8px;">${r.l}</button>`).join('')}
-              </div>
-            </div>
-            <div class="tt-filter-row">
-              <span class="tt-filter-lbl">좌석·가격</span>
-              <div class="chip-strip">
-                ${[{ k: 0, l: '전체' }, { k: 2, l: '2인↑' }, { k: 4, l: '4인↑' }].map((px) => `<button class="chip ${S.ttangPax === px.k ? 'active' : ''}" data-ttpax="${px.k}" type="button" style="font-size:10px;padding:3px 7px;">${px.l}</button>`).join('')}
-                <button class="chip ${S.ttangStealOnly ? 'active' : ''}" id="btnToggleTtangSteal" type="button" style="font-size:10px;padding:3px 8px;${S.ttangStealOnly ? 'background:#10b981;border-color:#10b981;color:#fff;' : ''}">${S.ttangStealOnly ? '✓ 초특가만' : '전체가'}</button>
-              </div>
-            </div>
-            ${activeFilterCnt ? `<button class="mini-btn" id="btnResetTtangFilter" type="button" style="align-self:flex-end;">필터 초기화</button>` : ''}
-          </div>
-        ` : ''}
-        <div style="font-size:10.8px;color:var(--muted);font-weight:700;margin-bottom:7px;">최저가순 <strong>${filtered.length}건</strong>${activeFilterCnt ? ' (필터 적용됨)' : ''}</div>
-        ${shown.length ? `
-          <div class="item-list">
-            ${shown.map((d, idx) => renderTtangDealCard(d, false, idx)).join('')}
-          </div>
-          ${filtered.length > shown.length ? `<button class="btn full" id="btnTtangMore" type="button" style="margin-top:10px;">더보기 (${filtered.length - shown.length}건 남음)</button>` : ''}
-        ` : `
-          <div class="empty-state" style="padding:24px 14px;">
-            <div style="font-size:26px;">🪑</div>
-            <h4>조건에 맞는 특가 좌석이 없습니다</h4>
-            <p style="font-size:12px;">${scope === 'real' ? '‘공동구매’로 전환하거나 ' : ''}필터에서 출발지·지역 조건을 넓혀 보세요.</p>
-          </div>
-        `}
-        <div style="font-size:10.2px;color:var(--muted);margin-top:10px;line-height:1.45;">
-          ※ 땡처리닷컴 특가 기준(하루 4회 갱신)이며, 갱신 사이 소진될 수 있습니다. 공용 Wi-Fi에서 연결이 지연되면 모바일 데이터로 접속하거나 옆 여행사 버튼을 이용해 주세요.
+      ` : ''}
+
+      ${paneHtml}
+
+      ${TTANG_DEALS.length && tab === 'list' ? `
+        <div style="font-size:11px;color:var(--muted);margin-top:10px;line-height:1.45;">
+          ※ 땡처리닷컴 특가 기준(하루 4회 갱신)이며, 갱신 사이 소진될 수 있습니다. 공용 Wi-Fi에서 연결이 지연되면 모바일 데이터로 접속하거나 아래 여행사 버튼을 이용해 주세요.
         </div>
-      ` : `
-        <div class="empty-state" style="padding:22px 14px;">
-          <div style="font-size:28px;">⚡</div>
-          <h4>실시간 땡처리 좌석 수집 대기 중</h4>
-          <p style="font-size:12px;">자동 갱신 스케줄(하루 4회)이 완료되면 잔여석 1석↑ 초특가 왕복 항공권이 여기에 자동으로 채워집니다. 지금 바로 아래 주요 여행사 10곳에서 확인하세요.</p>
-        </div>
-      `}
+      ` : ''}
       ${renderTtangAgenciesCard()}
     `;
   }
@@ -9671,7 +10539,7 @@
       </div>
       <div class="card" style="display:flex;flex-direction:column;gap:8px;font-size:12px;line-height:1.5;color:var(--ink-2);">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v7.9</span></div>
+          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v8.0</span></div>
           <button class="mini-btn" id="btnForceReload" type="button">🔄 최신 버전 새로고침</button>
         </div>
         <div style="font-size:11.3px;color:var(--muted);">
@@ -9696,7 +10564,7 @@
             <div style="margin-top:8px;color:var(--muted);">
               • 배치: ${esc(sm.schedule || '매일 07:13 KST 자동 (일 최대 7회)')}<br>
               • 6개월 항공: ${esc((sm.months || []).join(', ') || '-')} (${Number(sm.window_count) || 0}구간 · ${Number(sm.fare_count) || 0}건)<br>
-              • 과거 시드: ${esc(D.meta?.at || '-')} / 땡처리: ${esc(TTANG_DATA.meta?.at || '-')}<br>
+              • 과거 시드: ${esc(D.meta?.at || '-')} / 땡처리: ${esc(TTANG_DATA.meta?.at || '-')} (추적 ${TTANG_HIST.meta?.runs || 0}회)<br>
               • 여기어때: ${Number(YEOGI_LIVE.meta?.verified_count || 0)}곳 (${esc(YEOGI_LIVE.meta?.collected_at || '-')})<br>
               • 해외 숙소: ${esc(OVS_HOTELS_META.collected_at || '-')} (사전 표본 ${Object.keys(OVS_HOTELS_SAMPLES || {}).length}구간) / 국내 숙소: ${esc(DOM_LIVE.meta?.collected_at || '-')}
             </div>
@@ -11911,6 +12779,13 @@
     body.querySelectorAll('[data-tt-pick]').forEach((btn) => {
       btn.onclick = (e) => { e.stopPropagation(); launchDetailTtang(Number(btn.dataset.ttPick)); };
     });
+    body.querySelectorAll('[data-tt-share]').forEach((btn) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const d = (window.__TTANG_DETAIL || [])[Number(btn.dataset.ttShare)];
+        if (d) openTtangDealShareModal(d);
+      };
+    });
     body.querySelectorAll('[data-tt-card]').forEach((card) => {
       card.onclick = (e) => { if (!e.target.closest('a, button')) launchDetailTtang(Number(card.dataset.ttCard)); };
     });
@@ -12366,10 +13241,22 @@
         }
       };
     }
+    main.querySelectorAll('[data-tttab]').forEach((b) => {
+      b.onclick = () => {
+        S.ttangTab = b.dataset.tttab;
+        S.ttangShowAll = false;
+        persist();
+        renderMain();
+      };
+    });
+    if ($('#btnShareTtangView')) $('#btnShareTtangView').onclick = () => openTtangViewShareModal();
+    if ($('#btnShareTtangMatch')) $('#btnShareTtangMatch').onclick = () => openTtangViewShareModal();
+    if ($('#btnShareTtangTrack')) $('#btnShareTtangTrack').onclick = () => openTtangViewShareModal();
     const togTtF = $('#btnToggleTtangFilter');
     if (togTtF) togTtF.onclick = () => { S.ttangFilterOpen = !S.ttangFilterOpen; renderMain(); };
     const rstTtF = $('#btnResetTtangFilter');
-    if (rstTtF) rstTtF.onclick = () => { S.ttangDep = 'all'; S.ttangReg = 'all'; S.ttangPax = 0; S.ttangStealOnly = true; renderMain(); };
+    if (rstTtF) rstTtF.onclick = () => { S.ttangDep = 'all'; S.ttangReg = 'all'; S.ttangPax = 0; S.ttangStealOnly = true; S.ttangListMaxLeave = -1; S.ttangRouteFilter = ''; renderMain(); };
+    if ($('#btnClearTtangRoute')) $('#btnClearTtangRoute').onclick = () => { S.ttangRouteFilter = ''; S.ttangShowAll = false; renderMain(); };
     main.querySelectorAll('[data-ttscope]').forEach((b) => {
       b.onclick = () => { S.ttangScope = b.dataset.ttscope; S.ttangShowAll = false; renderMain(); };
     });
@@ -12384,6 +13271,49 @@
     main.querySelectorAll('[data-ttpax]').forEach((b) => {
       b.onclick = () => { S.ttangPax = Number(b.dataset.ttpax) || 0; S.ttangShowAll = false; renderMain(); };
     });
+    main.querySelectorAll('[data-ttlistlv]').forEach((b) => {
+      b.onclick = () => { S.ttangListMaxLeave = Number(b.dataset.ttlistlv); S.ttangShowAll = false; renderMain(); };
+    });
+    main.querySelectorAll('[data-ttsort]').forEach((b) => {
+      b.onclick = () => { S.ttangSort = b.dataset.ttsort; S.ttangShowAll = false; persist(); renderMain(); };
+    });
+    main.querySelectorAll('[data-ttmaxlv]').forEach((b) => {
+      b.onclick = () => { S.ttangMaxLeave = Number(b.dataset.ttmaxlv); S.ttangShowAll = false; persist(); renderMain(); };
+    });
+    main.querySelectorAll('[data-ttmaxbg]').forEach((b) => {
+      b.onclick = () => { S.ttangMaxBudget = Number(b.dataset.ttmaxbg) || 0; S.ttangShowAll = false; persist(); renderMain(); };
+    });
+    main.querySelectorAll('[data-ttmscope]').forEach((b) => {
+      b.onclick = () => { S.ttangMatchScope = b.dataset.ttmscope; S.ttangShowAll = false; persist(); renderMain(); };
+    });
+    main.querySelectorAll('[data-ttmpax]').forEach((b) => {
+      b.onclick = () => { S.ttangMatchPax = Number(b.dataset.ttmpax) || 2; S.ttangShowAll = false; persist(); renderMain(); };
+    });
+    main.querySelectorAll('[data-ttmsort]').forEach((b) => {
+      b.onclick = () => { S.ttangMatchSort = b.dataset.ttmsort; S.ttangShowAll = false; persist(); renderMain(); };
+    });
+    if ($('#btnToggleMatchBonus')) {
+      $('#btnToggleMatchBonus').onclick = () => { S.ttangMatchShowBonus = !S.ttangMatchShowBonus; renderMain(); };
+    }
+    main.querySelectorAll('[data-tttrk]').forEach((b) => {
+      b.onclick = () => { S.ttangTrackFilter = b.dataset.tttrk; S.ttangShowAll = false; renderMain(); };
+    });
+    main.querySelectorAll('[data-tt-jump-route]').forEach((b) => {
+      b.onclick = () => {
+        S.ttangTab = 'list';
+        S.ttangScope = 'group';
+        S.ttangStealOnly = false;
+        S.ttangDep = 'all';
+        S.ttangReg = 'all';
+        S.ttangPax = 0;
+        S.ttangListMaxLeave = -1;
+        S.ttangRouteFilter = b.dataset.ttJumpRoute || '';
+        S.ttangShowAll = false;
+        persist();
+        renderMain();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      };
+    });
     const ttMore = $('#btnTtangMore');
     if (ttMore) ttMore.onclick = () => { S.ttangShowAll = true; renderMain(); };
     const launchMainTtang = (idx) => {
@@ -12393,6 +13323,13 @@
     };
     main.querySelectorAll('[data-tt-pick]').forEach((b) => {
       b.onclick = (e) => { e.stopPropagation(); launchMainTtang(Number(b.dataset.ttPick)); };
+    });
+    main.querySelectorAll('[data-tt-share]').forEach((b) => {
+      b.onclick = (e) => {
+        e.stopPropagation();
+        const d = (window.__TTANG_SHOWN || [])[Number(b.dataset.ttShare)];
+        if (d) openTtangDealShareModal(d);
+      };
     });
     main.querySelectorAll('[data-tt-card]').forEach((card) => {
       card.onclick = (e) => { if (!e.target.closest('a, button')) launchMainTtang(Number(card.dataset.ttCard)); };
@@ -20561,7 +21498,7 @@
   renderFxTicker();
   renderAll();
   fetchLiveFx();
-  if (!(location.hash || '').startsWith('#share=') && !(location.hash || '').startsWith('#match=')) {
+  if (!(location.hash || '').startsWith('#share=') && !(location.hash || '').startsWith('#match=') && !(location.hash || '').startsWith('#ttang=')) {
     try {
       if (sessionStorage.getItem('tg_ob_done') !== '1') openOnboard('gate');
     } catch (_) { openOnboard('gate'); }

@@ -81,6 +81,8 @@ def build():
     travel_extras = json.loads(extras_path.read_text(encoding="utf-8")) if extras_path.exists() else {}
     ttang_path = DATA_DIR / "ttang_flights_live.json"
     ttang_flights = json.loads(ttang_path.read_text(encoding="utf-8")) if ttang_path.exists() else {"meta": {}, "deals": []}
+    ttang_hist_path = DATA_DIR / "ttang_history.json"
+    ttang_history = json.loads(ttang_hist_path.read_text(encoding="utf-8")) if ttang_hist_path.exists() else {"meta": {}, "k": {}, "ended": [], "routes": {}, "log": []}
     serp_path = DATA_DIR / "serpapi_snapshot.json"
     serp_snap = json.loads(serp_path.read_text(encoding="utf-8")) if serp_path.exists() else {"meta": {}, "flights": {}, "hotels": {}, "places": {}, "events": {}, "explore": None}
     yeogi_path = DATA_DIR / "yeogi_live.json"
@@ -100,6 +102,7 @@ def build():
     seed["dom_hotels_live"] = dom_hotels
     seed["travel_extras"] = travel_extras
     seed["ttang_flights"] = ttang_flights
+    seed["ttang_history"] = ttang_history
     seed["dom_curated"] = dom_curated
     seed["dom_seasons"] = dom_seasons
     seed["dom_spots"] = dom_spots.get("cities", {})
