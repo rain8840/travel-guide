@@ -182,6 +182,7 @@ function sanitizePlanPoll(pp) {
       tip: cleanStr(o?.tip || '', 120),
       menu: cleanStr(o?.menu || '', 60),
       modeKey: cleanStr(o?.modeKey || '', 20),
+      distTxt: cleanStr(o?.distTxt || '', 32),
       isOrig: Boolean(o?.isOrig),
     })).filter((o) => o.name);
     const votes = {};
@@ -210,6 +211,8 @@ function sanitizePlanPoll(pp) {
     date: isIsoDate(pp.date) ? pp.date : '',
     nights: Math.min(14, Math.max(1, Math.round(Number(pp.nights) || 3))),
     pax: Math.min(12, Math.max(1, Math.round(Number(pp.pax) || 2))),
+    anchorLabel: cleanStr(pp.anchorLabel || '', 64),
+    reachDesc: cleanStr(pp.reachDesc || '', 64),
     uploadedBy: cleanStr(pp.uploadedBy || '나', 16),
     uploadedAt: Number(pp.uploadedAt) || Date.now(),
     finalized: Boolean(pp.finalized),
@@ -246,6 +249,7 @@ function applyRoomAction(room, body) {
   room.pace = (room.pace && typeof room.pace === 'object') ? room.pace : {};
   room.expenses = Array.isArray(room.expenses) ? room.expenses : [];
   room.deposits = Array.isArray(room.deposits) ? room.deposits : [];
+  room.shopList = Array.isArray(room.shopList) ? room.shopList : [];
   room.accounts = (room.accounts && typeof room.accounts === 'object') ? room.accounts : {};
   room.chat = Array.isArray(room.chat) ? room.chat : [];
   room.unavail = (room.unavail && typeof room.unavail === 'object') ? room.unavail : {};
@@ -504,6 +508,7 @@ function applyRoomAction(room, body) {
             tip: '',
             menu: '',
             modeKey: '',
+            distTxt: cleanStr(rawOpt.distTxt || '', 32),
             isOrig: false,
           });
           slot.votes = slot.votes || {};
@@ -547,6 +552,107 @@ function applyRoomAction(room, body) {
         at: Date.now(),
       });
       if (room.chat.length > 80) room.chat = room.chat.slice(-80);
+    }
+  } else if (act === 'food_roulette') {
+    const mode = cleanStr(body.mode || body.op || (body.clear ? 'clear' : 'start'), 12);
+    if (mode === 'clear' || body.clear) {
+      room.foodRoulette = null;
+    } else if (mode === 'start' && Array.isArray(body.options)) {
+      const m = ensureMember(body.member);
+      const opts = body.options.slice(0, 4).map((o, i) => ({
+        id: cleanStr(o?.id || `r${i}`, 16),
+        name: cleanStr(o?.name || '', 56),
+        sub: cleanStr(o?.sub || '', 84),
+        area: cleanStr(o?.area || '', 30),
+        distTxt: cleanStr(o?.distTxt || '', 32),
+        mapUrl: safeHttp(o?.mapUrl || o?.url || ''),
+      })).filter((o) => o.name);
+      if (opts.length) {
+        room.foodRoulette = {
+          id: 'fr_' + Date.now().toString(36).slice(-5),
+          title: cleanStr(body.title || '🎲 지금 뭐 먹지?', 44),
+          by: m || '나',
+          options: opts,
+          votes: {},
+          winnerId: '',
+          at: Date.now(),
+        };
+      }
+    } else if (mode === 'vote' && room.foodRoulette) {
+      const m = ensureMember(body.member);
+      const oid = cleanStr(body.optId, 16);
+      if (m && oid && (room.foodRoulette.options || []).some((o) => o.id === oid)) {
+        room.foodRoulette.votes = room.foodRoulette.votes || {};
+        for (const k of Object.keys(room.foodRoulette.votes)) {
+          if (Array.isArray(room.foodRoulette.votes[k])) {
+            room.foodRoulette.votes[k] = room.foodRoulette.votes[k].filter((x) => x !== m);
+          }
+        }
+        if (!Array.isArray(room.foodRoulette.votes[oid])) room.foodRoulette.votes[oid] = [];
+        room.foodRoulette.votes[oid].push(m);
+      }
+    } else if (mode === 'spin' && room.foodRoulette) {
+      const wid = cleanStr(body.winnerId || room.foodRoulette.options?.[0]?.id || '', 16);
+      if (wid && (room.foodRoulette.options || []).some((o) => o.id === wid)) {
+        room.foodRoulette.winnerId = wid;
+        const win = room.foodRoulette.options.find((o) => o.id === wid);
+        room.chat.push({
+          id: 'ch_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5),
+          member: ensureMember(body.member) || '나', uid, kind: 'roulette', at: Date.now(),
+          text: `🎲 [오늘 뭐 먹지? 확정] ${win.name}${win.distTxt ? ` (${win.distTxt})` : ''}`,
+        });
+        if (room.chat.length > 80) room.chat = room.chat.slice(-80);
+      }
+    }
+  } else if (act === 'split_rejoin') {
+    const mode = cleanStr(body.mode || body.op || (body.clear ? 'clear' : 'start'), 12);
+    if (mode === 'clear' || body.clear) {
+      room.splitRejoin = null;
+    } else if (mode === 'start') {
+      const m = ensureMember(body.member) || '나';
+      const team = ['shop', 'cafe', 'arrived'].includes(body.team) ? body.team : 'shop';
+      room.splitRejoin = {
+        id: 'sr_' + Date.now().toString(36).slice(-5),
+        rejoinTime: cleanStr(body.rejoinTime || body.time || '', 16),
+        place: cleanStr(body.place || '중간 합류 지점', 56),
+        mapUrl: safeHttp(body.mapUrl || ''),
+        teams: { [m]: team },
+        by: m,
+        at: Date.now(),
+      };
+    } else if (mode === 'join' && room.splitRejoin) {
+      const m = ensureMember(body.member);
+      const team = ['shop', 'cafe', 'arrived'].includes(body.team) ? body.team : 'shop';
+      if (m) {
+        room.splitRejoin.teams = room.splitRejoin.teams || {};
+        room.splitRejoin.teams[m] = team;
+      }
+    }
+  } else if (act === 'shop_item') {
+    room.shopList = Array.isArray(room.shopList) ? room.shopList : [];
+    const mode = cleanStr(body.mode || body.op || 'add', 12);
+    if (mode === 'add') {
+      const it = body.item || body;
+      const name = cleanStr(it.name || it.title || '', 56);
+      if (name && room.shopList.length < 40) {
+        room.shopList.push({
+          id: cleanStr(it.id || ('sh_' + Date.now().toString(36).slice(-5)), 24),
+          name,
+          forWho: cleanStr(it.forWho || '', 20),
+          store: cleanStr(it.store || '', 24),
+          estAmt: Math.max(0, Number(it.estAmt ?? it.est) || 0),
+          curr: cleanStr(it.curr || 'KRW', 5),
+          done: false,
+          by: ensureMember(body.member) || '나',
+        });
+      }
+    } else if (mode === 'toggle') {
+      const sid = cleanStr(body.itemId || body.id, 24);
+      const row = room.shopList.find((x) => x.id === sid);
+      if (row) row.done = !row.done;
+    } else if (mode === 'del') {
+      const sid = cleanStr(body.itemId || body.id, 24);
+      room.shopList = room.shopList.filter((x) => x.id !== sid);
     }
   } else if (act === 'set_flight_time') {
     room.flightTimer = {
@@ -802,6 +908,9 @@ export default {
           vouchers: sanitizeVouchers(body?.vouchers),
           plan: sanitizePlan(body?.plan),
           planPoll: sanitizePlanPoll(body?.planPoll),
+          foodRoulette: null,
+          splitRejoin: null,
+          shopList: [],
           expenses: sanitizeExpenses(body?.expenses),
           deposits: sanitizeDeposits(body?.deposits),
           accounts: (body?.accounts && typeof body.accounts === 'object') ? body.accounts : {},
@@ -1015,7 +1124,7 @@ export default {
       return jsonResp({
         ok: true,
         service: 'travel-guide-live-proxy',
-        version: '5.2',
+        version: '5.4',
         hasKey: Boolean(env && env.SERPAPI_KEY),
         hasCrewKv: Boolean(env && env.CREW_ROOMS),
         cacheTtlSec: CACHE_TTL_SEC,

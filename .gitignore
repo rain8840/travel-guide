@@ -4,3 +4,5 @@ __pycache__/
 dist/qr-app.*
 
 dist/_mpreview*.html
+
+worker/.wrangler/
