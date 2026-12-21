@@ -17089,6 +17089,21 @@ a { color: inherit; text-decoration: none; }
     } else if (act === 'pick_plan_slot' && isTr && room.planPoll && Array.isArray(room.planPoll.slots)) {
       const slot = room.planPoll.slots.find((s) => s.id === body.slotId);
       if (slot && slot.options.some((o) => o.id === body.optId)) slot.pickedId = body.optId;
+    } else if (act === 'add_poll_opt' && room.planPoll && Array.isArray(room.planPoll.slots)) {
+      const m = ensureM(body.member);
+      const slot = room.planPoll.slots.find((s) => s.id === body.slotId);
+      const opt = body.option;
+      if (m && slot && opt && opt.name && slot.options.length < 6) {
+        const oid = opt.id || ('u_' + Date.now().toString(36).slice(-5));
+        if (!slot.options.some((o) => o.id === oid)) {
+          slot.options.push({ ...opt, id: oid, isOrig: false });
+          slot.votes = slot.votes || {};
+          for (const k of Object.keys(slot.votes)) {
+            if (Array.isArray(slot.votes[k])) slot.votes[k] = slot.votes[k].filter((x) => x !== m);
+          }
+          slot.votes[oid] = [m];
+        }
+      }
     } else if (act === 'finalize_plan_poll' && isTr && room.planPoll) {
       if (body.plan) room.plan = body.plan;
       room.planPoll.finalized = true;
@@ -17454,15 +17469,155 @@ a { color: inherit; text-decoration: none; }
     const wakeReady = leaveHotel - 25;
     return { dep: fmtT(total), checkinClose: fmtT(checkinClose), arriveAirport: fmtT(arriveAirport), leaveHotel: fmtT(leaveHotel), wakeReady: fmtT(wakeReady) };
   }
-  function openAirportVaultModal() {
+  // --- v11.1 Offline Arrival Airport 30-Min Escape Guides (12 Core Airports) ---
+  const AIRPORT_ESCAPE_GUIDES = [
+    { k: 'OSA', label: '🇯🇵 간사이공항 (KIX · 오사카)', curr: 'JPY',
+      steps: ['1터미널 1층 입국장 → 에스컬레이터로 2층 연결통로 이동 → 건너편 간사이공항역', '난바행은 주황색 난카이(라피트 34분 / 급행 44분) · 우메다/교토행은 파란색 JR(하루카)', '라피트 지정석 QR 발권 후 1·2번 승강장 탑승 (급행은 교통카드 바로 태그)'],
+      rail: { name: '난카이 급행/라피트 → 난바', min: '34~44분', perPax: 1450 },
+      bus: { name: '리무진버스 → 난바/우메다', min: '50~65분', perPax: 1800 },
+      taxi: { name: '택시/픽업 (난바)', min: '50분', total: 17000 },
+      lastTrain: '난카이 막차 23:55 (라피트 22:55) · 이후 심야 리무진/택시',
+    },
+    { k: 'TYO', label: '🇯🇵 나리타공항 (NRT · 도쿄)', curr: 'JPY',
+      steps: ['1·2터미널 입국장 → 지하 1층(B1) 철도 개찰구로 이동 (3터미널은 2터미널 셔틀 5분)', '우에노/아사쿠사행은 게이세이 스카이라이너(41분) · 신주쿠/시부야행은 JR 나리타익스프레스(N\'EX)', '도쿄역 직행 저가버스(TYO-NRT ¥1,500)는 1층 외부 버스 승강장 탑승'],
+      rail: { name: '스카이라이너/N\'EX → 시내', min: '41~80분', perPax: 2580 },
+      bus: { name: '도쿄역 직행버스(TYO-NRT)', min: '65분', perPax: 1500 },
+      taxi: { name: '정액 택시 (도쿄 시내)', min: '75분', total: 28000 },
+      lastTrain: '스카이라이너 막차 23:00 · N\'EX 21:44 · 이후 심야버스/공항호텔',
+    },
+    { k: 'HND', label: '🇯🇵 하네다공항 (HND · 도쿄)', curr: 'JPY',
+      steps: ['3터미널(국제선) 2층 도착 로비 정면 → 게이큐선 또는 도쿄모노레일 개찰구 직결', '시부야/신주쿠/시나가와 방면은 게이큐선(시나가와 13분) · 도쿄역/하마마츠초는 모노레일', '야간 도착 시 1층 심야 리무진 승강장 또는 택시 승강장 바로 이용'],
+      rail: { name: '게이큐선/모노레일 → 시내', min: '25~35분', perPax: 620 },
+      bus: { name: '리무진버스 → 신주쿠/시부야', min: '45분', perPax: 1400 },
+      taxi: { name: '택시 (신주쿠/시부야)', min: '30분', total: 8500 },
+      lastTrain: '게이큐·모노레일 막차 00:01~00:10 · 4인이면 택시(1인 약 ¥2,100) 쾌적',
+    },
+    { k: 'FUK', label: '🇯🇵 후쿠오카공항 (FUK · 하카타)', curr: 'JPY',
+      steps: ['국제선 청사 1층 출구 → 정면 1번 승강장 무료 셔틀(10분)로 국내선 지하철역 이동', '또는 3~4인·짐 많을 땐 1층 국제선 택시 승강장에서 하카타역 직행(12분 컷!)', '지하철 공항선 승차 시 하카타역 2정거장(5분), 텐진역 5정거장(11분)'],
+      rail: { name: '셔틀+지하철 → 하카타/텐진', min: '25분', perPax: 260 },
+      bus: { name: '국제선 직행버스 → 하카타', min: '18분', perPax: 310 },
+      taxi: { name: '국제선 택시 → 하카타역', min: '12분', total: 1500 },
+      lastTrain: '지하철 막차 00:05 · 3~4명이면 셔틀 기다리지 말고 바로 택시 추천!',
+    },
+    { k: 'SPK', label: '🇯🇵 신치토세공항 (CTS · 삿포로)', curr: 'JPY',
+      steps: ['국제선 2층 도착 → 연결통로 따라 국내선 지하 1층(B1) JR 신치토세공항역 이동(도보 7분)', 'JR 쾌속 에어포트(12분 간격) 탑승 → 삿포로역 직행 37분', '눈 오는 날 스스키노 호텔 직행은 1층 공항버스(65분)가 캐리어 이동에 유리'],
+      rail: { name: 'JR 쾌속 에어포트 → 삿포로역', min: '37분', perPax: 1150 },
+      bus: { name: '공항버스 → 스스키노/오도리', min: '65분', perPax: 1300 },
+      taxi: { name: '택시 (삿포로 시내)', min: '60분', total: 16000 },
+      lastTrain: 'JR 쾌속 막차 22:53 · 폭설 시 JR 지연 잦으니 공항버스 위치 확인',
+    },
+    { k: 'OKA', label: '🇯🇵 나하공항 (OKA · 오키나와)', curr: 'JPY',
+      steps: ['국제선 1층 출구 → 렌터카 예약자는 횡단보도 건너 11~14번 무료 송영버스 승강장', '나하 시내(국제거리)는 2층 연결통로로 유이레일 나하공항역 이동 → 현청앞역 13분', '3~4인 나하 시내 이동 시 1층 근거리 택시 승강장이 캐리어 이동에 압도적 편리'],
+      rail: { name: '유이레일 → 국제거리(현청앞)', min: '13분', perPax: 300 },
+      bus: { name: '리무진/고속버스 → 중북부', min: '75분', perPax: 1800 },
+      taxi: { name: '택시 → 국제거리/나하', min: '15분', total: 1700 },
+      lastTrain: '유이레일 막차 23:30 · 중북부 숙소는 렌터카 영업시간(보통 20시) 필수 확인',
+    },
+    { k: 'TPE', label: '🇹🇼 타오위안공항 (TPE · 타이베이)', curr: 'TWD',
+      steps: ['1·2터미널 입국장 → 보라색 표지판 "Airport MRT(공항철도)" 따라 지하 이동', '보라색 직행열차(Express · 35분) 탑승 → 타이베이 메인역 하차 후 택시/MRT 환승', '이지카드(현금/편의점) 또는 컨택리스 신용카드 바로 태그 가능'],
+      rail: { name: '공항철도 직행 → 타이베이역', min: '35분', perPax: 160 },
+      bus: { name: '국광버스 1819 → 타이베이역', min: '55분', perPax: 140 },
+      taxi: { name: '우버/택시 → 시먼딩·타이베이', min: '45분', total: 1200 },
+      lastTrain: '공항철도 막차 23:35 · 새벽 도착 시 24시간 1819번 버스 또는 우버/픽업',
+    },
+    { k: 'DAD', label: '🇻🇳 다낭공항 (DAD · 다낭)', curr: 'VND',
+      steps: ['국제선 1층 출구 밖으로 나오면 정면에 Grab 픽업존(기둥 번호 확인) 위치', '호객꾼 사설 택시 절대 탑승 금지 → 반드시 Grab 앱 호출(번호판 확인)', '공항에서 한시장 10분, 미케비치 15분, 호이안 45분으로 도심과 매우 가까움'],
+      rail: { name: '시내버스 (비추천)', min: '35분', perPax: 20000 },
+      bus: { name: '호텔 픽업/셔틀', min: '15분', perPax: 100000 },
+      taxi: { name: '그랩(Grab) 4인승 → 미케비치', min: '15분', total: 110000 },
+      lastTrain: '24시간 그랩 호출 가능 (공항 진입료 1만동 별도 자동 합산)',
+    },
+    { k: 'BKK', label: '🇹🇭 수완나품공항 (BKK · 방콕)', curr: 'THB',
+      steps: ['2층 입국장 → 지하 1층(B1) 공항철도(ARL · 파야타이역 26분) + 지하 환전소(슈퍼리치) 최고 환율', '짐 많거나 3~4인은 1층 4번 게이트 밖 Public Taxi 키오스크 번호표 또는 Grab 픽업존(4번 게이트)', '택시는 미터기+공항수수료 50바트+고속도로비(75바트 현금) 별도'],
+      rail: { name: '공항철도(ARL)+BTS → 아속', min: '45분', perPax: 85 },
+      bus: { name: '공항버스 → 카오산', min: '60분', perPax: 60 },
+      taxi: { name: '그랩/택시 → 아속·시암', min: '40분', total: 420 },
+      lastTrain: 'ARL 막차 00:00 · 새벽 도착은 1층 Public Taxi/Grab 24시간 이용',
+    },
+    { k: 'HKG', label: '🇭🇰 홍콩공항 (HKG · 홍콩)', curr: 'HKD',
+      steps: ['입국장 나오면 바로 정면 AEL(공항고속철도) 플랫폼 직결(티켓 없이 탑승 후 하차 시 태그 가능)', '구룡역 22분 / 홍콩역 24분 · 2~4인은 AEL 그룹티켓 할인 또는 A21번 공항버스(침사추이 직행)', '컨택리스 트래블카드·애플페이 옥토퍼스로 전 노선 바로 결제'],
+      rail: { name: 'AEL 공항철도 → 구룡/홍콩역', min: '24분', perPax: 105 },
+      bus: { name: 'A21/A11 공항버스 → 침사추이', min: '45분', perPax: 35 },
+      taxi: { name: '빨간 택시 → 침사추이', min: '35분', total: 310 },
+      lastTrain: 'AEL 막차 00:48 · 이후 N21 심야버스 또는 택시 이용',
+    },
+    { k: 'SIN', label: '🇸🇬 창이공항 (SIN · 싱가포르)', curr: 'SGD',
+      steps: ['2·3터미널 지하 MRT역(1·4터미널은 무료 스카이트레인/셔틀 이동) → 타나메라역 1회 환승', '컨택리스 트래블카드(트래블월렛/트래블로그) 바로 개찰구 태그 가능(별도 카드 불필요)', '3~4인은 1층 Arrival Pick-up에서 Grab/Gojek 호출 시 마리나베이 20분 직행'],
+      rail: { name: 'MRT 지하철 → 마리나베이', min: '45분', perPax: 2.2 },
+      bus: { name: '36번 버스 → 오차드', min: '55분', perPax: 2.5 },
+      taxi: { name: '그랩(Grab)/택시 → 시내', min: '22분', total: 28 },
+      lastTrain: 'MRT 막차 23:18 · 자정~06시 택시 심야할증 50% (Grab 고정가 유리)',
+    },
+    { k: '제주', label: '🇰🇷 제주공항 (CJU · 제주)', curr: 'KRW',
+      steps: ['1층 5번 게이트 밖 횡단보도 건너 렌터카 하우스(셔틀 승강장 구역 번호 확인)', '제주시내·애월·함덕 이동은 1층 급행버스(100번대) 또는 택시 승강장 바로 이용', '성수기 렌터카 셔틀 대기 15~25분 소요 → 짐 찾으면서 셔틀 위치 미리 확인'],
+      rail: { name: '급행버스 → 제주시/중문', min: '20~55분', perPax: 3000 },
+      bus: { name: '리무진 600번 → 중문', min: '50분', perPax: 5500 },
+      taxi: { name: '택시 → 제주시내(동문시장)', min: '15분', total: 7500 },
+      lastTrain: '시내버스 막차 22:30~23:00 · 심야 도착은 택시/사전 렌터카 야간배차 확인',
+    },
+  ];
+  function openAirportVaultModal(initTab = 'arrive') {
     const rm = S.crewRoom;
     const isOvs = !S.plan?.meta || S.plan.meta.tp !== 'dom';
     const ft = (rm && rm.flightTimer) || S._localFlightTimer || { depTime: '16:30', moveMin: 50, intl: isOvs, label: '귀국 항공편' };
+    let vTab = initTab === 'depart' ? 'depart' : 'arrive';
+    const planId = (S.plan && S.plan.meta && S.plan.meta.id) || 'OSA';
+    let arrKey = AIRPORT_ESCAPE_GUIDES.some((a) => a.k === planId) ? planId : 'OSA';
     const renderBody = () => {
+      const pax = Math.max((S.crewRoom?.members?.length) || (S.plan?.meta?.pax) || S.pax || 2, 1);
+      const tabBar = `
+        <div class="sp-seg" style="width:100%;display:grid;grid-template-columns:1fr 1fr;margin-bottom:10px;">
+          <button class="${vTab === 'arrive' ? 'active' : ''}" data-av-tab="arrive" type="button">🛬 도착 30분 탈출</button>
+          <button class="${vTab === 'depart' ? 'active' : ''}" data-av-tab="depart" type="button">🛫 귀국·바우처·비상</button>
+        </div>
+      `;
+      if (vTab === 'arrive') {
+        const g = AIRPORT_ESCAPE_GUIDES.find((a) => a.k === arrKey) || AIRPORT_ESCAPE_GUIDES[0];
+        const railAll = splitToKrw(g.rail.perPax * pax, g.curr);
+        const busAll = splitToKrw(g.bus.perPax * pax, g.curr);
+        const taxiAll = splitToKrw(g.taxi.total, g.curr);
+        const taxiPP = Math.round(taxiAll / pax);
+        const preferTaxi = taxiAll <= railAll * 1.45 || g.k === 'DAD';
+        return tabBar + `
+          <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
+            <select class="select" id="selArrAirport" style="flex:1;height:36px;font-size:12.5px;font-weight:800;">
+              ${AIRPORT_ESCAPE_GUIDES.map((a) => `<option value="${a.k}" ${a.k === arrKey ? 'selected' : ''}>${esc(a.label)}</option>`).join('')}
+            </select>
+            <span class="badge brand" style="white-space:nowrap;">${pax}명 · 오프라인</span>
+          </div>
+          <div class="card" style="margin-bottom:8px;padding:10px 11px;">
+            <strong style="font-size:12.5px;">🧭 입국장 → 승강장 3단계 동선</strong>
+            <div style="display:flex;flex-direction:column;gap:5px;margin-top:6px;font-size:11.8px;line-height:1.45;color:var(--ink-2);">
+              ${g.steps.map((st, i) => `<div><strong style="color:var(--brand);">${i + 1}.</strong> ${esc(st)}</div>`).join('')}
+            </div>
+          </div>
+          <div class="card" style="margin-bottom:8px;padding:10px 11px;">
+            <strong style="font-size:12.5px;">🚕 ${pax}명 기준 이동수단 비교 (추정)</strong>
+            <div style="display:flex;flex-direction:column;gap:6px;margin-top:7px;font-size:12px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border-radius:9px;background:${!preferTaxi ? 'var(--brand-soft)' : 'var(--surface-pill)'};">
+                <span>🚆 ${esc(g.rail.name)} <small style="color:var(--muted);">(${g.rail.min})</small></span>
+                <strong>${pax}명 ${fmtWon(railAll)}</strong>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border-radius:9px;background:var(--surface-pill);">
+                <span>🚌 ${esc(g.bus.name)} <small style="color:var(--muted);">(${g.bus.min})</small></span>
+                <strong>${pax}명 ${fmtWon(busAll)}</strong>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border-radius:9px;background:${preferTaxi ? 'rgba(16,185,129,.12)' : 'var(--surface-pill)'};border:${preferTaxi ? '1px solid rgba(16,185,129,.4)' : '0'};">
+                <span>🚕 ${esc(g.taxi.name)} <small style="color:var(--muted);">(${g.taxi.min})</small></span>
+                <strong style="color:${preferTaxi ? 'var(--good)' : 'var(--ink)'};">1대 ${fmtWon(taxiAll)} <small>(1인 ${fmtWon(taxiPP)})</small></strong>
+              </div>
+            </div>
+            ${preferTaxi ? `<div style="margin-top:7px;font-size:11.5px;font-weight:800;color:var(--good);">💡 ${pax}명 기준 캐리어 들고 환승 대신 택시/그랩 직행이 압도적 유리!</div>` : ''}
+          </div>
+          <div style="padding:8px 10px;border-radius:10px;background:rgba(244,63,94,.09);border:1px solid rgba(244,63,94,.3);font-size:11.5px;line-height:1.45;">
+            🚨 <strong>막차 · 심야 경고:</strong> ${esc(g.lastTrain)}
+          </div>
+        `;
+      }
       const rev = calcReverseDeparture(ft.depTime, ft.moveMin, ft.intl);
       const sharedV = (S.crewRoom && Array.isArray(S.crewRoom.vouchers)) ? S.crewRoom.vouchers : [];
       const privV = Array.isArray(S.personalVouchers) ? S.personalVouchers : [];
-      return `
+      return tabBar + `
         <div class="card" style="margin-bottom:12px;border-color:color-mix(in srgb, #f43f5e 40%, var(--line));">
           <strong style="font-size:13.5px;">⏰ 공항 출발 역산 타이머 (비행기 놓침 방지)</strong>
           <div class="form-grid" style="margin:8px 0;">
@@ -17541,6 +17696,12 @@ a { color: inherit; text-decoration: none; }
       `;
     };
     const bind = () => {
+      $('#modalBody').querySelectorAll('[data-av-tab]').forEach((b) => {
+        b.onclick = () => { vTab = b.dataset.avTab; $('#modalBody').innerHTML = renderBody(); bind(); };
+      });
+      if ($('#selArrAirport')) {
+        $('#selArrAirport').onchange = (e) => { arrKey = e.target.value; $('#modalBody').innerHTML = renderBody(); bind(); };
+      }
       const saveTimer = () => {
         ft.depTime = ($('#rvDepTime')?.value || '16:30');
         ft.moveMin = Math.min(180, Math.max(15, Number($('#rvMoveMin')?.value) || 50));
@@ -18158,7 +18319,10 @@ a { color: inherit; text-decoration: none; }
       ${passHtml}
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap;">
         <strong style="font-size:13.5px;">🗳️ ${esc(pp.title)} 항목 투표</strong>
-        <button class="mini-btn" id="btnUploadPlanPoll" type="button">🔄 다시 올리기</button>
+        <div style="display:flex;gap:4px;">
+          <button class="mini-btn" id="btnAddLinkOptToPoll" type="button" style="border-color:var(--brand);color:var(--brand);">🔗 링크 대안</button>
+          <button class="mini-btn" id="btnUploadPlanPoll" type="button">🔄 다시 올리기</button>
+        </div>
       </div>
       ${isTr ? `
         <button class="btn primary full" id="btnFinalizePlanPoll" type="button" style="min-height:40px;margin-bottom:8px;font-size:13px;">
@@ -18204,7 +18368,114 @@ a { color: inherit; text-decoration: none; }
     `;
   }
 
-  // --- v11.0 '👣 코앞 5분' Live GPS Nearby Smart Radar ---
+  // --- v11.1 Chat/Paste Link Auto-Resolver -> Inject as Plan Poll Alternative ---
+  function extractUrlFromText(raw) {
+    const m = String(raw || '').match(/https?:\/\/[^\s"'<>]+/i);
+    return m ? m[0].replace(/[),.;]+$/, '') : '';
+  }
+  async function openLinkToPollModal(initialUrl = '', senderName = '') {
+    if (!S.crewRoom || !S.crewRoom.planPoll || !Array.isArray(S.crewRoom.planPoll.slots) || !S.crewRoom.planPoll.slots.length) {
+      if (S.plan && S.plan.items && S.plan.items.length) {
+        await uploadCurrentPlanToPoll();
+      } else {
+        showToast('먼저 일정을 생성한 뒤 대화방 투표를 열어 주세요!');
+        return;
+      }
+    }
+    const slots = (S.crewRoom && S.crewRoom.planPoll && S.crewRoom.planPoll.slots) || [];
+    let resolved = { title: '', lat: null, lng: null, url: initialUrl, site: '', catGuess: 'food', loading: Boolean(initialUrl) };
+    const pickDefaultSlotId = (cat) => {
+      const m = slots.find((s) => s.cat === cat) || slots.find((s) => s.cat === 'food' || s.cat === 'act') || slots[0];
+      return m ? m.id : '';
+    };
+    const renderBody = () => {
+      const defSlot = pickDefaultSlotId(resolved.catGuess);
+      return `
+        <div style="display:flex;gap:6px;margin-bottom:10px;">
+          <input class="input" id="lpUrlInp" type="url" value="${esc(resolved.url || '')}" placeholder="구글맵·유튜브·블로그 링크 붙여넣기" style="flex:1;height:36px;font-size:12px;">
+          <button class="btn soft sm" id="btnLpResolve" type="button" style="min-height:36px;">${resolved.loading ? '분석중…' : '🔍 분석'}</button>
+        </div>
+        <form id="lpAddForm" style="display:flex;flex-direction:column;gap:9px;">
+          <div class="field">
+            <label>추출된 장소명 ${resolved.lat != null ? '<span class="badge good" style="font-size:10px;margin-left:4px;">📍 좌표 확보 · 최적동선 반영</span>' : ''}</label>
+            <input class="input" id="lpNameInp" type="text" maxlength="60" value="${esc(resolved.title || '')}" placeholder="예: 이치란 도톤보리점" required>
+          </div>
+          <div class="field">
+            <label>어느 일정 항목 대안에 넣을까요?</label>
+            <select class="select" id="lpSlotSel">
+              ${slots.filter((s) => s.cat !== 'transit').map((s) => `<option value="${esc(s.id)}" ${s.id === defSlot ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}
+            </select>
+          </div>
+          <button class="btn primary full" type="submit" style="min-height:42px;">🗳️ 이 장소 투표 대안으로 추가</button>
+        </form>
+      `;
+    };
+    const runResolve = async (urlStr) => {
+      const u = extractUrlFromText(urlStr);
+      if (!u) { showToast('https:// 로 시작하는 링크를 입력하세요'); return; }
+      resolved = { ...resolved, url: u, loading: true };
+      $('#modalBody').innerHTML = renderBody();
+      bind();
+      try {
+        const resp = await fetch(`${getCrewApiBase()}/resolve-link`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: u }),
+        });
+        const data = await resp.json().catch(() => null);
+        if (resp.ok && data && data.ok) {
+          resolved = {
+            title: data.title || '',
+            lat: data.lat ?? null,
+            lng: data.lng ?? null,
+            url: data.url || u,
+            site: data.site || '',
+            catGuess: data.catGuess || 'food',
+            loading: false,
+          };
+        } else {
+          resolved.loading = false;
+        }
+      } catch (_) {
+        resolved.loading = false;
+      }
+      $('#modalBody').innerHTML = renderBody();
+      bind();
+    };
+    const bind = () => {
+      if ($('#btnLpResolve')) $('#btnLpResolve').onclick = () => runResolve($('#lpUrlInp')?.value || '');
+      if ($('#lpAddForm')) {
+        $('#lpAddForm').onsubmit = (e) => {
+          e.preventDefault();
+          const name = ($('#lpNameInp')?.value || '').trim();
+          const slotId = $('#lpSlotSel')?.value || '';
+          if (!name || !slotId) return;
+          const by = senderName || S.crewMe || '나';
+          const opt = {
+            id: 'u_' + Date.now().toString(36).slice(-5),
+            name,
+            sub: `🔗 ${by} 링크 추천${resolved.site ? ` (${resolved.site})` : ''}`,
+            area: '',
+            cost: 0,
+            lat: resolved.lat,
+            lng: resolved.lng,
+            url: resolved.url || '',
+            note: `링크 추천 (${by})`,
+          };
+          crewDispatch({ action: 'add_poll_opt', member: S.crewMe || '나', slotId, option: opt });
+          S.planView = 'detail';
+          S.hqSub = 'agree';
+          closeModal();
+          renderMain();
+          showToast(`🗳️ '${name}'을(를) 투표 대안에 추가했습니다!`);
+        };
+      }
+    };
+    openModal('🔗 링크 → 투표 대안 추가', renderBody());
+    bind();
+    if (initialUrl) runResolve(initialUrl);
+  }
+
+  // --- v11.0 '👣 코앞 5분' Live GPS Nearby Smart Radar (+ v11.1 🌙 2차·심야 필터) ---
+  const NIGHT_SPOT_RE = /이자카야|야키토리|라멘|야시장|야경|포장마차|호프|바\b|술|구이|꼬치|스카이|크루즈|도톤보리|골든가이|스스키노|란콰이퐁|카오산|안목|해운대|야식|펍|맥주|와인|루프탑/i;
   function openNearbyFiveModal() {
     const meta = (S.plan && S.plan.meta) || {};
     const cityId = meta.id || 'OSA';
@@ -18212,7 +18483,8 @@ a { color: inherit; text-decoration: none; }
     const citySpotsDb = SPOT_COORDS_DB[cityId] || [];
     const defaultPt = citySpotsDb[0] ? { lat: citySpotsDb[0][1], lng: citySpotsDb[0][2] } : { lat: 34.6687, lng: 135.5013 };
     let anchor = { ...defaultPt, isGps: false, label: (tp === 'ovs' && CLIMATE[cityId]) ? `${CLIMATE[cityId].name} 중심 기준` : `${cityId} 중심 기준` };
-    let catF = 'all';
+    const nowHr = new Date().getHours();
+    let catF = (nowHr >= 21 || nowHr < 2) ? 'night' : 'all';
     let radKm = 1.5;
 
     const collectNearby = () => {
@@ -18222,9 +18494,9 @@ a { color: inherit; text-decoration: none; }
         if (!name || lat == null || lng == null || seen.has(name)) return;
         seen.add(name);
         const km = haversineKm(anchor, { lat, lng });
-        items.push({ name, cat, area, sub, lat, lng, km, walkMin: Math.max(1, Math.round(km / 0.072)), isDom });
+        const isNight = NIGHT_SPOT_RE.test(`${name} ${sub} ${area}`);
+        items.push({ name, cat, area, sub, lat, lng, km, walkMin: Math.max(1, Math.round(km / 0.072)), isDom, isNight });
       };
-      // Check ALL cities in SPOT_COORDS_DB if GPS is live so it works anywhere (Korea or abroad!)
       const targetCities = anchor.isGps ? Object.keys(SPOT_COORDS_DB) : [cityId];
       targetCities.forEach((cid) => {
         const isD = !CLIMATE[cid];
@@ -18244,15 +18516,15 @@ a { color: inherit; text-decoration: none; }
         });
       });
       return items
-        .filter((x) => (catF === 'all' || x.cat === catF) && (radKm >= 99 || x.km <= radKm))
+        .filter((x) => (catF === 'all' ? true : (catF === 'night' ? x.isNight : x.cat === catF)) && (radKm >= 99 || x.km <= radKm))
         .sort((a, b) => a.km - b.km)
         .slice(0, 12);
     };
 
     const renderBody = () => {
       const list = collectNearby();
-      const gmapHere = `https://www.google.com/maps/search/?api=1&query=${anchor.lat.toFixed(5)},${anchor.lng.toFixed(5)}`;
       const isDomNow = tp === 'dom' && !anchor.isGps;
+      const isNight = catF === 'night';
       return `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
           <span class="badge ${anchor.isGps ? 'good' : 'brand'}" style="font-size:11px;">${anchor.isGps ? '🛰️ 현재 GPS 위치' : `📍 ${esc(anchor.label)}`}</span>
@@ -18262,8 +18534,8 @@ a { color: inherit; text-decoration: none; }
           </div>
         </div>
         <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:9px;">
-          ${[{ k: 'all', l: '전체' }, { k: 'food', l: '🍽️ 맛집' }, { k: 'act', l: '🎯 볼거리' }].map((c) => `<button class="chip ${catF === c.k ? 'brand active' : ''}" data-rd-cat="${c.k}" type="button" style="font-size:11px;padding:4px 9px;">${c.l}</button>`).join('')}
-          ${[{ k: 0.6, l: '500m' }, { k: 1.5, l: '1.5km' }, { k: 99, l: '도시 전체' }].map((r) => `<button class="chip ${radKm === r.k ? 'active' : ''}" data-rd-rad="${r.k}" type="button" style="font-size:11px;padding:4px 8px;">${r.l}</button>`).join('')}
+          ${[{ k: 'all', l: '전체' }, { k: 'food', l: '🍽️ 맛집' }, { k: 'act', l: '🎯 볼거리' }, { k: 'night', l: '🌙 2차·심야' }].map((c) => `<button class="chip ${catF === c.k ? 'brand active' : ''}" data-rd-cat="${c.k}" type="button" style="font-size:11px;padding:4px 9px;">${c.l}</button>`).join('')}
+          ${[{ k: 0.6, l: '500m' }, { k: 1.5, l: '1.5km' }, { k: 99, l: '전체' }].map((r) => `<button class="chip ${radKm === r.k ? 'active' : ''}" data-rd-rad="${r.k}" type="button" style="font-size:11px;padding:4px 8px;">${r.l}</button>`).join('')}
         </div>
         <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px;">
           ${list.length ? list.map((x) => {
@@ -18272,19 +18544,27 @@ a { color: inherit; text-decoration: none; }
             return `
               <div class="radar-row">
                 <div style="min-width:0;flex:1;">
-                  <div style="font-size:13px;font-weight:900;">${x.cat === 'food' ? '🍽️' : '🎯'} ${esc(x.name)} <span class="badge good" style="font-size:10px;">도보 ${x.walkMin}분 · ${dStr}</span></div>
+                  <div style="font-size:13px;font-weight:900;">${x.isNight && isNight ? '🌙' : (x.cat === 'food' ? '🍽️' : '🎯')} ${esc(x.name)} <span class="badge good" style="font-size:10px;">도보 ${x.walkMin}분 · ${dStr}</span></div>
                   <div style="font-size:11px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(x.sub)}</div>
                 </div>
                 <a class="btn sm primary" href="${esc(navUrl)}" target="_blank" rel="noopener noreferrer" style="flex:none;padding:0 9px;">길찾기 ↗</a>
               </div>
             `;
-          }).join('') : `<div class="notice">반경 ${radKm}km 내 등록 스팟이 없습니다. 반경을 넓히거나 아래 구글맵 즉시 탐색을 눌러보세요.</div>`}
+          }).join('') : `<div class="notice">${isNight ? '반경 내 등록 야간 스팟이 없습니다. 아래 2차·심야 지도 버튼으로 바로 찾으세요!' : `반경 ${radKm}km 내 등록 스팟이 없습니다. 반경을 넓히거나 아래 빠른 버튼을 눌러보세요.`}</div>`}
         </div>
-        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;">
-          <a class="btn sm soft" href="${esc(isDomNow ? linkKakaoMap(`${cityId} 근처 카페`) : `https://www.google.com/maps/search/cafe/@${anchor.lat},${anchor.lng},16z`)}" target="_blank" rel="noopener noreferrer" style="font-size:11px;padding:0 4px;">☕ 5분 카페</a>
-          <a class="btn sm soft" href="${esc(isDomNow ? linkKakaoMap(`${cityId} 편의점`) : `https://www.google.com/maps/search/convenience+store/@${anchor.lat},${anchor.lng},16z`)}" target="_blank" rel="noopener noreferrer" style="font-size:11px;padding:0 4px;">🏪 편의점</a>
-          <a class="btn sm soft" href="${esc(isDomNow ? linkKakaoMap(`${cityId} 약국`) : `https://www.google.com/maps/search/pharmacy/@${anchor.lat},${anchor.lng},16z`)}" target="_blank" rel="noopener noreferrer" style="font-size:11px;padding:0 4px;">💊 약국·드럭</a>
-        </div>
+        ${isNight ? `
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;">
+            <a class="btn sm soft" href="${esc(isDomNow ? linkKakaoMap(`${cityId} 이자카야 술집`) : `https://www.google.com/maps/search/izakaya+bar/@${anchor.lat},${anchor.lng},16z`)}" target="_blank" rel="noopener noreferrer" style="font-size:11px;padding:0 4px;">🍺 이자카야·바</a>
+            <a class="btn sm soft" href="${esc(isDomNow ? linkKakaoMap(`${cityId} 심야 야식`) : `https://www.google.com/maps/search/late+night+ramen/@${anchor.lat},${anchor.lng},16z`)}" target="_blank" rel="noopener noreferrer" style="font-size:11px;padding:0 4px;">🍜 심야 라멘</a>
+            <a class="btn sm soft" href="${esc(isDomNow ? linkKakaoMap(`${cityId} 24시 편의점`) : `https://www.google.com/maps/search/convenience+store/@${anchor.lat},${anchor.lng},16z`)}" target="_blank" rel="noopener noreferrer" style="font-size:11px;padding:0 4px;">🏪 편의점 털이</a>
+          </div>
+        ` : `
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;">
+            <a class="btn sm soft" href="${esc(isDomNow ? linkKakaoMap(`${cityId} 근처 카페`) : `https://www.google.com/maps/search/cafe/@${anchor.lat},${anchor.lng},16z`)}" target="_blank" rel="noopener noreferrer" style="font-size:11px;padding:0 4px;">☕ 5분 카페</a>
+            <a class="btn sm soft" href="${esc(isDomNow ? linkKakaoMap(`${cityId} 편의점`) : `https://www.google.com/maps/search/convenience+store/@${anchor.lat},${anchor.lng},16z`)}" target="_blank" rel="noopener noreferrer" style="font-size:11px;padding:0 4px;">🏪 편의점</a>
+            <a class="btn sm soft" href="${esc(isDomNow ? linkKakaoMap(`${cityId} 약국`) : `https://www.google.com/maps/search/pharmacy/@${anchor.lat},${anchor.lng},16z`)}" target="_blank" rel="noopener noreferrer" style="font-size:11px;padding:0 4px;">💊 약국·드럭</a>
+          </div>
+        `}
       `;
     };
     const bind = () => {
@@ -18381,6 +18661,7 @@ a { color: inherit; text-decoration: none; }
           const isMine = (m.uid && m.uid === MY_UID) || m.member === me;
           const expGuess = parseSmartExpenseText(m.text);
           const muGuess = parseSmartMeetupText(m.text);
+          const linkUrl = m.kind !== 'loc' ? extractUrlFromText(m.text) : '';
           const isPollMsg = m.kind === 'poll';
           const isFinalMsg = m.kind === 'final';
           const tStr = new Date(m.at || Date.now()).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -18392,10 +18673,11 @@ a { color: inherit; text-decoration: none; }
                 ${canEditCrewItem(m, rm) ? `<button type="button" data-del-chat="${esc(m.id)}" style="border:0;background:transparent;color:var(--muted);font-size:10px;cursor:pointer;padding:0;">삭제</button>` : ''}
               </div>
               <div class="hq-bubble">${esc(m.text)}</div>
-              ${(expGuess || muGuess || isPollMsg || isFinalMsg) ? `
+              ${(expGuess || muGuess || linkUrl || isPollMsg || isFinalMsg) ? `
                 <div class="hq-msg-act">
                   ${isPollMsg ? `<button class="mini-btn" data-jump-hq="agree" type="button" style="background:var(--brand);color:#fff;border-color:var(--brand);">🗳️ 항목별 대안 투표하기 →</button>` : ''}
                   ${isFinalMsg ? `<button class="mini-btn" data-jump-hq="plan" type="button" style="background:#10b981;color:#fff;border-color:#10b981;">📅 확정 동선·패스 보기 →</button>` : ''}
+                  ${linkUrl ? `<button class="mini-btn" data-chat-link-poll="${esc(JSON.stringify({ url: linkUrl, member: m.member }))}" type="button" style="border-color:var(--brand);color:var(--brand);">🔗 투표 대안에 넣기</button>` : ''}
                   ${expGuess ? `<button class="mini-btn" data-chat-add-exp="${esc(JSON.stringify({ ...expGuess, payer: m.member }))}" type="button">🧾 지출 등록 (${esc(expGuess.title)} · ${fmtOrigCurr(expGuess.amount, expGuess.curr)})</button>` : ''}
                   ${muGuess ? `<button class="mini-btn" data-chat-pin-mu="${esc(JSON.stringify(muGuess))}" type="button">📍 집합 고정 (${esc(muGuess.time)} ${esc(muGuess.place)})</button>` : ''}
                 </div>
@@ -19580,7 +19862,7 @@ a { color: inherit; text-decoration: none; }
       </div>
       <div class="card" style="display:flex;flex-direction:column;gap:8px;font-size:12px;line-height:1.5;color:var(--ink-2);">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v11.0</span></div>
+          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v11.1</span></div>
           <button class="mini-btn" id="btnForceReload" type="button">🔄 최신 버전 새로고침</button>
         </div>
         <div style="font-size:11.3px;color:var(--muted);">
@@ -22237,8 +22519,17 @@ a { color: inherit; text-decoration: none; }
         showToast('⬇️ 모임방 최신 일정을 내 일정으로 불러왔습니다!');
       };
     }
-    // v11.0 Plan Item Poll, Finalize Optimize, 코앞 5분, Trap Blocker & Solo Fix bindings
+    // v11.0 / v11.1 Plan Item Poll, Link-to-Poll, Finalize Optimize, 코앞 5분, Trap Blocker & Solo Fix bindings
     if ($('#btnUploadPlanPoll')) $('#btnUploadPlanPoll').onclick = () => uploadCurrentPlanToPoll();
+    if ($('#btnAddLinkOptToPoll')) $('#btnAddLinkOptToPoll').onclick = () => openLinkToPollModal();
+    main.querySelectorAll('[data-chat-link-poll]').forEach((b) => {
+      b.onclick = () => {
+        try {
+          const obj = JSON.parse(b.dataset.chatLinkPoll || '{}');
+          if (obj.url) openLinkToPollModal(obj.url, obj.member || '');
+        } catch (_) {}
+      };
+    });
     main.querySelectorAll('[data-ppday]').forEach((b) => {
       b.onclick = () => { S.planPollDay = b.dataset.ppday; renderMain(); };
     });

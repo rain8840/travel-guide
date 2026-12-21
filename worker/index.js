@@ -30,7 +30,7 @@ const XOTELO_TTL_SEC = 10800;      // 3 hours — Xotelo free multi-OTA rates (0
 const YEOGI_TTL_SEC = 900;         // 15 min — Yeogi direct detail page (0 SerpApi credits)
 const SERP_BASE = 'https://serpapi.com/search.json';
 const ENDPOINTS = ['flights', 'hotels', 'hotel-detail', 'explore', 'places', 'events', 'reviews'];
-const FREE_ENDPOINTS = ['xotelo', 'yeogi', 'room', 'watch'];
+const FREE_ENDPOINTS = ['xotelo', 'yeogi', 'room', 'watch', 'resolve-link'];
 const ROOM_TTL_SEC = 30 * 24 * 3600; // 30 days auto-expiry for Trip HQ Rooms
 const WATCH_TTL_SEC = 60 * 24 * 3600; // 60 days for Sniper Watchlist
 const ROOM_MAX_BYTES = 180000;
@@ -169,7 +169,7 @@ function sanitizePlan(p) {
 function sanitizePlanPoll(pp) {
   if (!pp || typeof pp !== 'object' || !Array.isArray(pp.slots)) return null;
   const slots = pp.slots.slice(0, 48).map((s, si) => {
-    const opts = (Array.isArray(s?.options) ? s.options : []).slice(0, 4).map((o, oi) => ({
+    const opts = (Array.isArray(s?.options) ? s.options : []).slice(0, 6).map((o, oi) => ({
       id: cleanStr(o?.id || `o${oi}`, 20) || `o${oi}`,
       name: cleanStr(o?.name || '', 68),
       sub: cleanStr(o?.sub || '', 90),
@@ -479,6 +479,39 @@ function applyRoomAction(room, body) {
       const slot = room.planPoll.slots.find((s) => s.id === sid);
       if (slot && slot.options.some((o) => o.id === oid)) {
         slot.pickedId = oid;
+      }
+    }
+  } else if (act === 'add_poll_opt') {
+    const m = ensureMember(body.member);
+    const sid = cleanStr(body.slotId, 28);
+    const rawOpt = body.option || {};
+    const nm = cleanStr(rawOpt.name || '', 68);
+    if (m && sid && nm && room.planPoll && Array.isArray(room.planPoll.slots)) {
+      const slot = room.planPoll.slots.find((s) => s.id === sid);
+      if (slot && Array.isArray(slot.options) && slot.options.length < 6) {
+        const oid = cleanStr(rawOpt.id || ('u_' + Date.now().toString(36).slice(-5)), 20);
+        if (!slot.options.some((o) => o.id === oid)) {
+          slot.options.push({
+            id: oid,
+            name: nm,
+            sub: cleanStr(rawOpt.sub || `${m} 링크 추천`, 90),
+            area: cleanStr(rawOpt.area || '', 28),
+            cost: Math.max(0, Math.round(Number(rawOpt.cost) || 0)),
+            lat: (typeof rawOpt.lat === 'number' && Number.isFinite(rawOpt.lat)) ? Math.round(rawOpt.lat * 1e5) / 1e5 : null,
+            lng: (typeof rawOpt.lng === 'number' && Number.isFinite(rawOpt.lng)) ? Math.round(rawOpt.lng * 1e5) / 1e5 : null,
+            url: safeHttp(rawOpt.url || ''),
+            note: cleanStr(rawOpt.note || `${m} 추천 링크`, 120),
+            tip: '',
+            menu: '',
+            modeKey: '',
+            isOrig: false,
+          });
+          slot.votes = slot.votes || {};
+          for (const k of Object.keys(slot.votes)) {
+            if (Array.isArray(slot.votes[k])) slot.votes[k] = slot.votes[k].filter((x) => x !== m);
+          }
+          slot.votes[oid] = [m];
+        }
       }
     }
   } else if (act === 'finalize_plan_poll') {
@@ -803,6 +836,125 @@ export default {
       return jsonResp({ ok: false, error: 'Method or path not allowed' }, 405, origin);
     }
 
+    // FREE Link Place Resolver (0 SerpApi credits): extracts public title & map coordinates from Google Maps / YouTube / blogs
+    // Strictly public HTTPS URLs only (blocks private IPs/localhost). Never bypasses CAPTCHA/WAF.
+    if (path === '/resolve-link' && request.method === 'POST') {
+      let body;
+      try { body = await request.json(); } catch (_) { return jsonResp({ ok: false, error: 'Invalid JSON' }, 400, origin); }
+      const rawUrl = safeHttp(body?.url || '');
+      if (!rawUrl) return jsonResp({ ok: false, error: 'Invalid URL' }, 400, origin);
+      let uObj;
+      try { uObj = new URL(rawUrl); } catch (_) { return jsonResp({ ok: false, error: 'Invalid URL' }, 400, origin); }
+      const host = uObj.hostname.toLowerCase();
+      if (uObj.protocol !== 'https:' || /^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.|\[::1\]|172\.(1[6-9]|2\d|3[01])\.)/.test(host) || /\.(local|internal)$/.test(host)) {
+        return jsonResp({ ok: false, error: 'Disallowed host' }, 400, origin);
+      }
+      const decodeHtml = (s) => String(s || '')
+        .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+        .replace(/\s+/g, ' ').trim();
+      const guessCat = (t) => (/호텔|리조트|숙소|료칸|호스텔|펜션|에어비앤비|hotel|resort|inn/i.test(t) ? 'stay'
+        : (/라멘|스시|맛집|식당|카페|베이커리|이자카야|야키니쿠|우동|돈까스|덮밥|고기|국밥|디저트|시장|ramen|sushi|cafe|restaurant|bakery/i.test(t) ? 'food' : 'act'));
+      const parseMapCoords = (str) => {
+        const m1 = String(str || '').match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+        if (m1) return { lat: Number(m1[1]), lng: Number(m1[2]) };
+        const m2 = String(str || '').match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
+        if (m2) return { lat: Number(m2[1]), lng: Number(m2[2]) };
+        const m3 = String(str || '').match(/[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)/);
+        if (m3) return { lat: Number(m3[1]), lng: Number(m3[2]) };
+        return { lat: null, lng: null };
+      };
+
+      let title = '';
+      let finalUrl = rawUrl;
+      let lat = null;
+      let lng = null;
+      let site = host.replace(/^www\./, '');
+      let blocked = false;
+
+      const parseGooglePlaceUrl = (uStr) => {
+        const c = parseMapCoords(uStr);
+        let nm = '';
+        const pm = String(uStr || '').match(/\/maps\/place\/([^/?#]+)/i);
+        if (pm) {
+          try { nm = decodeURIComponent(pm[1].replace(/\+/g, ' ')).replace(/\+/g, ' ').trim().slice(0, 64); } catch (_) {}
+        }
+        return { nm, lat: c.lat, lng: c.lng };
+      };
+
+      // Parse full Google Maps URLs directly without making unnecessary upstream requests
+      const pre = parseGooglePlaceUrl(rawUrl);
+      if (pre.nm) { title = pre.nm; site = 'Google Maps'; }
+      if (pre.lat != null) { lat = pre.lat; lng = pre.lng; }
+
+      try {
+        if (!title && /(^|\.)(youtube\.com|youtu\.be)$/.test(host)) {
+          site = 'YouTube';
+          const oe = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(rawUrl)}&format=json`);
+          if (oe.ok) {
+            const j = await oe.json().catch(() => null);
+            if (j && j.title) title = decodeHtml(j.title).slice(0, 64);
+          }
+        }
+        if (!title) {
+          const resp = await fetch(rawUrl, {
+            redirect: 'follow',
+            headers: {
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+              'Accept': 'text/html,application/xhtml+xml',
+              'Accept-Language': 'ko-KR,ko;q=0.9,en;q=0.7',
+            },
+          });
+          const candUrl = safeHttp(resp.url) || rawUrl;
+          if (/\/sorry\/|consent\.google\.com/i.test(candUrl)) {
+            blocked = true;
+            finalUrl = rawUrl;
+          } else {
+            finalUrl = candUrl;
+            const post = parseGooglePlaceUrl(finalUrl);
+            if (post.nm) { title = post.nm; site = 'Google Maps'; }
+            if (lat == null && post.lat != null) { lat = post.lat; lng = post.lng; }
+            if (resp.ok) {
+              const html = (await resp.text().catch(() => '')).slice(0, 48000);
+              if (!title) {
+                const ogM = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)
+                  || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i)
+                  || html.match(/<title[^>]*>([^<]+)<\/title>/i);
+                if (ogM) {
+                  title = decodeHtml(ogM[1])
+                    .replace(/\s*[-–|·]\s*(Google\s*지도|Google\s*Maps|네이버\s*지도|네이버\s*블로그|YouTube)\s*$/i, '')
+                    .slice(0, 64);
+                }
+              }
+              if (lat == null) {
+                const c2 = parseMapCoords(html);
+                lat = c2.lat;
+                lng = c2.lng;
+              }
+            } else {
+              blocked = true;
+            }
+          }
+        }
+      } catch (_) {
+        blocked = true;
+      }
+      if (!title || /^google\s*(maps|지도)$/i.test(title)) {
+        const c0 = parseMapCoords(finalUrl);
+        if (lat == null) { lat = c0.lat; lng = c0.lng; }
+        title = '';
+      }
+      return jsonResp({
+        ok: true,
+        blocked,
+        title: cleanStr(title, 64),
+        lat: (typeof lat === 'number' && Number.isFinite(lat)) ? Math.round(lat * 1e5) / 1e5 : null,
+        lng: (typeof lng === 'number' && Number.isFinite(lng)) ? Math.round(lng * 1e5) / 1e5 : null,
+        url: finalUrl,
+        site: cleanStr(site, 32),
+        catGuess: guessCat(`${title} ${finalUrl}`),
+      }, 200, origin, { 'Cache-Control': 'no-store' });
+    }
+
     // FREE Sniper Watchlist (KV: watch:<id>) + Optional ntfy.sh 0-won test push
     if (path === '/watch' || path.startsWith('/watch/')) {
       const kv = env && env.CREW_ROOMS;
@@ -863,7 +1015,7 @@ export default {
       return jsonResp({
         ok: true,
         service: 'travel-guide-live-proxy',
-        version: '5.1',
+        version: '5.2',
         hasKey: Boolean(env && env.SERPAPI_KEY),
         hasCrewKv: Boolean(env && env.CREW_ROOMS),
         cacheTtlSec: CACHE_TTL_SEC,
