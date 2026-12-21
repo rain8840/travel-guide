@@ -1,11 +1,10 @@
 name = "travel-guide-live"
 main = "index.js"
 compatibility_date = "2026-12-01"
+keep_vars = true
+preview_urls = false
 
-# Real-time Crew Room sync (Friends vote, roles, cancel radar, shared split)
-# Setup once in Cloudflare Dashboard -> Workers -> travel-guide-live -> Settings -> Bindings -> Add KV Namespace:
-#   Variable name: CREW_ROOMS
-#   KV Namespace:  (create new namespace e.g. travel_guide_crew_rooms)
-# [[kv_namespaces]]
-# binding = "CREW_ROOMS"
-# id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+# Real-time Crew Room & Sniper Watchlist KV sync
+[[kv_namespaces]]
+binding = "CREW_ROOMS"
+id = "e0a98c222fd3459c9d98a6fbfa3ee73e"
