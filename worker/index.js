@@ -30,9 +30,10 @@ const XOTELO_TTL_SEC = 10800;      // 3 hours — Xotelo free multi-OTA rates (0
 const YEOGI_TTL_SEC = 900;         // 15 min — Yeogi direct detail page (0 SerpApi credits)
 const SERP_BASE = 'https://serpapi.com/search.json';
 const ENDPOINTS = ['flights', 'hotels', 'hotel-detail', 'explore', 'places', 'events', 'reviews'];
-const FREE_ENDPOINTS = ['xotelo', 'yeogi', 'room'];
-const ROOM_TTL_SEC = 30 * 24 * 3600; // 30 days auto-expiry for Crew Rooms
-const ROOM_MAX_BYTES = 48000;
+const FREE_ENDPOINTS = ['xotelo', 'yeogi', 'room', 'watch'];
+const ROOM_TTL_SEC = 30 * 24 * 3600; // 30 days auto-expiry for Trip HQ Rooms
+const WATCH_TTL_SEC = 60 * 24 * 3600; // 60 days for Sniper Watchlist
+const ROOM_MAX_BYTES = 128000;
 
 function isValidRoomId(id) { return /^[a-z0-9]{6,16}$/.test(String(id || '')); }
 function makeRoomId() {
@@ -44,9 +45,12 @@ function makeRoomId() {
 function cleanStr(v, max = 60) {
   return String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, max);
 }
+function cleanUid(v) {
+  return String(v || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24);
+}
 function sanitizeCandidates(arr) {
   if (!Array.isArray(arr)) return [];
-  return arr.slice(0, 6).map((c, idx) => ({
+  return arr.slice(0, 8).map((c, idx) => ({
     id: cleanStr(c?.id || `c${idx}`, 32) || `c${idx}`,
     tp: c?.tp === 'dom' ? 'dom' : 'ovs',
     code: cleanStr(c?.code || c?.id || '', 24),
@@ -78,45 +82,151 @@ function sanitizeRoles(arr) {
     note: cleanStr(r?.note || '', 80),
   })).filter((r) => r.title);
 }
+function sanitizeShares(obj) {
+  if (!obj || typeof obj !== 'object') return null;
+  const out = {};
+  let cnt = 0;
+  for (const [k, v] of Object.entries(obj)) {
+    const mk = cleanStr(k, 20);
+    const nv = Math.max(0, Math.round(Number(v) || 0));
+    if (mk && nv > 0 && cnt < 12) { out[mk] = nv; cnt++; }
+  }
+  return cnt ? out : null;
+}
 function sanitizeExpenses(arr) {
   if (!Array.isArray(arr)) return [];
-  return arr.slice(0, 120).map((e, idx) => ({
+  return arr.slice(0, 150).map((e, idx) => ({
     id: cleanStr(e?.id || `e${idx}`, 32) || `e${idx}`,
-    title: cleanStr(e?.title || '', 40),
+    title: cleanStr(e?.title || '', 44),
     amount: Math.max(0, Number(e?.amount) || 0),
     curr: cleanStr(e?.curr || 'KRW', 6).toUpperCase() || 'KRW',
     payer: cleanStr(e?.payer || '', 20),
+    source: e?.source === 'pool' ? 'pool' : 'personal',
+    splitType: e?.splitType === 'custom' ? 'custom' : 'equal',
     participants: Array.isArray(e?.participants) ? e.participants.slice(0, 12).map((p) => cleanStr(p, 20)).filter(Boolean) : [],
+    shares: sanitizeShares(e?.shares),
+    createdBy: cleanStr(e?.createdBy || e?.payer || '', 20),
+    createdByUid: cleanUid(e?.createdByUid || ''),
     at: Number(e?.at) || Date.now(),
   })).filter((e) => e.title && e.amount > 0);
 }
+function sanitizeDeposits(arr) {
+  if (!Array.isArray(arr)) return [];
+  return arr.slice(0, 60).map((d, idx) => ({
+    id: cleanStr(d?.id || `dep${idx}`, 32) || `dep${idx}`,
+    member: cleanStr(d?.member || '', 20),
+    amount: Math.max(0, Math.round(Number(d?.amount) || 0)),
+    note: cleanStr(d?.note || '', 40),
+    createdByUid: cleanUid(d?.createdByUid || ''),
+    at: Number(d?.at) || Date.now(),
+  })).filter((d) => d.member && d.amount > 0);
+}
+function sanitizeVouchers(arr) {
+  if (!Array.isArray(arr)) return [];
+  return arr.slice(0, 24).map((v, idx) => ({
+    id: cleanStr(v?.id || `v${idx}`, 24) || `v${idx}`,
+    title: cleanStr(v?.title || '', 48),
+    code: cleanStr(v?.code || '', 48),
+    url: safeHttp(v?.url || ''),
+    note: cleanStr(v?.note || '', 90),
+    by: cleanStr(v?.by || '', 20),
+    createdByUid: cleanUid(v?.createdByUid || ''),
+  })).filter((v) => v.title);
+}
+function sanitizePlan(p) {
+  if (!p || typeof p !== 'object' || !Array.isArray(p.items)) return null;
+  const items = p.items.slice(0, 90).map((it, idx) => ({
+    id: cleanStr(it?.id || `pi_${idx}`, 36) || `pi_${idx}`,
+    day: Math.min(14, Math.max(1, Math.round(Number(it?.day) || 1))),
+    time: cleanStr(it?.time || '', 12),
+    cat: ['act', 'food', 'stay', 'flight'].includes(it?.cat) ? it.cat : 'act',
+    name: cleanStr(it?.name || '', 90),
+    note: cleanStr(it?.note || '', 160),
+    cost: Math.max(0, Math.round(Number(it?.cost) || 0)),
+    done: Boolean(it?.done),
+    mapUrl: safeHttp(it?.mapUrl || ''),
+    bookRef: cleanStr(it?.bookRef || '', 40),
+    bookUrl: safeHttp(it?.bookUrl || ''),
+    menu: cleanStr(it?.menu || '', 60),
+    _rainSwap: Boolean(it?._rainSwap),
+  })).filter((it) => it.name);
+  return {
+    title: cleanStr(p.title || '우리 여행 일정', 60),
+    days: Math.min(14, Math.max(1, Math.round(Number(p.days) || 3))),
+    date: isIsoDate(p.date) ? p.date : '',
+    meta: (p.meta && typeof p.meta === 'object') ? {
+      tp: p.meta.tp === 'dom' ? 'dom' : 'ovs',
+      id: cleanStr(p.meta.id || '', 24),
+      date: isIsoDate(p.meta.date) ? p.meta.date : '',
+      nights: Math.min(14, Math.max(1, Math.round(Number(p.meta.nights) || 3))),
+      pax: Math.min(12, Math.max(1, Math.round(Number(p.meta.pax) || 2))),
+      style: cleanStr(p.meta.style || 'value', 16),
+      stays: Array.isArray(p.meta.stays) ? p.meta.stays.slice(0, 3) : [],
+    } : null,
+    items,
+  };
+}
 function defaultRolesFor(cand) {
   const isDom = cand && cand.tp === 'dom';
-  const base = [
+  return [
     { id: 'r_air', title: isDom ? '✈️ 항공·KTX·교통 예매' : '✈️ 왕복 항공권 발권', owner: '각자', done: false, cancelBy: '', note: '' },
     { id: 'r_stay', title: '🏨 숙소 예약 (무료취소 확인)', owner: '', done: false, cancelBy: '', note: '' },
     { id: 'r_net', title: isDom ? '🚗 렌터카·주차 예약' : '📱 유심·eSIM / 공항철도', owner: '', done: false, cancelBy: '', note: '' },
     { id: 'r_food', title: '🍽️ 대표 맛집·액티비티 예약', owner: '', done: false, cancelBy: '', note: '' },
   ];
-  return base;
 }
 function applyRoomAction(room, body) {
   const act = cleanStr(body?.action || '', 24);
+  const uid = cleanUid(body?.uid || '');
   room.members = Array.isArray(room.members) ? room.members : [];
+  room.uids = (room.uids && typeof room.uids === 'object') ? room.uids : {};
+  room.treasurer = cleanStr(room.treasurer || room.host || '나', 16);
   room.votes = (room.votes && typeof room.votes === 'object') ? room.votes : {};
   room.roles = Array.isArray(room.roles) ? room.roles : [];
   room.pace = (room.pace && typeof room.pace === 'object') ? room.pace : {};
   room.expenses = Array.isArray(room.expenses) ? room.expenses : [];
+  room.deposits = Array.isArray(room.deposits) ? room.deposits : [];
   room.accounts = (room.accounts && typeof room.accounts === 'object') ? room.accounts : {};
+  room.chat = Array.isArray(room.chat) ? room.chat : [];
+  room.unavail = (room.unavail && typeof room.unavail === 'object') ? room.unavail : {};
+  room.diet = (room.diet && typeof room.diet === 'object') ? room.diet : {};
+  room.vouchers = Array.isArray(room.vouchers) ? room.vouchers : [];
 
+  const isTreasurer = Boolean(
+    (uid && room.uids[room.treasurer] && room.uids[room.treasurer] === uid)
+    || (uid && room.uids[room.host] && room.uids[room.host] === uid)
+    || (!room.uids[room.treasurer] && cleanStr(body?.member || '', 16) === room.treasurer)
+  );
   const ensureMember = (name) => {
     const m = cleanStr(name, 16);
-    if (m && !room.members.includes(m) && room.members.length < 12) room.members.push(m);
+    if (!m) return '';
+    // If this device's UID was previously registered under placeholder '나', cleanly rename '나' -> m
+    if (uid && m !== '나' && room.uids['나'] === uid && !room.uids[m]) {
+      room.members = room.members.map((x) => (x === '나' ? m : x));
+      room.members = [...new Set(room.members)];
+      delete room.uids['나'];
+      room.uids[m] = uid;
+      if (room.host === '나') room.host = m;
+      if (room.treasurer === '나') room.treasurer = m;
+      room.expenses.forEach((e) => {
+        if (e.payer === '나') e.payer = m;
+        if (e.createdBy === '나') e.createdBy = m;
+        if (Array.isArray(e.participants)) e.participants = [...new Set(e.participants.map((p) => (p === '나' ? m : p)))];
+      });
+      room.deposits.forEach((d) => { if (d.member === '나') d.member = m; });
+      room.chat.forEach((c) => { if (c.member === '나' && c.uid === uid) c.member = m; });
+      return m;
+    }
+    if (!room.members.includes(m) && room.members.length < 12) room.members.push(m);
+    if (uid && !room.uids[m]) room.uids[m] = uid;
     return m;
   };
 
   if (act === 'join') {
     ensureMember(body.member);
+  } else if (act === 'set_treasurer') {
+    const m = ensureMember(body.member);
+    if (m && isTreasurer) room.treasurer = m;
   } else if (act === 'vote') {
     const m = ensureMember(body.member);
     const cid = cleanStr(body.candId, 32);
@@ -125,6 +235,13 @@ function applyRoomAction(room, body) {
       if (!room.votes[cid] || typeof room.votes[cid] !== 'object') room.votes[cid] = {};
       if (ch === 'none') delete room.votes[cid][m];
       else room.votes[cid][m] = ch;
+    }
+  } else if (act === 'add_cand') {
+    const c = sanitizeCandidates([body.cand])[0];
+    if (c) {
+      room.candidates = (room.candidates || []).filter((x) => x.id !== c.id);
+      room.candidates.push(c);
+      if (room.candidates.length > 8) room.candidates = room.candidates.slice(-8);
     }
   } else if (act === 'lock') {
     const cid = cleanStr(body.candId, 32);
@@ -168,16 +285,104 @@ function applyRoomAction(room, body) {
         focus: body.focus === 'spot' ? 'spot' : 'food',
       };
     }
+  } else if (act === 'unavail') {
+    const m = ensureMember(body.member);
+    if (m && Array.isArray(body.dates)) {
+      room.unavail[m] = [...new Set(body.dates.filter(isIsoDate))].sort().slice(0, 45);
+    }
+  } else if (act === 'diet') {
+    const m = ensureMember(body.member);
+    if (m && Array.isArray(body.flags)) {
+      room.diet[m] = [...new Set(body.flags.map((f) => cleanStr(f, 24)).filter(Boolean))].slice(0, 10);
+    }
+  } else if (act === 'chat') {
+    const m = ensureMember(body.member);
+    const text = cleanStr(body.text, 240);
+    if (m && text) {
+      room.chat.push({
+        id: 'ch_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5),
+        member: m,
+        uid,
+        text,
+        kind: cleanStr(body.kind || 'msg', 16),
+        at: Date.now(),
+      });
+      if (room.chat.length > 80) room.chat = room.chat.slice(-80);
+    }
+  } else if (act === 'del_chat') {
+    const cid = cleanStr(body.chatId, 36);
+    room.chat = room.chat.filter((c) => !(c.id === cid && (!c.uid || c.uid === uid || isTreasurer)));
+  } else if (act === 'anon_ping') {
+    const kind = ['rest', 'hungry', 'budget'].includes(body.kind) ? body.kind : 'rest';
+    room.anonPing = { kind, at: Date.now() };
+  } else if (act === 'meetup') {
+    if (body.clear) {
+      room.meetup = null;
+    } else {
+      const m = ensureMember(body.member);
+      const place = cleanStr(body.place, 60);
+      if (place) {
+        room.meetup = {
+          place,
+          time: cleanStr(body.time || '', 16),
+          mapUrl: safeHttp(body.mapUrl || ''),
+          by: m || '나',
+          statuses: { [m || '나']: 'arrived' },
+          at: Date.now(),
+        };
+      }
+    }
+  } else if (act === 'meetup_status') {
+    const m = ensureMember(body.member);
+    const st = ['going', 'browsing', 'arrived'].includes(body.status) ? body.status : 'going';
+    if (m && room.meetup) {
+      room.meetup.statuses = room.meetup.statuses || {};
+      room.meetup.statuses[m] = st;
+    }
+  } else if (act === 'add_voucher') {
+    const v = sanitizeVouchers([{ ...body.voucher, createdByUid: uid }])[0];
+    if (v && room.vouchers.length < 24) {
+      room.vouchers = room.vouchers.filter((x) => x.id !== v.id);
+      room.vouchers.push(v);
+    }
+  } else if (act === 'del_voucher') {
+    const vid = cleanStr(body.voucherId, 24);
+    room.vouchers = room.vouchers.filter((v) => !(v.id === vid && (!v.createdByUid || v.createdByUid === uid || isTreasurer)));
   } else if (act === 'add_exp') {
-    const exp = sanitizeExpenses([body.exp])[0];
-    if (exp && room.expenses.length < 120) {
-      if (exp.payer) ensureMember(exp.payer);
+    const exp = sanitizeExpenses([{ ...body.exp, createdByUid: uid || body.exp?.createdByUid }])[0];
+    if (exp && room.expenses.length < 150) {
+      if (exp.payer && exp.source !== 'pool') ensureMember(exp.payer);
       room.expenses = room.expenses.filter((x) => x.id !== exp.id);
       room.expenses.push(exp);
     }
   } else if (act === 'del_exp') {
     const eid = cleanStr(body.expId, 32);
-    room.expenses = room.expenses.filter((x) => x.id !== eid);
+    room.expenses = room.expenses.filter((x) => !(x.id === eid && (!x.createdByUid || x.createdByUid === uid || isTreasurer)));
+  } else if (act === 'add_deposit') {
+    const dep = sanitizeDeposits([{ ...body.deposit, createdByUid: uid }])[0];
+    if (dep && room.deposits.length < 60) {
+      ensureMember(dep.member);
+      room.deposits = room.deposits.filter((x) => x.id !== dep.id);
+      room.deposits.push(dep);
+    }
+  } else if (act === 'del_deposit') {
+    const did = cleanStr(body.depositId, 32);
+    room.deposits = room.deposits.filter((d) => !(d.id === did && (!d.createdByUid || d.createdByUid === uid || isTreasurer)));
+  } else if (act === 'reset_split') {
+    if (isTreasurer) {
+      room.expenses = [];
+      room.deposits = [];
+    }
+  } else if (act === 'sync_plan') {
+    const sp = sanitizePlan(body.plan);
+    if (sp) room.plan = sp;
+  } else if (act === 'set_flight_time') {
+    room.flightTimer = {
+      depTime: cleanStr(body.depTime || '', 10),
+      moveMin: Math.min(180, Math.max(15, Math.round(Number(body.moveMin) || 50))),
+      intl: body.intl !== false,
+      label: cleanStr(body.label || '귀국 항공편', 40),
+    };
   } else if (act === 'set_account') {
     const m = ensureMember(body.member);
     if (m) {
@@ -207,7 +412,7 @@ function corsHeaders(origin) {
   const allow = origin && isAllowedOrigin(origin) ? origin : 'https://rain8840.github.io';
   return {
     'Access-Control-Allow-Origin': allow,
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type',
     'Access-Control-Expose-Headers': 'X-TG-Cache',
     'Access-Control-Max-Age': '86400',
@@ -390,6 +595,7 @@ export default {
         try { body = await request.json(); } catch (_) { return jsonResp({ ok: false, error: 'Invalid JSON' }, 400, origin); }
         const id = makeRoomId();
         const host = cleanStr(body?.host || '나', 16) || '나';
+        const hostUid = cleanUid(body?.uid || '');
         const cands = sanitizeCandidates(body?.candidates);
         const members = Array.isArray(body?.members) && body.members.length
           ? [...new Set(body.members.map((m) => cleanStr(m, 16)).filter(Boolean))].slice(0, 12)
@@ -397,11 +603,15 @@ export default {
         if (!members.includes(host)) members.unshift(host);
         const lockedId = cleanStr(body?.lockedId || '', 32);
         const roles = sanitizeRoles(body?.roles).length ? sanitizeRoles(body?.roles) : defaultRolesFor(cands[0]);
+        const uids = {};
+        if (hostUid) uids[host] = hostUid;
         const room = {
-          v: 1,
+          v: 2,
           id,
-          title: cleanStr(body?.title || '우리 여행 모임방', 48) || '우리 여행 모임방',
+          title: cleanStr(body?.title || '우리 여행 본부', 48) || '우리 여행 본부',
           host,
+          treasurer: host,
+          uids,
           date: isIsoDate(body?.date) ? body.date : '',
           nights: Math.min(14, Math.max(1, Math.round(Number(body?.nights) || 3))),
           pax: Math.min(12, Math.max(1, Math.round(Number(body?.pax) || members.length || 2))),
@@ -411,7 +621,16 @@ export default {
           lockedId,
           roles,
           pace: (body?.pace && typeof body.pace === 'object') ? body.pace : {},
+          unavail: (body?.unavail && typeof body.unavail === 'object') ? body.unavail : {},
+          diet: (body?.diet && typeof body.diet === 'object') ? body.diet : {},
+          chat: [],
+          anonPing: null,
+          meetup: null,
+          flightTimer: null,
+          vouchers: sanitizeVouchers(body?.vouchers),
+          plan: sanitizePlan(body?.plan),
           expenses: sanitizeExpenses(body?.expenses),
+          deposits: sanitizeDeposits(body?.deposits),
           accounts: (body?.accounts && typeof body.accounts === 'object') ? body.accounts : {},
           createdAt: Date.now(),
           updatedAt: Date.now(),
@@ -444,6 +663,58 @@ export default {
       return jsonResp({ ok: false, error: 'Method or path not allowed' }, 405, origin);
     }
 
+    // FREE Sniper Watchlist (KV: watch:<id>) + Optional ntfy.sh 0-won test push
+    if (path === '/watch' || path.startsWith('/watch/')) {
+      const kv = env && env.CREW_ROOMS;
+      if (!kv) {
+        return jsonResp({ ok: false, error: 'kv_unconfigured' }, 503, origin, { 'Cache-Control': 'no-store' });
+      }
+      const parts = path.split('/').filter(Boolean);
+      if (request.method === 'POST' && parts.length === 1) {
+        let body;
+        try { body = await request.json(); } catch (_) { return jsonResp({ ok: false, error: 'Invalid JSON' }, 400, origin); }
+        const wid = isValidRoomId(body?.id) ? body.id : makeRoomId();
+        const topic = cleanStr(body?.ntfyTopic || '', 48).replace(/[^a-zA-Z0-9_-]/g, '');
+        const rule = {
+          id: wid,
+          dep: ['all', 'metro', 'local'].includes(body?.dep) ? body.dep : 'all',
+          reg: cleanStr(body?.reg || 'all', 10),
+          maxLeave: Math.min(10, Math.max(-1, Math.round(Number(body?.maxLeave ?? 2)))),
+          maxPrice: Math.min(2000000, Math.max(100000, Math.round(Number(body?.maxPrice || 350000)))),
+          minPax: Math.min(8, Math.max(1, Math.round(Number(body?.minPax || 1)))),
+          ntfyTopic: topic,
+          updatedAt: Date.now(),
+        };
+        await kv.put(`watch:${wid}`, JSON.stringify(rule), { expirationTtl: WATCH_TTL_SEC });
+        return jsonResp({ ok: true, id: wid, rule }, 200, origin, { 'Cache-Control': 'no-store' });
+      }
+      if (request.method === 'POST' && parts.length === 2 && parts[1] === 'test-ntfy') {
+        let body;
+        try { body = await request.json(); } catch (_) { return jsonResp({ ok: false, error: 'Invalid JSON' }, 400, origin); }
+        const topic = cleanStr(body?.ntfyTopic || '', 48).replace(/[^a-zA-Z0-9_-]/g, '');
+        if (!topic || topic.length < 5) return jsonResp({ ok: false, error: 'Invalid topic (min 5 chars)' }, 400, origin);
+        const msg = cleanStr(body?.message || '🎯 여행 길잡이 땡처리 스나이퍼 알림이 정상 연결되었습니다!', 200);
+        const r = await fetch(`https://ntfy.sh/${encodeURIComponent(topic)}`, {
+          method: 'POST',
+          headers: { Title: 'Travel Guide Sniper', Priority: 'default' },
+          body: msg,
+        });
+        return jsonResp({ ok: r.ok, status: r.status }, r.ok ? 200 : 502, origin, { 'Cache-Control': 'no-store' });
+      }
+      if (parts.length === 2 && isValidRoomId(parts[1])) {
+        if (request.method === 'GET') {
+          const raw = await kv.get(`watch:${parts[1]}`);
+          if (!raw) return jsonResp({ ok: false, error: 'Not found' }, 404, origin);
+          return jsonResp({ ok: true, rule: JSON.parse(raw) }, 200, origin, { 'Cache-Control': 'no-store' });
+        }
+        if (request.method === 'DELETE') {
+          await kv.delete(`watch:${parts[1]}`);
+          return jsonResp({ ok: true }, 200, origin, { 'Cache-Control': 'no-store' });
+        }
+      }
+      return jsonResp({ ok: false, error: 'Method or path not allowed' }, 405, origin);
+    }
+
     if (request.method !== 'GET') {
       return jsonResp({ ok: false, error: 'Method not allowed' }, 405, origin);
     }
@@ -452,7 +723,7 @@ export default {
       return jsonResp({
         ok: true,
         service: 'travel-guide-live-proxy',
-        version: '4.0',
+        version: '5.0',
         hasKey: Boolean(env && env.SERPAPI_KEY),
         hasCrewKv: Boolean(env && env.CREW_ROOMS),
         cacheTtlSec: CACHE_TTL_SEC,
