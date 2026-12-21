@@ -33,7 +33,7 @@ const ENDPOINTS = ['flights', 'hotels', 'hotel-detail', 'explore', 'places', 'ev
 const FREE_ENDPOINTS = ['xotelo', 'yeogi', 'room', 'watch'];
 const ROOM_TTL_SEC = 30 * 24 * 3600; // 30 days auto-expiry for Trip HQ Rooms
 const WATCH_TTL_SEC = 60 * 24 * 3600; // 60 days for Sniper Watchlist
-const ROOM_MAX_BYTES = 128000;
+const ROOM_MAX_BYTES = 180000;
 
 function isValidRoomId(id) { return /^[a-z0-9]{6,16}$/.test(String(id || '')); }
 function makeRoomId() {
@@ -164,6 +164,66 @@ function sanitizePlan(p) {
       stays: Array.isArray(p.meta.stays) ? p.meta.stays.slice(0, 3) : [],
     } : null,
     items,
+  };
+}
+function sanitizePlanPoll(pp) {
+  if (!pp || typeof pp !== 'object' || !Array.isArray(pp.slots)) return null;
+  const slots = pp.slots.slice(0, 48).map((s, si) => {
+    const opts = (Array.isArray(s?.options) ? s.options : []).slice(0, 4).map((o, oi) => ({
+      id: cleanStr(o?.id || `o${oi}`, 20) || `o${oi}`,
+      name: cleanStr(o?.name || '', 68),
+      sub: cleanStr(o?.sub || '', 90),
+      area: cleanStr(o?.area || '', 28),
+      cost: Math.max(0, Math.round(Number(o?.cost) || 0)),
+      lat: (typeof o?.lat === 'number' && Number.isFinite(o.lat)) ? Math.round(o.lat * 1e5) / 1e5 : null,
+      lng: (typeof o?.lng === 'number' && Number.isFinite(o.lng)) ? Math.round(o.lng * 1e5) / 1e5 : null,
+      url: safeHttp(o?.url || ''),
+      note: cleanStr(o?.note || '', 120),
+      tip: cleanStr(o?.tip || '', 120),
+      menu: cleanStr(o?.menu || '', 60),
+      modeKey: cleanStr(o?.modeKey || '', 20),
+      isOrig: Boolean(o?.isOrig),
+    })).filter((o) => o.name);
+    const votes = {};
+    if (s?.votes && typeof s.votes === 'object') {
+      for (const [ok, arr] of Object.entries(s.votes)) {
+        if (Array.isArray(arr)) votes[cleanStr(ok, 20)] = [...new Set(arr.map((m) => cleanStr(m, 16)).filter(Boolean))].slice(0, 12);
+      }
+    }
+    return {
+      id: cleanStr(s?.id || `sl_${si}`, 28) || `sl_${si}`,
+      day: Math.min(14, Math.max(0, Math.round(Number(s?.day) || 0))),
+      cat: ['stay', 'food', 'transit', 'act'].includes(s?.cat) ? s.cat : 'act',
+      label: cleanStr(s?.label || '', 44),
+      origTime: cleanStr(s?.origTime || '', 10),
+      options: opts,
+      votes,
+      pickedId: cleanStr(s?.pickedId || (opts[0]?.id || ''), 20),
+    };
+  }).filter((s) => s.options.length > 0);
+  if (!slots.length) return null;
+  return {
+    id: cleanStr(pp.id || `pp_${Date.now().toString(36).slice(-5)}`, 28),
+    title: cleanStr(pp.title || '우리 여행 일정 투표', 56),
+    tp: pp.tp === 'dom' ? 'dom' : 'ovs',
+    cityId: cleanStr(pp.cityId || '', 24),
+    date: isIsoDate(pp.date) ? pp.date : '',
+    nights: Math.min(14, Math.max(1, Math.round(Number(pp.nights) || 3))),
+    pax: Math.min(12, Math.max(1, Math.round(Number(pp.pax) || 2))),
+    uploadedBy: cleanStr(pp.uploadedBy || '나', 16),
+    uploadedAt: Number(pp.uploadedAt) || Date.now(),
+    finalized: Boolean(pp.finalized),
+    routeSummary: cleanStr(pp.routeSummary || '', 140),
+    passVerdict: (pp.passVerdict && typeof pp.passVerdict === 'object') ? {
+      recommend: cleanStr(pp.passVerdict.recommend || '', 24),
+      passName: cleanStr(pp.passVerdict.passName || '', 44),
+      passKrw: Math.max(0, Math.round(Number(pp.passVerdict.passKrw) || 0)),
+      singleKrw: Math.max(0, Math.round(Number(pp.passVerdict.singleKrw) || 0)),
+      diffKrw: Math.round(Number(pp.passVerdict.diffKrw) || 0),
+      cashKrw: Math.max(0, Math.round(Number(pp.passVerdict.cashKrw) || 0)),
+      summary: cleanStr(pp.passVerdict.summary || '', 140),
+    } : null,
+    slots,
   };
 }
 function defaultRolesFor(cand) {
@@ -376,6 +436,85 @@ function applyRoomAction(room, body) {
   } else if (act === 'sync_plan') {
     const sp = sanitizePlan(body.plan);
     if (sp) room.plan = sp;
+  } else if (act === 'upload_plan_poll') {
+    const pp = sanitizePlanPoll(body.planPoll);
+    if (pp) {
+      room.planPoll = pp;
+      const m = ensureMember(body.member || pp.uploadedBy);
+      const sp = sanitizePlan(body.plan);
+      if (sp) room.plan = sp;
+      room.chat.push({
+        id: 'ch_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5),
+        member: m || '나',
+        uid,
+        text: `📋 [${pp.title}] 일자·항목별 대안 투표(${pp.slots.length}개 항목)를 올렸습니다! 🗳️ 투표 탭에서 골라주세요.`,
+        kind: 'poll',
+        at: Date.now(),
+      });
+      if (room.chat.length > 80) room.chat = room.chat.slice(-80);
+    }
+  } else if (act === 'vote_plan_slot') {
+    const m = ensureMember(body.member);
+    const sid = cleanStr(body.slotId, 28);
+    const oid = cleanStr(body.optId, 20);
+    if (m && sid && oid && room.planPoll && Array.isArray(room.planPoll.slots)) {
+      const slot = room.planPoll.slots.find((s) => s.id === sid);
+      if (slot && slot.options.some((o) => o.id === oid)) {
+        slot.votes = slot.votes || {};
+        const curList = Array.isArray(slot.votes[oid]) ? slot.votes[oid] : [];
+        const wasPicked = curList.includes(m);
+        // Single-choice per slot: clear previous vote by this member in this slot
+        for (const k of Object.keys(slot.votes)) {
+          if (Array.isArray(slot.votes[k])) slot.votes[k] = slot.votes[k].filter((x) => x !== m);
+        }
+        if (!wasPicked) {
+          slot.votes[oid] = [...(slot.votes[oid] || []), m];
+        }
+      }
+    }
+  } else if (act === 'pick_plan_slot') {
+    const sid = cleanStr(body.slotId, 28);
+    const oid = cleanStr(body.optId, 20);
+    if (isTreasurer && sid && oid && room.planPoll && Array.isArray(room.planPoll.slots)) {
+      const slot = room.planPoll.slots.find((s) => s.id === sid);
+      if (slot && slot.options.some((o) => o.id === oid)) {
+        slot.pickedId = oid;
+      }
+    }
+  } else if (act === 'finalize_plan_poll') {
+    if (isTreasurer && room.planPoll) {
+      const sp = sanitizePlan(body.plan);
+      if (sp) room.plan = sp;
+      room.planPoll.finalized = true;
+      if (body.routeSummary) room.planPoll.routeSummary = cleanStr(body.routeSummary, 140);
+      if (body.passVerdict && typeof body.passVerdict === 'object') {
+        room.planPoll.passVerdict = {
+          recommend: cleanStr(body.passVerdict.recommend || '', 24),
+          passName: cleanStr(body.passVerdict.passName || '', 44),
+          passKrw: Math.max(0, Math.round(Number(body.passVerdict.passKrw) || 0)),
+          singleKrw: Math.max(0, Math.round(Number(body.passVerdict.singleKrw) || 0)),
+          diffKrw: Math.round(Number(body.passVerdict.diffKrw) || 0),
+          cashKrw: Math.max(0, Math.round(Number(body.passVerdict.cashKrw) || 0)),
+          summary: cleanStr(body.passVerdict.summary || '', 140),
+        };
+      }
+      if (body.picks && typeof body.picks === 'object') {
+        room.planPoll.slots.forEach((s) => {
+          const p = cleanStr(body.picks[s.id] || '', 20);
+          if (p && s.options.some((o) => o.id === p)) s.pickedId = p;
+        });
+      }
+      const m = ensureMember(body.member || room.treasurer);
+      room.chat.push({
+        id: 'ch_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5),
+        member: m || room.treasurer,
+        uid,
+        text: `✅ 총무 최종 확정! ${cleanStr(body.chatSummary || '최적 동선·웨이팅 회피·교통패스 계산 완료', 180)}`,
+        kind: 'final',
+        at: Date.now(),
+      });
+      if (room.chat.length > 80) room.chat = room.chat.slice(-80);
+    }
   } else if (act === 'set_flight_time') {
     room.flightTimer = {
       depTime: cleanStr(body.depTime || '', 10),
@@ -629,6 +768,7 @@ export default {
           flightTimer: null,
           vouchers: sanitizeVouchers(body?.vouchers),
           plan: sanitizePlan(body?.plan),
+          planPoll: sanitizePlanPoll(body?.planPoll),
           expenses: sanitizeExpenses(body?.expenses),
           deposits: sanitizeDeposits(body?.deposits),
           accounts: (body?.accounts && typeof body.accounts === 'object') ? body.accounts : {},
@@ -723,7 +863,7 @@ export default {
       return jsonResp({
         ok: true,
         service: 'travel-guide-live-proxy',
-        version: '5.0',
+        version: '5.1',
         hasKey: Boolean(env && env.SERPAPI_KEY),
         hasCrewKv: Boolean(env && env.CREW_ROOMS),
         cacheTtlSec: CACHE_TTL_SEC,
