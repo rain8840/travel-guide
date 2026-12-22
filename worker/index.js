@@ -30,7 +30,7 @@ const XOTELO_TTL_SEC = 10800;      // 3 hours — Xotelo free multi-OTA rates (0
 const YEOGI_TTL_SEC = 900;         // 15 min — Yeogi direct detail page (0 SerpApi credits)
 const SERP_BASE = 'https://serpapi.com/search.json';
 const ENDPOINTS = ['flights', 'hotels', 'hotel-detail', 'explore', 'places', 'events', 'reviews'];
-const FREE_ENDPOINTS = ['xotelo', 'yeogi', 'room', 'watch', 'resolve-link'];
+const FREE_ENDPOINTS = ['xotelo', 'yeogi', 'room', 'watch', 'resolve-link', 'translate'];
 const ROOM_TTL_SEC = 30 * 24 * 3600; // 30 days auto-expiry for Trip HQ Rooms
 const WATCH_TTL_SEC = 60 * 24 * 3600; // 60 days for Sniper Watchlist
 const ROOM_MAX_BYTES = 180000;
@@ -414,10 +414,17 @@ function applyRoomAction(room, body) {
     room.vouchers = room.vouchers.filter((v) => !(v.id === vid && (!v.createdByUid || v.createdByUid === uid || isTreasurer)));
   } else if (act === 'add_exp') {
     const exp = sanitizeExpenses([{ ...body.exp, createdByUid: uid || body.exp?.createdByUid }])[0];
-    if (exp && room.expenses.length < 150) {
+    if (exp) {
       if (exp.payer && exp.source !== 'pool') ensureMember(exp.payer);
-      room.expenses = room.expenses.filter((x) => x.id !== exp.id);
-      room.expenses.push(exp);
+      const exIdx = room.expenses.findIndex((x) => x.id === exp.id);
+      if (exIdx >= 0) {
+        const prev = room.expenses[exIdx];
+        if (!prev.createdByUid || prev.createdByUid === uid || isTreasurer) {
+          room.expenses[exIdx] = { ...exp, createdByUid: prev.createdByUid || exp.createdByUid };
+        }
+      } else if (room.expenses.length < 150) {
+        room.expenses.push(exp);
+      }
     }
   } else if (act === 'del_exp') {
     const eid = cleanStr(body.expId, 32);
@@ -429,13 +436,29 @@ function applyRoomAction(room, body) {
       room.deposits = room.deposits.filter((x) => x.id !== dep.id);
       room.deposits.push(dep);
     }
+  } else if (act === 'batch_deposit') {
+    const deps = sanitizeDeposits(Array.isArray(body.deposits) ? body.deposits.slice(0, 12).map((d) => ({ ...d, createdByUid: uid })) : []);
+    for (const dep of deps) {
+      if (room.deposits.length >= 60) break;
+      ensureMember(dep.member);
+      room.deposits = room.deposits.filter((x) => x.id !== dep.id);
+      room.deposits.push(dep);
+    }
   } else if (act === 'del_deposit') {
     const did = cleanStr(body.depositId, 32);
     room.deposits = room.deposits.filter((d) => !(d.id === did && (!d.createdByUid || d.createdByUid === uid || isTreasurer)));
+  } else if (act === 'toggle_settled') {
+    room.settledTransfers = (room.settledTransfers && typeof room.settledTransfers === 'object') ? room.settledTransfers : {};
+    const sk = cleanStr(body.key || '', 48);
+    if (sk) {
+      if (body.settled) room.settledTransfers[sk] = Date.now();
+      else delete room.settledTransfers[sk];
+    }
   } else if (act === 'reset_split') {
     if (isTreasurer) {
       room.expenses = [];
       room.deposits = [];
+      room.settledTransfers = {};
     }
   } else if (act === 'sync_plan') {
     const sp = sanitizePlan(body.plan);
@@ -920,6 +943,7 @@ export default {
           budgetCaps: {},
           expenses: sanitizeExpenses(body?.expenses),
           deposits: sanitizeDeposits(body?.deposits),
+          settledTransfers: {},
           accounts: (body?.accounts && typeof body.accounts === 'object') ? body.accounts : {},
           createdAt: Date.now(),
           updatedAt: Date.now(),
@@ -1123,6 +1147,40 @@ export default {
       return jsonResp({ ok: false, error: 'Method or path not allowed' }, 405, origin);
     }
 
+    // FREE Real-Time Korean Translation Proxy (0 SerpApi credits, 1:1 JSON array — zero line bleed!)
+    if (path === '/translate' && request.method === 'POST') {
+      let body;
+      try { body = await request.json(); } catch (_) { return jsonResp({ ok: false, error: 'Invalid JSON' }, 400, origin); }
+      const rawArr = Array.isArray(body?.texts) ? body.texts.slice(0, 36).map((t) => String(t == null ? '' : t).replace(/\s+/g, ' ').trim().slice(0, 220)) : [];
+      if (!rawArr.length) return jsonResp({ ok: true, translated: [] }, 200, origin);
+      const out = rawArr.slice();
+      const params = new URLSearchParams();
+      rawArr.forEach((t) => params.append('q', t || ' '));
+      for (const host of ['translate.googleapis.com', 'clients5.google.com']) {
+        try {
+          const gResp = await fetch(`https://${host}/translate_a/t?client=dict-chrome-ex&sl=auto&tl=ko`, {
+            method: 'POST',
+            headers: {
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
+              'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+            },
+            body: params.toString(),
+          });
+          if (gResp.ok) {
+            const gJson = await gResp.json().catch(() => null);
+            if (Array.isArray(gJson) && gJson.length === rawArr.length) {
+              gJson.forEach((entry, idx) => {
+                const tr = Array.isArray(entry) ? String(entry[0] || '').trim() : String(entry || '').trim();
+                if (tr) out[idx] = tr;
+              });
+              break;
+            }
+          }
+        } catch (_) {}
+      }
+      return jsonResp({ ok: true, translated: out }, 200, origin, { 'Cache-Control': 'no-store' });
+    }
+
     if (request.method !== 'GET') {
       return jsonResp({ ok: false, error: 'Method not allowed' }, 405, origin);
     }
@@ -1131,7 +1189,7 @@ export default {
       return jsonResp({
         ok: true,
         service: 'travel-guide-live-proxy',
-        version: '5.5',
+        version: '5.6',
         hasKey: Boolean(env && env.SERPAPI_KEY),
         hasCrewKv: Boolean(env && env.CREW_ROOMS),
         cacheTtlSec: CACHE_TTL_SEC,

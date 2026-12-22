@@ -6193,3 +6193,85 @@ a { color: inherit; text-decoration: none; }
   cursor: pointer;
   text-align: left;
 }
+/* v15.0 Ultra-Easy Toss-Style Shared Fund & Split UI */
+.sp-pool-wallet {
+  margin-top: 8px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(16, 185, 129, .12), rgba(14, 165, 233, .08));
+  border: 1px solid rgba(16, 185, 129, .32);
+}
+.sp-xfer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: var(--surface-pill);
+  border: 1px solid var(--line);
+  transition: opacity .15s ease, background .15s ease;
+}
+.sp-xfer-row.is-settled {
+  opacity: .62;
+  background: color-mix(in srgb, #10b981 8%, var(--surface-pill));
+  border-color: color-mix(in srgb, #10b981 30%, var(--line));
+}
+.sp-xfer-row.is-settled .sp-xfer-amt {
+  text-decoration: line-through;
+  color: var(--muted) !important;
+}
+.sp-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 7px;
+}
+.sp-preset-btn {
+  border: 1px solid var(--line);
+  background: var(--surface-pill);
+  color: var(--ink-2);
+  border-radius: 9px;
+  padding: 5px 4px;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: center;
+  white-space: nowrap;
+}
+.sp-preset-btn.active {
+  background: var(--brand-soft);
+  border-color: var(--brand);
+  color: var(--brand-ink);
+}
+.sp-amt-pills {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.sp-amt-pill {
+  border: 1px solid var(--line);
+  background: var(--surface-pill);
+  color: var(--ink-2);
+  border-radius: 7px;
+  padding: 3px 8px;
+  font-size: 10.8px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.sp-amt-pill:active { transform: scale(.96); }
+.sp-part-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line);
+}
+.sp-row-tight.is-edit {
+  cursor: pointer;
+  border-radius: 8px;
+  padding: 7px 4px;
+}
+.sp-row-tight.is-edit:hover { background: var(--surface-pill); }

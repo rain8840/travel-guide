@@ -242,7 +242,7 @@
     oc_af: ['#115e59', '#059669'],
     kr: ['#be123c', '#f43f5e'],
   };
-  const WG_LS_KEY = 'tg_wg_live_v2';
+  const WG_LS_KEY = 'tg_wg_live_v3';
   const WG_TTL_MS = 7 * 24 * 3600 * 1000;
   const wgShardCache = new Map();
   const wgShardInflight = new Map();
@@ -3098,6 +3098,85 @@
       localStorage.setItem(WG_LS_KEY, JSON.stringify(all));
     } catch (_) {}
   }
+  const _koTrMem = new Map();
+  function needsKoText(str, isName = false) {
+    const s = String(str || '').trim();
+    if (!s) return false;
+    if (/[가-힣]/.test(s)) {
+      const koCnt = (s.match(/[가-힣]/g) || []).length;
+      const latCnt = (s.match(/[A-Za-z]/g) || []).length;
+      return latCnt > 35 && koCnt < 4;
+    }
+    if (/[A-Za-z]{2,}/.test(s)) return true;
+    if (isName && /[\u3040-\u30ff\u4e00-\u9fff]/.test(s)) return true;
+    return false;
+  }
+  async function translateTextsToKo(texts) {
+    const clean = texts.map((t) => String(t == null ? '' : t).replace(/\s+/g, ' ').trim());
+    const uniq = [...new Set(clean.filter((s) => s && !_koTrMem.has(s)))];
+    if (uniq.length) {
+      const apiBase = (typeof getCrewApiBase === 'function') ? getCrewApiBase() : DEFAULT_LIVE_PROXY;
+      for (let i = 0; i < uniq.length; i += 28) {
+        const chunk = uniq.slice(i, i + 28);
+        try {
+          const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+          const tm = ctrl ? setTimeout(() => ctrl.abort(), 9000) : null;
+          const resp = await fetch(`${apiBase}/translate`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ texts: chunk }),
+            signal: ctrl ? ctrl.signal : undefined,
+          });
+          if (tm) clearTimeout(tm);
+          if (resp.ok) {
+            const d = await resp.json().catch(() => null);
+            if (d && d.ok && Array.isArray(d.translated)) {
+              chunk.forEach((orig, idx) => {
+                const tr = String(d.translated[idx] || '').trim();
+                if (tr) _koTrMem.set(orig, tr);
+              });
+            }
+          }
+        } catch (_) {}
+      }
+    }
+    return clean.map((s) => _koTrMem.get(s) || s);
+  }
+  async function localizeWorldGuideKo(rec) {
+    if (!rec || typeof rec !== 'object') return rec;
+    const refs = [];
+    const queue = [];
+    const addField = (obj, key, isName = false) => {
+      const v = String(obj?.[key] || '').trim();
+      if (v && needsKoText(v, isName)) {
+        refs.push({ obj, key, isName, orig: v });
+        queue.push(v);
+      }
+    };
+    addField(rec, 'sum', false);
+    for (const grp of ['sp', 'fd', 'st']) {
+      for (const it of (Array.isArray(rec[grp]) ? rec[grp] : [])) {
+        if (!it || typeof it !== 'object') continue;
+        if (it.d) it.d = String(it.d).replace(/\s*\(OpenStreetMap\)\s*/gi, '').trim();
+        addField(it, 'n', true);
+        addField(it, 'd', false);
+        addField(it, 'p', false);
+        addField(it, 'h', false);
+        if (it.a && !/[가-힣\u3040-\u30ff\u4e00-\u9fff]/.test(it.a)) delete it.a;
+      }
+    }
+    if (queue.length) {
+      const translated = await translateTextsToKo(queue);
+      refs.forEach((r, idx) => {
+        const tr = translated[idx];
+        if (tr && tr !== r.orig) {
+          if (r.isName && !r.obj.en && /[A-Za-z]{2,}/.test(r.orig)) r.obj.en = r.orig;
+          r.obj[r.key] = tr;
+        }
+      });
+    }
+    return rec;
+  }
   async function fetchJsonSafe(url, ms = 11000) {
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const t = ctrl ? setTimeout(() => ctrl.abort(), ms) : null;
@@ -3399,7 +3478,7 @@
           const mapped = rows.filter((r) => r.category === 'tourism' && r.name).map((r) => ({
             n: String(r.name).slice(0, 64), t: /resort|리조트|grand|그랜드|hilton|marriott|신라|롯데/i.test(r.name) ? 'L' : (/hostel|motel|게스트/i.test(r.name) ? 'V' : 'M'),
             la: Math.round(Number(r.lat) * 1e4) / 1e4, ln: Math.round(Number(r.lon) * 1e4) / 1e4,
-            d: `${r.type || '숙소'} (OpenStreetMap)`, ad: r.address?.road || r.address?.suburb || '', s: 'osm',
+            d: `${r.type === 'hotel' ? '호텔' : (r.type === 'hostel' ? '호스텔' : (r.type === 'guest_house' ? '게스트하우스' : (r.type === 'motel' ? '모텔' : '숙소')))}`, ad: r.address?.road || r.address?.suburb || '', s: 'osm',
           }));
           st = mergePoi(st, mapped, 8);
         }
@@ -3410,7 +3489,7 @@
           const mapped = rows.filter((r) => r.category === 'amenity' && r.name).map((r) => ({
             n: String(r.name).slice(0, 64), t: r.type === 'fast_food' || r.type === 'cafe' ? 'V' : 'M',
             la: Math.round(Number(r.lat) * 1e4) / 1e4, ln: Math.round(Number(r.lon) * 1e4) / 1e4,
-            d: `${r.extratags?.cuisine ? String(r.extratags.cuisine).replace(/;/g, ' · ') : '음식점'} (OpenStreetMap)`,
+            d: `${r.extratags?.cuisine ? String(r.extratags.cuisine).replace(/;/g, ' · ') : '음식점'}`,
             h: r.extratags?.opening_hours ? String(r.extratags.opening_hours).slice(0, 40) : '',
             ad: r.address?.road || r.address?.suburb || '', s: 'osm',
           }));
@@ -3418,7 +3497,9 @@
         }
       }
     }
-    return { wv: resolvedWv || '', sum, ks, sp, fd, st, live: true };
+    const liveRec = { wv: resolvedWv || '', sum, ks, sp, fd, st, live: true };
+    await localizeWorldGuideKo(liveRec);
+    return liveRec;
   }
   async function loadWorldGuide(g) {
     if (!g || !g.id) return { sp: [], fd: [], st: [], ks: [] };
@@ -3430,6 +3511,7 @@
         if (shard && shard[g.id]) {
           const rec = shard[g.id];
           if ((rec.sp && rec.sp.length) || (rec.fd && rec.fd.length) || (rec.st && rec.st.length) || (rec.ks && rec.ks.length)) {
+            await localizeWorldGuideKo(rec);
             wgGuideCache.set(g.id, rec);
             wgGuideInflight.delete(g.id);
             return rec;
@@ -3570,7 +3652,7 @@
         steps.push({ time: '11:00', cat: 'flight', n: g.dom ? `${g.name} 도착` : `${g.name}${g.ap ? `(${g.ap})` : ''} 도착`, d: g.dom ? 'KTX·자차·터미널 이동' : '공항 → 시내 이동 및 짐 보관', la: g.lat, ln: g.lng });
         const s1 = usedSpot() || nextSpot();
         if (s1) steps.push({ time: '13:30', cat: 'act', ...s1 });
-        if (stay) steps.push({ time: '15:30', cat: 'stay', n: `${stay.n} 체크인`, rawName: stay.n, d: stay.d || '숙소 휴식 및 짐 정리', la: stay.la, ln: stay.ln });
+        if (stay) steps.push({ time: '15:30', cat: 'stay', n: `${stay.n} 체크인`, rawName: stay.en || stay.n, d: stay.d || '숙소 휴식 및 짐 정리', la: stay.la, ln: stay.ln });
         const s2 = usedSpot();
         if (s2) steps.push({ time: '17:00', cat: 'act', ...s2 });
         const f1 = usedFood() || nextFood();
@@ -3578,7 +3660,7 @@
       } else if (isLast) {
         const s1 = usedSpot();
         if (s1) steps.push({ time: '10:00', cat: 'act', ...s1 });
-        if (stay) steps.push({ time: '11:30', cat: 'stay', n: `${stay.n} 체크아웃`, rawName: stay.n, d: '짐 보관 후 마지막 일정', la: stay.la, ln: stay.ln });
+        if (stay) steps.push({ time: '11:30', cat: 'stay', n: `${stay.n} 체크아웃`, rawName: stay.en || stay.n, d: '짐 보관 후 마지막 일정', la: stay.la, ln: stay.ln });
         const f1 = usedFood();
         if (f1) steps.push({ time: '12:30', cat: 'food', ...f1 });
         steps.push({ time: '15:00', cat: 'flight', n: g.dom ? `${g.name} 출발 · 귀가` : `${g.name} → 귀국`, d: g.dom ? '교통편 확인 후 복귀' : '출발 3시간 전 공항 도착 권장', la: g.lat, ln: g.lng });
@@ -3618,10 +3700,10 @@
     const flightTotalAll = isDom ? 0 : (wb.flightPerPax * S.pax);
     for (const dy of days) {
       for (const st of dy.steps) {
-        const mapQ = st.rawName ? `${st.rawName} ${g.en || g.name}` : (st.la != null ? `${st.la},${st.ln}` : `${st.n} ${g.en || g.name}`);
-        let mapUrl = isDom ? linkNaverMap(`${g.name} ${st.rawName || st.n}`) : linkGoogleMap(mapQ);
+        const mapQ = (st.en || st.rawName) ? `${st.en || st.rawName} ${g.en || g.name}` : (st.la != null ? `${st.la},${st.ln}` : `${st.n} ${g.en || g.name}`);
+        let mapUrl = isDom ? linkNaverMap(`${g.name} ${st.n}`) : linkGoogleMap(mapQ);
         if (st.cat === 'flight' && !isDom && g.ap && dy.day === 1) mapUrl = linkNaverFlights(g.ap, start, end);
-        if (st.cat === 'stay' && st.rawName) mapUrl = linkBooking(`${st.rawName} ${qCity}`, start, end, S.pax);
+        if (st.cat === 'stay' && (st.en || st.rawName)) mapUrl = linkBooking(`${st.en || st.rawName} ${qCity}`, start, end, S.pax);
         let itCost = 0;
         if (st.cat === 'flight' && !isDom && !addedFlightCost) { itCost = flightTotalAll; addedFlightCost = true; }
         if (st.cat === 'stay' && dy.day === 1 && !addedStayCost) { itCost = stayTotalAll; addedStayCost = true; }
@@ -3791,18 +3873,20 @@
       <a class="btn sm" href="${linkGoogleHotels(`${name} ${qEn}`, start, end, S.pax)}" target="_blank" rel="noopener noreferrer" title="열린 페이지에서 날짜 재확인">Google 호텔 ↗</a>
     `;
 
+    const showAltSub = (a) => (a && !isDom && /[\u3040-\u30ff\u4e00-\u9fff]/.test(a)) ? `<div class="wg-poi-alt">${esc(a)}</div>` : '';
     const renderStayCard = (s, origIdx) => {
       const isPick = ai.pickStay && ai.pickStay.n === s.n;
       const km = distKm(g.lat, g.lng, s.la, s.ln);
-      const lastH = getLastKnownHotelPrice(s.n);
+      const qStay = s.en || s.n;
+      const lastH = getLastKnownHotelPrice(qStay) || getLastKnownHotelPrice(s.n);
       const pxBadge = lastH
         ? `<span class="badge good" style="font-size:9.5px;" data-live-badge>확인 1박 ${fmtKrw(lastH.pn)} (${esc(lastH.at)})</span>`
         : (s.p
           ? `<span class="badge" style="font-size:9.5px;" data-live-badge>참고 ${esc(String(s.p).slice(0, 26))}</span>`
           : `<span class="badge" style="font-size:9.5px;" data-live-badge>가격 미확인</span>`);
-      const onePayload = esc(JSON.stringify({ name: s.n, q: `${s.n} ${g.name}`, d1: start, d2: end, pax: S.pax, cityName: g.name }));
+      const onePayload = esc(JSON.stringify({ name: s.n, q: `${qStay} ${g.name}`, d1: start, d2: end, pax: S.pax, cityName: g.name }));
       return `
-        <div class="wg-poi-card ${isPick ? 'is-pick' : ''}" data-live-hname="${esc(s.n)}">
+        <div class="wg-poi-card ${isPick ? 'is-pick' : ''}" data-live-hname="${esc(qStay)}">
           <div class="wg-poi-head">
             <div style="min-width:0;">
               <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:3px;">
@@ -3812,17 +3896,16 @@
                 ${km != null ? `<span style="font-size:10px;color:var(--muted);">중심 ${km.toFixed(1)}km</span>` : ''}
               </div>
               <div class="wg-poi-title">${esc(s.n)}</div>
-              ${s.a ? `<div class="wg-poi-alt">${esc(s.a)}</div>` : ''}
+              ${showAltSub(s.a)}
             </div>
-            ${navIcoHtml(mapFor(s.n, s.la, s.ln), isDom, s.n)}
+            ${navIcoHtml(mapFor(isDom ? s.n : qStay, s.la, s.ln), isDom, s.n)}
           </div>
           ${s.d ? `<div class="wg-poi-desc">${esc(s.d)}</div>` : ''}
-          ${s.p && !lastH ? `<div style="font-size:10px;color:var(--muted);">※ Wikivoyage 기록 참고: ${esc(s.p)}</div>` : ''}
+          ${s.p && !lastH ? `<div style="font-size:10px;color:var(--muted);">※ 참고 요금: ${esc(s.p)}</div>` : ''}
           <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:2px;">
             <button class="btn sm primary" type="button" data-wstay-plan="${origIdx}">✨ 이 숙소로 일정</button>
-            <button class="btn sm" type="button" data-wstay-opt="${origIdx}" title="무료취소 콜옵션 등록">📌 옵션</button>
-            <a class="btn sm soft" href="${isDom ? `https://www.yeogi.com/domestic-accommodations?keyword=${encodeURIComponent(s.n)}&checkIn=${start}&checkOut=${end}&personal=${S.pax}` : linkBooking(`${s.n} ${qEn}`, start, end, S.pax)}" target="_blank" rel="noopener noreferrer">${isDom ? '여기어때 ↗' : 'Booking ↗'}</a>
-            ${isDom ? `<a class="btn sm" href="${linkBooking(`${s.n} ${g.name}`, start, end, S.pax)}" target="_blank" rel="noopener noreferrer">Booking ↗</a>` : `<a class="btn sm" href="${linkTripCom(`${s.n} ${qEn}`, start, end, S.pax)}" target="_blank" rel="noopener noreferrer">Trip.com ↗</a>`}
+            <a class="btn sm soft" href="${isDom ? `https://www.yeogi.com/domestic-accommodations?keyword=${encodeURIComponent(s.n)}&checkIn=${start}&checkOut=${end}&personal=${S.pax}` : linkBooking(`${qStay} ${qEn}`, start, end, S.pax)}" target="_blank" rel="noopener noreferrer">${isDom ? '여기어때 ↗' : 'Booking ↗'}</a>
+            ${isDom ? `<a class="btn sm" href="${linkBooking(`${s.n} ${g.name}`, start, end, S.pax)}" target="_blank" rel="noopener noreferrer">Booking ↗</a>` : `<a class="btn sm" href="${linkTripCom(`${qStay} ${qEn}`, start, end, S.pax)}" target="_blank" rel="noopener noreferrer">Trip.com ↗</a>`}
           </div>
         </div>
       `;
@@ -3832,6 +3915,7 @@
       const km = distKm(g.lat, g.lng, f.la, f.ln);
       const cLbl = FOOD_CUISINE_MAP.get(inferFoodCuisine(f)) || '';
       const isHi = S.detail?.hiFood && S.detail.hiFood === f.n;
+      const qFood = isDom ? f.n : (f.en || f.n);
       return `
         <div class="wg-poi-card ${isPick ? 'is-pick' : ''} ${isHi ? 'is-food-hi' : ''}" data-food-name="${esc(f.n)}">
           <div class="wg-poi-head">
@@ -3844,15 +3928,15 @@
                 ${km != null ? `<span style="font-size:10px;color:var(--muted);">중심 ${km.toFixed(1)}km</span>` : ''}
               </div>
               <div class="wg-poi-title">${esc(f.n)}</div>
-              ${f.a ? `<div class="wg-poi-alt">${esc(f.a)}</div>` : ''}
+              ${showAltSub(f.a)}
             </div>
-            ${navIcoHtml(mapFor(f.n, f.la, f.ln), isDom, f.n)}
+            ${navIcoHtml(mapFor(qFood, f.la, f.ln), isDom, f.n)}
           </div>
           ${f.d ? `<div class="wg-poi-desc">${esc(f.d)}</div>` : ''}
           ${(f.ad || f.h) ? `<div style="font-size:10.5px;color:var(--muted);line-height:1.4;">${f.ad ? `📍 ${esc(f.ad)}` : ''}${f.ad && f.h ? ' · ' : ''}${f.h ? `🕒 ${esc(f.h)}` : ''}</div>` : ''}
-          ${f.p ? `<div style="font-size:10px;color:var(--muted);">※ 참고 가격 (과거 기록): ${esc(f.p)}</div>` : ''}
+          ${f.p ? `<div style="font-size:10px;color:var(--muted);">※ 참고 가격: ${esc(f.p)}</div>` : ''}
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px;">
-            <a class="btn sm soft" href="${mapFor(f.n, f.la, f.ln)}" target="_blank" rel="noopener noreferrer">${isDom ? '네이버 리뷰 ↗' : '구글맵 리뷰 ↗'}</a>
+            <a class="btn sm soft" href="${mapFor(qFood, f.la, f.ln)}" target="_blank" rel="noopener noreferrer">${isDom ? '네이버 리뷰 ↗' : '구글맵 리뷰 ↗'}</a>
             <button class="btn sm" type="button" data-wadd="food:${idx}">+ 내 일정</button>
           </div>
         </div>
@@ -3861,6 +3945,7 @@
     const renderSpotCard = (s, idx) => {
       const isPick = ai.pickSpotSet.has(s.n);
       const km = distKm(g.lat, g.lng, s.la, s.ln);
+      const qSpot = isDom ? s.n : (s.en || s.n);
       return `
         <div class="wg-poi-card ${isPick ? 'is-pick' : ''}">
           <div class="wg-poi-head">
@@ -3871,14 +3956,14 @@
                 ${km != null ? `<span style="font-size:10px;color:var(--muted);">중심 ${km.toFixed(1)}km</span>` : ''}
               </div>
               <div class="wg-poi-title">${esc(s.n)}</div>
-              ${s.a ? `<div class="wg-poi-alt">${esc(s.a)}</div>` : ''}
+              ${showAltSub(s.a)}
             </div>
-            ${navIcoHtml(mapFor(s.n, s.la, s.ln), isDom, s.n)}
+            ${navIcoHtml(mapFor(qSpot, s.la, s.ln), isDom, s.n)}
           </div>
           ${s.d ? `<div class="wg-poi-desc">${esc(s.d)}</div>` : ''}
-          ${s.p ? `<div style="font-size:10px;color:var(--muted);">※ Wikivoyage 과거 기록 참고 (선택일 아님): ${esc(s.p)}</div>` : ''}
+          ${s.p ? `<div style="font-size:10px;color:var(--muted);">※ 참고 입장료: ${esc(s.p)}</div>` : ''}
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px;">
-            <a class="btn sm soft" href="${mapFor(s.n, s.la, s.ln)}" target="_blank" rel="noopener noreferrer">${isDom ? '네이버지도 ↗' : '구글맵 ↗'}</a>
+            <a class="btn sm soft" href="${mapFor(qSpot, s.la, s.ln)}" target="_blank" rel="noopener noreferrer">${isDom ? '네이버지도 ↗' : '구글맵 ↗'}</a>
             <button class="btn sm" type="button" data-wadd="spot:${idx}">+ 내 일정</button>
           </div>
         </div>
@@ -4043,7 +4128,7 @@
                 const etaTxt = km != null ? `직선 약 ${km < 1 ? `${Math.round(km * 1000)}m` : `${km.toFixed(1)}km`} <small>참고</small>` : `경로 확인`;
                 rows += `
                   <div class="transit-hop-wrap" style="margin:3px 0 3px 16px;">
-                    <span class="transit-hop-txt">${km != null && km <= 1.2 ? '🚶' : '🚇'} <strong>${esc((cur.rawName || cur.n).slice(0, 10))} → ${esc((nxt.rawName || nxt.n).slice(0, 12))}</strong></span>
+                    <span class="transit-hop-txt">${km != null && km <= 1.2 ? '🚶' : '🚇'} <strong>${esc(String(cur.n || '').slice(0, 12))} → ${esc(String(nxt.n || '').slice(0, 12))}</strong></span>
                     <span class="transit-hop-right"><span class="transit-hop-eta">${etaTxt}</span>${navIcoHtml(dirU, isDom, '길찾기')}</span>
                   </div>
                 `;
@@ -4185,7 +4270,7 @@
         <div id="liveWorldPlacesSpotSlot"></div>
         <div id="liveWorldEventsSlot"></div>
         ${loading ? `<div class="wg-skel">⭐ 대표 명소·즐길거리를 불러오는 중입니다…</div>` : (
-          sp.length ? `<div class="wg-poi-list">${sp.map((s, idx) => renderSpotCard(s, idx)).join('')}</div>` : `<div class="notice">${esc(g.name)}의 영문 Wikivoyage 등록 명소가 적습니다.${ks.length ? ' 아래 한국어 위키백과 주변 명소와 지도를 함께 확인하세요.' : ''}</div>`
+          sp.length ? `<div class="wg-poi-list">${sp.map((s, idx) => renderSpotCard(s, idx)).join('')}</div>` : `<div class="notice">${esc(g.name)}의 등록 명소가 적습니다.${ks.length ? ' 아래 한국어 위키백과 주변 명소와 지도를 함께 확인하세요.' : ''}</div>`
         )}
         ${ks.length ? `
           <div class="card" style="margin-top:10px;">
@@ -4202,7 +4287,7 @@
 
     html += `
       <div class="notice" style="margin-top:12px;font-size:10.5px;">
-        ※ <strong>출처:</strong> Wikivoyage (CC BY-SA 4.0${guide?.wv ? ` · ${esc(guide.wv)}` : ''}) · OpenStreetMap (ODbL) · 한국어 위키백과 · 공개 기상 데이터${guide?.live ? '' : ' (사전 저장)'}.<br>
+        ※ <strong>출처:</strong> 위키여행 (CC BY-SA 4.0) · 오픈스트리트맵 (ODbL) · 한국어 위키백과 · 공개 기상 데이터${guide?.live ? '' : ' (한국어 사전 정리)'}.<br>
         ※ 임의 가격을 생성하지 않으며, 표기된 참고 요금 외 실시간 항공·숙소 최저가는 예약 버튼에서 확인하세요.
       </div>
     `;
@@ -4337,7 +4422,7 @@
     bindFoodFilterEvents(bodyEl, 'world');
     hydrateLivePlacesSlot($('#liveWorldPlacesFoodSlot'), { q: `${g.name} 맛집`, ll: wLl, kind: 'food', cityName: g.name, snapKey: `food:${g.id}` });
     hydrateLivePlacesSlot($('#liveWorldPlacesSpotSlot'), { q: `${g.name} 가볼만한곳`, ll: wLl, kind: 'spot', cityName: g.name, snapKey: `spot:${g.id}` });
-    hydrateLiveEventsSlot($('#liveWorldEventsSlot'), { q: `${g.en || g.name} events festival`, cityName: g.name, snapKey: `ev:${g.id}` });
+    hydrateLiveEventsSlot($('#liveWorldEventsSlot'), { q: `${g.name} 축제 행사`, cityName: g.name, snapKey: `ev:${g.id}` });
     const whSlot = $('#liveWorldHotelSlot');
     if (whSlot) {
       hydrateLiveHotelsSlot(whSlot, {
@@ -4683,6 +4768,7 @@
       ...saved.split,
       accountNote: typeof saved.split.accountNote === 'string' ? saved.split.accountNote : '',
       deposits: Array.isArray(saved.split.deposits) ? saved.split.deposits : [],
+      settledTransfers: (saved.split.settledTransfers && typeof saved.split.settledTransfers === 'object') ? saved.split.settledTransfers : {},
       source: saved.split.source === 'pool' ? 'pool' : 'personal',
       customMode: false,
     } : {
@@ -4690,6 +4776,7 @@
       defaultCurr: 'KRW',
       accountNote: '',
       deposits: [],
+      settledTransfers: {},
       source: 'personal',
       customMode: false,
       items: [], // [{ id, title, payer, source, splitType, amount, curr, participants, shares, createdByUid, at }]
@@ -10657,6 +10744,9 @@
     if (Array.isArray(room.deposits)) {
       S.split.deposits = room.deposits.slice(0, 60);
     }
+    if (room.settledTransfers && typeof room.settledTransfers === 'object') {
+      S.split.settledTransfers = { ...room.settledTransfers };
+    }
   }
   function isCrewTreasurer(room) {
     if (!room) return true;
@@ -10850,19 +10940,38 @@
       room.vouchers = room.vouchers.filter((v) => !(v.id === body.voucherId && (isTr || !v.createdByUid || v.createdByUid === uid)));
     } else if (act === 'add_exp' && body.exp) {
       if (body.exp.payer && body.exp.source !== 'pool') ensureM(body.exp.payer);
-      room.expenses = room.expenses.filter((x) => x.id !== body.exp.id);
-      room.expenses.push({ ...body.exp, createdByUid: body.exp.createdByUid || uid });
+      const exIdx = room.expenses.findIndex((x) => x.id === body.exp.id);
+      if (exIdx >= 0) {
+        const prev = room.expenses[exIdx];
+        if (isTr || !prev.createdByUid || prev.createdByUid === uid) {
+          room.expenses[exIdx] = { ...body.exp, createdByUid: prev.createdByUid || body.exp.createdByUid || uid };
+        }
+      } else {
+        room.expenses.push({ ...body.exp, createdByUid: body.exp.createdByUid || uid });
+      }
     } else if (act === 'del_exp') {
       room.expenses = room.expenses.filter((x) => !(x.id === body.expId && (isTr || !x.createdByUid || x.createdByUid === uid)));
     } else if (act === 'add_deposit' && body.deposit) {
       ensureM(body.deposit.member);
       room.deposits = room.deposits.filter((d) => d.id !== body.deposit.id);
       room.deposits.push({ ...body.deposit, createdByUid: uid });
+    } else if (act === 'batch_deposit' && Array.isArray(body.deposits)) {
+      body.deposits.slice(0, 12).forEach((d) => {
+        if (!d || !d.member || !(Number(d.amount) > 0)) return;
+        ensureM(d.member);
+        room.deposits = room.deposits.filter((x) => x.id !== d.id);
+        room.deposits.push({ ...d, createdByUid: uid });
+      });
     } else if (act === 'del_deposit') {
       room.deposits = room.deposits.filter((d) => !(d.id === body.depositId && (isTr || !d.createdByUid || d.createdByUid === uid)));
+    } else if (act === 'toggle_settled' && body.key) {
+      if (!room.settledTransfers || typeof room.settledTransfers !== 'object') room.settledTransfers = {};
+      if (body.settled) room.settledTransfers[body.key] = Date.now();
+      else delete room.settledTransfers[body.key];
     } else if (act === 'reset_split' && isTr) {
       room.expenses = [];
       room.deposits = [];
+      room.settledTransfers = {};
     } else if (act === 'sync_plan' && body.plan) {
       room.plan = body.plan;
     } else if (act === 'upload_plan_poll' && body.planPoll) {
@@ -11026,7 +11135,7 @@
     if (!room) {
       room = {
         v: 2, id: 'loc' + Date.now().toString(36).slice(-6), mode: 'local', treasurer: me, uids: { [me]: MY_UID },
-        ...payload, votes: {}, lockedId: '', pace: {}, unavail: {}, diet: {}, chat: [], anonPing: null, meetup: null, flightTimer: null, vouchers: [], accounts: {}, foodRoulette: null, splitRejoin: null, shopList: [], budgetCaps: {}, createdAt: Date.now(), updatedAt: Date.now(),
+        ...payload, votes: {}, lockedId: '', pace: {}, unavail: {}, diet: {}, chat: [], anonPing: null, meetup: null, flightTimer: null, vouchers: [], accounts: {}, foodRoulette: null, splitRejoin: null, shopList: [], budgetCaps: {}, settledTransfers: {}, createdAt: Date.now(), updatedAt: Date.now(),
       };
     }
     S.crewRoom = room;
@@ -13865,6 +13974,129 @@
     return lines.join('\n');
   }
 
+  const SPLIT_PRESETS = [
+    { k: '🍜 식사', l: '🍜 식사' },
+    { k: '☕ 카페', l: '☕ 카페' },
+    { k: '🚕 교통', l: '🚕 교통' },
+    { k: '🍺 술·2차', l: '🍺 술·2차' },
+    { k: '🛍️ 쇼핑·입장', l: '🛍️ 쇼핑·입장' },
+    { k: '🏨 숙소', l: '🏨 숙소' },
+  ];
+  const SPLIT_AMT_STEPS = {
+    KRW: [{ v: 10000, l: '+1만' }, { v: 30000, l: '+3만' }, { v: 50000, l: '+5만' }],
+    JPY: [{ v: 1000, l: '+1천' }, { v: 3000, l: '+3천' }, { v: 5000, l: '+5천' }, { v: 10000, l: '+1만' }],
+    VND: [{ v: 50000, l: '+5만' }, { v: 100000, l: '+10만' }, { v: 300000, l: '+30만' }],
+    TWD: [{ v: 100, l: '+100' }, { v: 500, l: '+500' }, { v: 1000, l: '+1천' }],
+    THB: [{ v: 100, l: '+100' }, { v: 500, l: '+500' }, { v: 1000, l: '+1천' }],
+    HKD: [{ v: 100, l: '+100' }, { v: 300, l: '+300' }, { v: 500, l: '+500' }],
+    USD: [{ v: 10, l: '+10' }, { v: 30, l: '+30' }, { v: 50, l: '+50' }, { v: 100, l: '+100' }],
+    EUR: [{ v: 10, l: '+10' }, { v: 30, l: '+30' }, { v: 50, l: '+50' }, { v: 100, l: '+100' }],
+    SGD: [{ v: 10, l: '+10' }, { v: 30, l: '+30' }, { v: 50, l: '+50' }],
+    CNY: [{ v: 50, l: '+50' }, { v: 100, l: '+100' }, { v: 300, l: '+300' }],
+    PHP: [{ v: 500, l: '+500' }, { v: 1000, l: '+1천' }, { v: 3000, l: '+3천' }],
+  };
+  function guessSplitEmoji(title) {
+    const t = String(title || '').trim();
+    if (/^[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(t)) return '';
+    if (/라멘|스시|식사|점심|저녁|아침|밥|고기|국밥|갈비|우동|돈카츠|브런치|회|맛집|식당|버거|피자|치킨/.test(t)) return '🍜 ';
+    if (/카페|커피|디저트|빵|아이스크림|차|말차/.test(t)) return '☕ ';
+    if (/택시|지하철|버스|기차|ktx|전철|주유|톨|주차|교통|렌트|그랩|우버|스이카|이코카/.test(t)) return '🚕 ';
+    if (/술|맥주|이자카야|하이볼|와인|2차|호프|포차|바\b|꼬치/.test(t)) return '🍺 ';
+    if (/호텔|숙소|에어비앤비|료칸|리조트|펜션/.test(t)) return '🏨 ';
+    if (/돈키|쇼핑|기념품|면세|유니버설|티켓|입장|편의점|마트/.test(t)) return '🛍️ ';
+    return '🧾 ';
+  }
+  function openEditSplitExpModal(expId) {
+    const it = (S.split.items || []).find((x) => x.id === expId);
+    if (!it) return;
+    const rm = S.crewRoom;
+    const inCrew = Boolean(rm && rm.id);
+    const isTr = !inCrew || isCrewTreasurer(rm);
+    const members = (S.split.members && S.split.members.length) ? S.split.members : ['나'];
+    const currOpts = [{ code: 'KRW', flag: '🇰🇷', name: '원' }, ...FX_LIST];
+    const parts = Array.isArray(it.participants) && it.participants.length ? it.participants : members;
+    openModal('✏️ 지출 내역 수정', `
+      <form id="editSplitExpForm" style="display:flex;flex-direction:column;gap:9px;">
+        <div class="field">
+          <label>항목명</label>
+          <input class="input" id="edSpTitle" type="text" maxlength="30" value="${esc(it.title)}" required>
+        </div>
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:6px;">
+          <div class="field">
+            <label>금액</label>
+            <input class="input" id="edSpAmt" type="number" inputmode="decimal" min="0.01" step="any" value="${it.amount}" required>
+          </div>
+          <div class="field">
+            <label>통화</label>
+            <select class="select" id="edSpCurr">
+              ${currOpts.map((c) => `<option value="${c.code}" ${(it.curr || 'KRW') === c.code ? 'selected' : ''}>${c.code}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+          <div class="field">
+            <label>결제 구분</label>
+            <select class="select" id="edSpSrc">
+              <option value="personal" ${it.source !== 'pool' ? 'selected' : ''}>💳 개인 결제</option>
+              <option value="pool" ${it.source === 'pool' ? 'selected' : ''}>🏦 공금 사용</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>결제자</label>
+            <select class="select" id="edSpPayer" ${inCrew && !isTr ? 'disabled' : ''}>
+              ${members.map((m) => `<option value="${esc(m)}" ${it.payer === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label>함께 나눌 사람 (눌러서 제외/포함)</label>
+          <div style="display:flex;flex-wrap:wrap;gap:5px;">
+            ${members.map((m) => {
+              const on = parts.includes(m);
+              return `<button class="chip brand ${on ? 'active' : ''}" type="button" data-ed-part="${esc(m)}" aria-pressed="${on}" style="font-size:11.5px;padding:4px 9px;">${esc(m)}</button>`;
+            }).join('')}
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:7px;margin-top:4px;">
+          <button class="btn primary" type="submit">💾 수정 저장</button>
+          <button class="btn" id="btnEdSpDel" type="button" style="color:#f43f5e;">🗑️ 삭제</button>
+        </div>
+      </form>
+    `);
+    $('#modalBody').querySelectorAll('[data-ed-part]').forEach((b) => {
+      b.onclick = () => {
+        const next = !b.classList.contains('active');
+        b.classList.toggle('active', next);
+        b.setAttribute('aria-pressed', String(next));
+      };
+    });
+    $('#editSplitExpForm').onsubmit = (e) => {
+      e.preventDefault();
+      const title = ($('#edSpTitle').value || '').trim();
+      const amount = Number($('#edSpAmt').value);
+      const curr = $('#edSpCurr').value || 'KRW';
+      const source = $('#edSpSrc').value === 'pool' ? 'pool' : 'personal';
+      const payer = source === 'pool' ? '공금' : ($('#edSpPayer')?.value || it.payer || '나');
+      const newParts = Array.from($('#modalBody').querySelectorAll('[data-ed-part].active')).map((b) => b.dataset.edPart);
+      if (!title || !(amount > 0)) { showToast('항목명과 금액을 확인하세요'); return; }
+      if (!newParts.length) { showToast('나눌 사람을 1명 이상 선택하세요'); return; }
+      const updated = { ...it, title, amount, curr, source, payer, splitType: 'equal', shares: null, participants: newParts };
+      const idx = S.split.items.findIndex((x) => x.id === expId);
+      if (idx >= 0) S.split.items[idx] = updated;
+      closeModal();
+      if (S.crewRoom) crewDispatch({ action: 'add_exp', exp: updated }, { silent: true });
+      else { persist(); renderMain(); }
+      showToast('✏️ 지출 내역을 수정했습니다');
+    };
+    $('#btnEdSpDel').onclick = () => {
+      S.split.items = S.split.items.filter((x) => x.id !== expId);
+      closeModal();
+      if (S.crewRoom) crewDispatch({ action: 'del_exp', expId }, { silent: true });
+      else { persist(); renderMain(); }
+      showToast('지출 내역을 삭제했습니다');
+    };
+  }
+
   function renderSplitTool(opts = {}) {
     const sp = S.split;
     const res = computeSplitSettlement(sp);
@@ -13880,11 +14112,13 @@
     const customMode = Boolean(sp.customMode);
     const showPoolForm = Boolean(S.splitPoolOpen);
     const showOptBox = Boolean(S.splitOptOpen);
-    const showDetail = Boolean(S.splitDetailOpen || customMode);
-    const presetsByCurr = { JPY: [1000, 3000, 5000, 10000], TWD: [200, 500, 1000, 2000], VND: [100000, 300000, 500000], THB: [200, 500, 1000], USD: [20, 50, 100], EUR: [20, 50, 100] };
-    const pCurr = presetsByCurr[tripCurr] ? tripCurr : 'JPY';
-    const feelAmt = Number(S.priceFeelAmt) || presetsByCurr[pCurr][0];
-    const feelKrw = splitToKrw(feelAmt, pCurr);
+    const settledMap = (sp.settledTransfers && typeof sp.settledTransfers === 'object') ? sp.settledTransfers : {};
+    const unsettledCnt = res.transfers.filter((t) => !settledMap[`${t.from}|${t.to}`]).length;
+    const amtSteps = SPLIT_AMT_STEPS[defCurr] || SPLIT_AMT_STEPS.USD;
+    const activePreset = S.splitActivePreset || '';
+    const ledgerFilter = ['all', 'personal', 'pool'].includes(S.splitLedgerFilter) ? S.splitLedgerFilter : 'all';
+    const hasBothSrc = res.enriched.some((x) => x.isPool) && res.enriched.some((x) => !x.isPool);
+    const shownLedger = res.enriched.filter((x) => ledgerFilter === 'all' || (ledgerFilter === 'pool' ? x.isPool : !x.isPool));
 
     const planBudgetPP = (S.plan && Array.isArray(S.plan.items) && S.plan.items.length) ? computePlanBudget(S.plan).perPax : 0;
     const capVals = (rm && rm.budgetCaps && typeof rm.budgetCaps === 'object') ? Object.values(rm.budgetCaps).map(Number).filter((v) => v > 0) : [];
@@ -13914,8 +14148,25 @@
       `;
     })() : '';
 
+    const poolWalletHtml = (res.poolIn > 0 || res.poolOut > 0) ? (() => {
+      const remPct = res.poolIn > 0 ? Math.max(0, Math.min(100, Math.round((res.poolRem / res.poolIn) * 100))) : 0;
+      return `
+        <div class="sp-pool-wallet">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;">
+            <span style="font-size:11.5px;font-weight:800;color:var(--ink-2);">🏦 모임통장(공금) 잔액</span>
+            <strong style="font-size:16.5px;font-weight:900;color:${res.poolRem >= 0 ? '#059669' : '#e11d48'};">${res.poolRem.toLocaleString('ko-KR')}원</strong>
+          </div>
+          <div class="burn-track" style="margin:5px 0 4px;"><div class="burn-fill" style="width:${remPct}%;background:${res.poolRem >= 0 ? '#10b981' : '#f43f5e'};"></div></div>
+          <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);font-weight:700;">
+            <span>입금 ${res.poolIn.toLocaleString('ko-KR')}원 (${res.deposits.length}건)</span>
+            <span>사용 ${res.poolOut.toLocaleString('ko-KR')}원</span>
+          </div>
+        </div>
+      `;
+    })() : '';
+
     return `
-      <!-- 1. Answer-First Compact Summary, Burn-Rate & Pool Bar -->
+      <!-- 1. Toss-Style Compact Settlement Board -->
       <div class="sp-card">
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;">
           <div>
@@ -13924,24 +14175,36 @@
           </div>
           <span class="badge ${isTr ? 'brand' : ''}" style="font-size:10.5px;white-space:nowrap;">${isTr ? `👑 총무 ${esc(res.treasurer)}` : `👤 ${esc(me)}`}</span>
         </div>
+        ${poolWalletHtml}
         ${burnHtml}
 
-        ${(res.poolIn > 0 || res.poolOut > 0) ? `
-          <div class="sp-pool-bar">
-            <span>🏦 공금 <strong>${res.poolIn.toLocaleString('ko-KR')}원</strong></span>
-            <span>사용 <strong>${res.poolOut.toLocaleString('ko-KR')}원</strong></span>
-            <span>잔액 <strong style="color:${res.poolRem >= 0 ? 'var(--good)' : '#f43f5e'};">${res.poolRem.toLocaleString('ko-KR')}원</strong></span>
-          </div>
-        ` : ''}
-
         ${(res.enriched.length || res.poolIn > 0) ? `
-          <div style="display:flex;flex-direction:column;gap:5px;margin-top:8px;">
-            ${res.transfers.length ? res.transfers.map((t) => `
-              <div class="split-transfer" style="padding:7px 10px;">
-                <span style="font-size:13px;font-weight:800;">${esc(t.from)} <span style="color:var(--muted);">→</span> ${esc(t.to)}</span>
-                <strong style="font-size:14.5px;font-weight:900;color:#10b981;">${t.amount.toLocaleString('ko-KR')}원</strong>
+          <div style="display:flex;flex-direction:column;gap:5px;margin-top:9px;">
+            ${res.transfers.length ? `
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:800;color:var(--muted);margin-bottom:1px;">
+                <span>💸 지금 보낼 돈 (최소 송금)</span>
+                <span class="badge ${unsettledCnt === 0 ? 'good' : 'brand'}" style="font-size:10px;">${unsettledCnt === 0 ? '🎉 전원 정산 완료!' : `미정산 ${unsettledCnt}건`}</span>
               </div>
-            `).join('') : `<div style="font-size:12px;color:var(--muted);">✅ 차액 0원 · 보낼 금액이 없습니다.</div>`}
+              ${res.transfers.map((t) => {
+                const sk = `${t.from}|${t.to}`;
+                const done = Boolean(settledMap[sk]);
+                return `
+                  <div class="sp-xfer-row ${done ? 'is-settled' : ''}">
+                    <div style="min-width:0;">
+                      <div style="font-size:13px;font-weight:800;">${esc(t.from)} <span style="color:var(--muted);">→</span> ${esc(t.to)}</div>
+                      <strong class="sp-xfer-amt" style="font-size:14.5px;font-weight:900;color:#10b981;">${t.amount.toLocaleString('ko-KR')}원</strong>
+                    </div>
+                    <div style="display:flex;gap:4px;flex:none;">
+                      ${!done ? `<button class="mini-btn" type="button" data-req-transfer="${esc(t.from)}:${esc(t.to)}:${t.amount}">📋 요청</button>` : ''}
+                      <button class="mini-btn" type="button" data-settle-key="${esc(sk)}" style="${done ? 'background:#10b981;color:#fff;border-color:#10b981;' : ''}">${done ? '✅ 완료' : '✓ 완료'}</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+              <div style="margin-top:3px;">
+                <input class="input" id="splitAccountInp" type="text" maxlength="50" value="${esc(sp.accountNote || '')}" placeholder="🏦 입금 계좌 적어두면 [요청·정산서]에 자동 첨부" style="height:32px;font-size:11.5px;">
+              </div>
+            ` : `<div style="font-size:12px;color:var(--muted);">✅ 차액 0원 · 보낼 금액이 없습니다.</div>`}
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;">
             ${res.balances.map((b) => {
@@ -13953,14 +14216,22 @@
 
         <div style="display:grid;grid-template-columns:1.25fr 1fr auto;gap:6px;margin-top:9px;">
           <button class="btn primary sm" id="btnCopySplitKakao" type="button" ${!(res.enriched.length || res.poolIn > 0) ? 'disabled style="opacity:.5;"' : ''}>💬 카톡 정산서</button>
-          <button class="btn soft sm" id="btnToggleSplitPool" type="button">🏦 공금 입금${res.deposits.length ? ` (${res.deposits.length})` : ''}</button>
-          <button class="btn sm" id="btnToggleSplitOpt" type="button" aria-label="정산 옵션">⚙️ 옵션</button>
+          <button class="btn soft sm" id="btnToggleSplitPool" type="button">🏦 공금 걷기${res.deposits.length ? ` (${res.deposits.length})` : ''}</button>
+          <button class="btn sm" id="btnToggleSplitOpt" type="button" aria-label="정산 더보기">⚙️ 더보기</button>
         </div>
 
         ${showPoolForm ? `
-          <div style="margin-top:9px;padding-top:9px;border-top:1px dashed var(--line);">
+          <div style="margin-top:9px;padding-top:9px;border-top:1px dashed var(--line);display:flex;flex-direction:column;gap:7px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;">
+              <strong>🏦 모임통장(공금) 걷기</strong>
+              <span style="font-size:10.5px;color:var(--muted);">1인 금액 눌러서 전원 한 번에!</span>
+            </div>
+            <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
+              ${[100000, 200000, 300000, 500000].map((v) => `<button class="mini-btn" type="button" data-dep-preset="${v}">${Math.round(v / 10000)}만</button>`).join('')}
+              ${isTr && res.members.length >= 2 ? `<button class="btn primary sm" id="btnBatchDepositAll" type="button" style="margin-left:auto;min-height:28px;font-size:11px;padding:0 10px;">👥 전원 ${res.members.length}명 일괄 입금</button>` : ''}
+            </div>
             ${res.deposits.length ? `
-              <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:7px;">
+              <div style="display:flex;flex-wrap:wrap;gap:4px;">
                 ${res.deposits.map((d) => `
                   <span class="badge brand" style="font-size:10.5px;display:inline-flex;align-items:center;gap:4px;">
                     ${esc(d.member)} +${d.amount.toLocaleString('ko-KR')}원
@@ -13971,23 +14242,15 @@
             ` : ''}
             <form id="splitAddDepForm" style="display:grid;grid-template-columns:${isTr ? '76px ' : ''}minmax(0,1fr) auto;gap:5px;">
               ${isTr ? `<select class="select" id="splitDepMember" style="height:34px;font-size:11.5px;">${res.members.map((m) => `<option value="${esc(m)}" ${m === me ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>` : ''}
-              <input class="input" id="splitDepAmt" type="number" step="any" min="1" placeholder="${isTr ? '공금 입금액 (예: 300000)' : `${me} 공금 입금액`}" style="height:34px;font-size:12.5px;" required>
-              <button class="btn primary sm" type="submit" style="min-height:34px;">입금</button>
+              <input class="input" id="splitDepAmt" type="number" step="any" min="1" placeholder="1인 입금액 (예: 200000)" style="height:34px;font-size:12.5px;" required>
+              <button class="btn soft sm" type="submit" style="min-height:34px;">개별 입금</button>
             </form>
           </div>
         ` : ''}
 
         ${showOptBox ? `
           <div style="margin-top:9px;padding-top:9px;border-top:1px dashed var(--line);display:flex;flex-direction:column;gap:8px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:11.5px;">
-              <strong>⚡ ${pCurr} 체감: ${fmtOrigCurr(feelAmt, pCurr)} ≈ ${feelKrw.toLocaleString('ko-KR')}원</strong>
-              <span style="color:var(--muted);">면세 약 ${Math.round(feelKrw * 0.91).toLocaleString('ko-KR')}원</span>
-            </div>
-            <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
-              ${presetsByCurr[pCurr].map((v) => `<button class="mini-btn" data-feel-amt="${v}" type="button" style="${feelAmt === v ? 'background:var(--brand);color:#fff;border-color:var(--brand);' : ''}">${v.toLocaleString('ko-KR')}</button>`).join('')}
-              <button class="mini-btn" data-feel-log="${feelAmt}:${pCurr}" type="button" style="margin-left:auto;">+ 입력칸 채우기</button>
-            </div>
-            <input class="input" id="splitAccountInp" type="text" maxlength="50" value="${esc(sp.accountNote || '')}" placeholder="입금 계좌 메모 (카톡 정산서에 자동 첨부)" style="height:34px;font-size:12px;">
+            ${!res.transfers.length ? `<input class="input" id="splitAccountInp" type="text" maxlength="50" value="${esc(sp.accountNote || '')}" placeholder="🏦 입금 계좌 메모 (카톡 정산서에 자동 첨부)" style="height:34px;font-size:12px;">` : ''}
             ${!opts.fromHq ? `
               <div style="display:flex;flex-wrap:wrap;gap:5px;">
                 ${res.members.map((m) => `
@@ -14012,83 +14275,83 @@
         ` : ''}
       </div>
 
-      <!-- 2. Ultra-Slim 3-Second Expense Entry -->
+      <!-- 2. 3-Second One-Thumb Expense Entry -->
       <div class="sp-card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:7px;flex-wrap:wrap;">
           <div class="sp-seg" role="group" aria-label="결제 구분">
-            <button class="${curSrc === 'personal' ? 'active' : ''}" data-split-src="personal" type="button">💳 개인결제</button>
-            <button class="${curSrc === 'pool' ? 'active' : ''}" data-split-src="pool" type="button">🏦 공금사용</button>
+            <button class="${curSrc === 'personal' ? 'active' : ''}" data-split-src="personal" type="button">💳 내가 결제</button>
+            <button class="${curSrc === 'pool' ? 'active' : ''}" data-split-src="pool" type="button">🏦 공금 사용${res.poolRem > 0 ? ` (${fmtMan(res.poolRem)})` : ''}</button>
           </div>
-          <div style="display:flex;gap:4px;">
-            <button class="mini-btn" id="btnSplitSmsPaste" type="button">📋 문자복붙</button>
-            <button class="mini-btn" id="btnToggleSplitDetail" type="button" style="${showDetail ? 'background:var(--brand);color:#fff;border-color:var(--brand);' : ''}">👥 인원·차등</button>
-          </div>
+          <button class="mini-btn" id="btnSplitSmsPaste" type="button">📋 카드문자 복붙</button>
         </div>
+
+        <div class="sp-preset-grid" aria-label="빠른 항목 선택">
+          ${SPLIT_PRESETS.map((p) => `<button class="sp-preset-btn ${activePreset === p.k ? 'active' : ''}" type="button" data-sp-preset="${esc(p.k)}">${p.l}</button>`).join('')}
+        </div>
+
         <form id="splitAddExpForm" style="display:flex;flex-direction:column;gap:7px;">
-          <input class="input" id="splitExpTitle" type="text" maxlength="30" placeholder="항목명 (예: 라멘, 택시, 호텔)" style="height:36px;font-size:13px;" required>
-          <div style="display:grid;grid-template-columns:minmax(0,1fr) 86px auto;gap:5px;">
-            <input class="input" id="splitExpAmt" type="number" inputmode="decimal" min="0.01" step="any" placeholder="금액" style="height:36px;font-size:13px;" required>
-            <select class="select" id="splitExpCurr" aria-label="통화" style="height:36px;font-size:12px;padding:0 6px;">
+          <div style="display:grid;grid-template-columns:minmax(0,1fr) 82px auto;gap:5px;">
+            <input class="input" id="splitExpAmt" type="number" inputmode="decimal" min="0.01" step="any" placeholder="금액 입력" style="height:38px;font-size:14.5px;font-weight:800;" required>
+            <select class="select" id="splitExpCurr" aria-label="통화" style="height:38px;font-size:12px;font-weight:800;padding:0 6px;">
               ${currOpts.map((c) => `<option value="${c.code}" ${defCurr === c.code ? 'selected' : ''}>${c.code}</option>`).join('')}
             </select>
-            <button class="btn primary sm" type="submit" style="min-height:36px;padding:0 13px;">+ 추가</button>
+            <button class="btn primary sm" type="submit" style="min-height:38px;padding:0 14px;font-size:13px;">+ 추가</button>
           </div>
-          <div id="splitFxPreview" style="font-size:11px;color:var(--brand);font-weight:700;display:none;"></div>
-          ${showDetail ? `
-            <div style="padding-top:7px;border-top:1px dashed var(--line);display:flex;flex-direction:column;gap:7px;">
-              ${curSrc === 'personal' ? `
-                <div style="display:flex;align-items:center;gap:8px;">
-                  <label for="splitExpPayer" style="font-size:11.5px;font-weight:800;color:var(--muted);white-space:nowrap;">결제자</label>
-                  <select class="select" id="splitExpPayer" style="height:32px;font-size:12px;flex:1;" ${inCrew && !isTr ? 'disabled' : ''}>
-                    ${res.members.map((m) => `<option value="${esc(m)}" ${m === me ? 'selected' : ''}>${esc(m)}</option>`).join('')}
-                  </select>
-                </div>
+          <div class="sp-amt-pills" id="splitAmtPills">
+            ${amtSteps.map((st) => `<button class="sp-amt-pill" type="button" data-amt-add="${st.v}">${st.l}</button>`).join('')}
+            <button class="sp-amt-pill" type="button" data-amt-add="clear" style="color:var(--muted);margin-left:auto;">지우기</button>
+          </div>
+          <div id="splitFxPreview" style="font-size:11.2px;color:var(--brand);font-weight:800;display:none;"></div>
+          <input class="input" id="splitExpTitle" type="text" maxlength="30" placeholder="메모 (비워두면 위 태그로 자동 등록 · 예: 이치란 라멘)" style="height:34px;font-size:12.5px;">
+
+          <div class="sp-part-bar">
+            <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;flex:1;min-width:0;">
+              ${curSrc === 'personal' && isTr && res.members.length >= 2 ? `
+                <select class="select" id="splitExpPayer" aria-label="결제자" style="height:26px;font-size:11px;padding:0 5px;width:auto;">
+                  ${res.members.map((m) => `<option value="${esc(m)}" ${m === me ? 'selected' : ''}>💳 ${esc(m)}</option>`).join('')}
+                </select>
               ` : ''}
-              <div style="display:flex;justify-content:space-between;align-items:center;">
-                <span style="font-size:11.5px;font-weight:800;color:var(--muted);">나눌 방식</span>
-                <div style="display:flex;gap:4px;">
-                  <button class="mini-btn ${!customMode ? 'active' : ''}" data-split-mode="equal" type="button" style="${!customMode ? 'background:var(--brand);color:#fff;border-color:var(--brand);' : ''}">똑같이 나누기</button>
-                  <button class="mini-btn ${customMode ? 'active' : ''}" data-split-mode="custom" type="button" style="${customMode ? 'background:var(--brand);color:#fff;border-color:var(--brand);' : ''}">따로 나누기</button>
-                </div>
-              </div>
-              ${!customMode ? `
-                <div style="display:flex;flex-wrap:wrap;gap:5px;">
-                  ${res.members.map((m) => `<button class="chip brand active" type="button" data-split-part="${esc(m)}" aria-pressed="true" style="font-size:11.5px;padding:4px 9px;">${esc(m)}</button>`).join('')}
-                </div>
-              ` : `
-                <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;">
-                  ${res.members.map((m) => `
-                    <label style="font-size:11px;display:flex;flex-direction:column;gap:2px;">
-                      <strong>${esc(m)} 부담</strong>
-                      <input class="input" data-split-share="${esc(m)}" type="number" min="0" step="any" placeholder="0" style="height:30px;font-size:12px;">
-                    </label>
-                  `).join('')}
-                </div>
-              `}
+              ${!customMode ? res.members.map((m) => `<button class="chip brand active" type="button" data-split-part="${esc(m)}" aria-pressed="true" style="font-size:11px;padding:3px 8px;">${esc(m)}</button>`).join('') : `<span style="font-size:11px;font-weight:800;color:var(--brand);">각자 금액 직접 입력</span>`}
             </div>
-          ` : `
-            <div style="font-size:11px;color:var(--muted);">
-              ${curSrc === 'pool' ? '🏦 공금 차감 · 전원 N빵' : `${esc(me)} 결제 · 전원 N빵`} ${inCrew && !isTr ? '· 본인 지출만 등록' : '· 변경은 [인원·차등]'}
+            <button class="mini-btn" data-split-mode="${customMode ? 'equal' : 'custom'}" type="button" style="flex:none;font-size:10.5px;">${customMode ? '⚖️ N빵으로' : '✏️ 금액 따로'}</button>
+          </div>
+          ${customMode ? `
+            <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;">
+              ${res.members.map((m) => `
+                <label style="font-size:11px;display:flex;flex-direction:column;gap:2px;">
+                  <strong>${esc(m)} 부담</strong>
+                  <input class="input" data-split-share="${esc(m)}" type="number" min="0" step="any" placeholder="0" style="height:30px;font-size:12px;">
+                </label>
+              `).join('')}
             </div>
-          `}
+          ` : ''}
         </form>
       </div>
 
-      <!-- 3. Tight 1-Line Expense Ledger -->
+      <!-- 3. Tap-to-Edit Clean Expense Ledger -->
       ${res.enriched.length ? `
-        <div class="sp-card" style="padding:8px 12px;">
-          ${[...res.enriched].reverse().map((it) => {
+        <div class="sp-card" style="padding:9px 12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;flex-wrap:wrap;">
+            <span style="font-size:11.5px;font-weight:800;color:var(--ink-2);">📋 지출 내역 (${shownLedger.length}건) <small style="font-weight:600;color:var(--muted);">· 눌러서 수정</small></span>
+            ${hasBothSrc ? `
+              <div style="display:flex;gap:3px;">
+                ${[{ k: 'all', l: '전체' }, { k: 'personal', l: '💳 개인' }, { k: 'pool', l: '🏦 공금' }].map((f) => `<button class="mini-btn" type="button" data-sp-lfilter="${f.k}" style="font-size:10px;padding:2px 7px;${ledgerFilter === f.k ? 'background:var(--brand);color:#fff;border-color:var(--brand);' : ''}">${f.l}</button>`).join('')}
+              </div>
+            ` : ''}
+          </div>
+          ${[...shownLedger].reverse().map((it) => {
             const pTag = it.splitType === 'custom' ? '차등' : (it.parts.length === res.members.length ? '전원' : it.parts.join(','));
             const srcTag = it.isPool ? '🏦공금' : it.payer;
-            const canDel = canEditCrewItem(it, rm);
+            const canEdit = canEditCrewItem(it, rm);
+            const ico = guessSplitEmoji(it.title);
             return `
-              <div class="sp-row-tight">
+              <div class="sp-row-tight ${canEdit ? 'is-edit' : ''}" ${canEdit ? `data-edit-exp="${esc(it.id)}"` : ''}>
                 <div style="min-width:0;flex:1;">
-                  <div style="font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(it.title)}</div>
+                  <div style="font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ico}${esc(it.title)}</div>
                   <div style="font-size:10.8px;color:var(--muted);">${esc(srcTag)} · ${esc(pTag)}${it.curr && it.curr !== 'KRW' ? ` · ${esc(fmtOrigCurr(it.amount, it.curr))}` : ''}</div>
                 </div>
                 <strong style="font-size:13px;font-weight:900;white-space:nowrap;">${it.krw.toLocaleString('ko-KR')}원</strong>
-                ${canDel ? `<button class="mini-btn" type="button" data-del-exp="${esc(it.id)}" aria-label="삭제" style="padding:2px 6px;">✕</button>` : `<span style="font-size:10px;color:var(--muted);">🔒</span>`}
+                ${canEdit ? `<button class="mini-btn" type="button" data-del-exp="${esc(it.id)}" aria-label="삭제" style="padding:2px 6px;">✕</button>` : `<span style="font-size:10px;color:var(--muted);">🔒</span>`}
               </div>
             `;
           }).join('')}
@@ -14295,7 +14558,7 @@
       </div>
       <div class="card" style="display:flex;flex-direction:column;gap:8px;font-size:12px;line-height:1.5;color:var(--ink-2);">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v14.0</span></div>
+          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v15.0</span></div>
           <button class="mini-btn" id="btnForceReload" type="button">🔄 최신 버전 새로고침</button>
         </div>
         <div style="font-size:11.3px;color:var(--muted);">
@@ -18169,11 +18432,74 @@
         renderMain();
       };
     });
-    main.querySelectorAll('[data-split-part]').forEach((b) => {
+    main.querySelectorAll('[data-dep-preset]').forEach((b) => {
       b.onclick = () => {
-        const next = !b.classList.contains('active');
-        b.classList.toggle('active', next);
-        b.setAttribute('aria-pressed', String(next));
+        const inp = $('#splitDepAmt');
+        if (inp) { inp.value = b.dataset.depPreset; inp.focus(); }
+      };
+    });
+    if ($('#btnBatchDepositAll')) {
+      $('#btnBatchDepositAll').onclick = () => {
+        const amt = Math.round(Number($('#splitDepAmt')?.value) || 0) || 200000;
+        const members = (S.split.members && S.split.members.length) ? S.split.members : ['나'];
+        const now = Date.now();
+        const deps = members.map((m, idx) => ({
+          id: `dp_${now}_${idx}_${Math.floor(Math.random() * 999)}`,
+          member: m,
+          amount: amt,
+          createdByUid: MY_UID,
+          at: now,
+        }));
+        S.split.deposits = Array.isArray(S.split.deposits) ? S.split.deposits : [];
+        S.split.deposits.push(...deps);
+        if (S.crewRoom) crewDispatch({ action: 'batch_deposit', deposits: deps }, { silent: true });
+        else { persist(); renderMain(); }
+        showToast(`🏦 전원 ${members.length}명 × ${fmtMan(amt)} (총 ${fmtWon(amt * members.length)}) 공금 일괄 입금 완료!`);
+      };
+    }
+    main.querySelectorAll('[data-settle-key]').forEach((b) => {
+      b.onclick = () => {
+        const sk = b.dataset.settleKey;
+        if (!sk) return;
+        S.split.settledTransfers = (S.split.settledTransfers && typeof S.split.settledTransfers === 'object') ? S.split.settledTransfers : {};
+        const next = !S.split.settledTransfers[sk];
+        if (next) S.split.settledTransfers[sk] = Date.now();
+        else delete S.split.settledTransfers[sk];
+        if (S.crewRoom) crewDispatch({ action: 'toggle_settled', key: sk, settled: next }, { silent: true });
+        else { persist(); renderMain(); }
+        showToast(next ? '✅ 송금 완료로 체크했습니다!' : '송금 완료 체크를 해제했습니다');
+      };
+    });
+    main.querySelectorAll('[data-req-transfer]').forEach((b) => {
+      b.onclick = () => {
+        const [from, to, amtStr] = String(b.dataset.reqTransfer || '').split(':');
+        const amt = Number(amtStr) || 0;
+        const acct = (S.split.accountNote || '').trim();
+        const msg = `💸 [여행 정산] ${from}님 → ${to}님 ${amt.toLocaleString('ko-KR')}원 보내주세요!${acct ? `\n🏦 입금 계좌: ${acct}` : ''}`;
+        copyText(msg, `📋 ${from}님에게 보낼 송금 요청 메시지를 복사했습니다!`);
+      };
+    });
+    main.querySelectorAll('[data-sp-preset]').forEach((b) => {
+      b.onclick = () => {
+        const k = b.dataset.spPreset || '';
+        const prev = S.splitActivePreset || '';
+        S.splitActivePreset = (prev === k) ? '' : k;
+        main.querySelectorAll('[data-sp-preset]').forEach((x) => x.classList.toggle('active', x.dataset.spPreset === S.splitActivePreset));
+        const ti = $('#splitExpTitle');
+        if (ti && (!ti.value.trim() || SPLIT_PRESETS.some((p) => p.k === ti.value.trim()))) {
+          ti.value = S.splitActivePreset;
+        }
+        const ai = $('#splitExpAmt');
+        if (ai) ai.focus();
+      };
+    });
+    main.querySelectorAll('[data-sp-lfilter]').forEach((b) => {
+      b.onclick = () => { S.splitLedgerFilter = b.dataset.spLfilter || 'all'; renderMain(); };
+    });
+    main.querySelectorAll('[data-edit-exp]').forEach((row) => {
+      row.onclick = (e) => {
+        if (e.target.closest('[data-del-exp]')) return;
+        openEditSplitExpModal(row.dataset.editExp);
       };
     });
     const amtInp = $('#splitExpAmt');
@@ -18183,21 +18509,61 @@
       if (!amtInp || !currSel || !fxPrev) return;
       const v = Number(amtInp.value) || 0;
       const c = currSel.value || 'KRW';
-      if (v > 0 && c !== 'KRW') {
+      const activeParts = main.querySelectorAll('[data-split-part].active').length;
+      const nDiv = activeParts > 0 ? activeParts : Math.max(S.split.members?.length || 1, 1);
+      if (v > 0) {
+        const krw = splitToKrw(v, c);
+        const pp = Math.round(krw / nDiv);
         fxPrev.style.display = 'block';
-        fxPrev.textContent = `≈ ${splitToKrw(v, c).toLocaleString('ko-KR')}원 (${FX.isLive ? '실시간' : '기준'} 환율)`;
+        fxPrev.textContent = c !== 'KRW'
+          ? `≈ ${krw.toLocaleString('ko-KR')}원 · ${nDiv}명 N빵 1인 약 ${pp.toLocaleString('ko-KR')}원`
+          : `${nDiv}명 N빵 · 1인 약 ${pp.toLocaleString('ko-KR')}원`;
       } else {
         fxPrev.style.display = 'none';
       }
     };
+    main.querySelectorAll('[data-split-part]').forEach((b) => {
+      b.onclick = () => {
+        const next = !b.classList.contains('active');
+        b.classList.toggle('active', next);
+        b.setAttribute('aria-pressed', String(next));
+        updateSplitFxPrev();
+      };
+    });
+    main.querySelectorAll('[data-amt-add]').forEach((b) => {
+      b.onclick = () => {
+        if (!amtInp) return;
+        if (b.dataset.amtAdd === 'clear') amtInp.value = '';
+        else amtInp.value = String((Number(amtInp.value) || 0) + (Number(b.dataset.amtAdd) || 0));
+        updateSplitFxPrev();
+      };
+    });
     if (amtInp) amtInp.oninput = updateSplitFxPrev;
-    if (currSel) currSel.onchange = () => { S.split.defaultCurr = currSel.value; persist(); updateSplitFxPrev(); };
+    if (currSel) {
+      currSel.onchange = () => {
+        S.split.defaultCurr = currSel.value;
+        persist();
+        const pillsBox = $('#splitAmtPills');
+        if (pillsBox) {
+          const steps = SPLIT_AMT_STEPS[currSel.value] || SPLIT_AMT_STEPS.USD;
+          pillsBox.innerHTML = `${steps.map((st) => `<button class="sp-amt-pill" type="button" data-amt-add="${st.v}">${st.l}</button>`).join('')}<button class="sp-amt-pill" type="button" data-amt-add="clear" style="color:var(--muted);margin-left:auto;">지우기</button>`;
+          pillsBox.querySelectorAll('[data-amt-add]').forEach((btn) => {
+            btn.onclick = () => {
+              if (btn.dataset.amtAdd === 'clear') amtInp.value = '';
+              else amtInp.value = String((Number(amtInp.value) || 0) + (Number(btn.dataset.amtAdd) || 0));
+              updateSplitFxPrev();
+            };
+          });
+        }
+        updateSplitFxPrev();
+      };
+    }
 
     const addExpForm = $('#splitAddExpForm');
     if (addExpForm) {
       addExpForm.onsubmit = (e) => {
         e.preventDefault();
-        const title = ($('#splitExpTitle').value || '').trim();
+        const title = ($('#splitExpTitle').value || '').trim() || S.splitActivePreset || '현지 지출';
         const amount = Number($('#splitExpAmt').value);
         const curr = $('#splitExpCurr').value || 'KRW';
         const curSrc = S.split.source === 'pool' ? 'pool' : 'personal';
@@ -18206,7 +18572,7 @@
         const isTr = !inCrew || isCrewTreasurer(S.crewRoom);
         const payer = curSrc === 'pool' ? '공금' : ((inCrew && !isTr) ? me : ($('#splitExpPayer')?.value || me));
         const customMode = Boolean(S.split.customMode);
-        if (!title || !(amount > 0)) { showToast('항목명과 금액을 입력하세요'); return; }
+        if (!(amount > 0)) { showToast('금액을 입력하세요'); return; }
         let parts = [];
         let shares = null;
         if (customMode) {
@@ -18235,13 +18601,15 @@
         };
         S.split.items.push(exp);
         S.split.defaultCurr = curr;
+        S.splitActivePreset = '';
         if (S.crewRoom) crewDispatch({ action: 'add_exp', exp }, { silent: true });
         else { persist(); renderMain(); }
-        showToast(curSrc === 'pool' ? '🏦 공금 지출을 추가했습니다' : '지출을 추가했습니다');
+        showToast(curSrc === 'pool' ? `🏦 공금 지출 '${title}' 추가!` : `💳 '${title}' 추가 완료!`);
       };
     }
     main.querySelectorAll('[data-del-exp]').forEach((b) => {
-      b.onclick = () => {
+      b.onclick = (e) => {
+        e.stopPropagation();
         const eid = b.dataset.delExp;
         S.split.items = S.split.items.filter((it) => it.id !== eid);
         if (S.crewRoom) crewDispatch({ action: 'del_exp', expId: eid }, { silent: true });
@@ -18259,6 +18627,7 @@
         if (!confirm('입력한 지출·공금 입금 내역을 모두 초기화할까요?')) return;
         S.split.items = [];
         S.split.deposits = [];
+        S.split.settledTransfers = {};
         if (S.crewRoom) crewDispatch({ action: 'reset_split' }, { silent: true });
         else { persist(); renderMain(); }
         showToast('정산 내역을 초기화했습니다');
@@ -26428,7 +26797,7 @@
   }
 
   // Zero-credit Wikipedia GeoSearch (real landmarks within 10km of ANY coordinate on Earth!)
-  const WGEO_LS = 'tg_wgeo_v3';
+  const WGEO_LS = 'tg_wgeo_v4';
   const _wGeoMem = new Map();
   async function fetchKoWikiGeoLandmarks(lat, lng, excludeName = '', opts = {}) {
     if (lat == null || lng == null) return [];
@@ -26490,6 +26859,12 @@
         distM: Math.round(Number(x.dist) || 0),
         en: true,
       }));
+      if (enItems.length) {
+        const koNames = await translateTextsToKo(enItems.map((x) => x.n));
+        enItems.forEach((x, idx) => {
+          if (koNames[idx] && koNames[idx] !== x.n) { x.enName = x.n; x.n = koNames[idx]; }
+        });
+      }
       list = [...list, ...enItems];
     }
     _wGeoMem.set(ck, list);
