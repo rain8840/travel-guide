@@ -108,6 +108,14 @@ def build():
     seed["dom_seasons"] = dom_seasons
     seed["dom_spots"] = dom_spots.get("cities", {})
     seed["dom_spots_meta"] = dom_spots.get("meta", {})
+    fill_path = DATA_DIR / "domestic_fill.json"
+    seed["dom_fill"] = json.loads(fill_path.read_text(encoding="utf-8"))["cities"] if fill_path.exists() else {}
+    xy_path = DATA_DIR / "place_xy.json"
+    seed["place_xy"] = json.loads(xy_path.read_text(encoding="utf-8"))["xy"] if xy_path.exists() else {}
+    ap_path = DATA_DIR / "airports_xy.json"
+    seed["airports_xy"] = json.loads(ap_path.read_text(encoding="utf-8"))["xy"] if ap_path.exists() else {}
+    hours_path = DATA_DIR / "open_hours.json"
+    seed["open_hours"] = json.loads(hours_path.read_text(encoding="utf-8"))["hours"] if hours_path.exists() else {}
     seed["jeju_rental"] = jeju_rental
     # 전국 시·군 검색 목록(scripts/build_kr_towns.js)
     kr_towns_path = DATA_DIR / "kr_towns.json"
