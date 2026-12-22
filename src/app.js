@@ -2250,7 +2250,6 @@
     if (S.detail) S.detail.fromWiz = false;
     closeDetail();
     S.tab = 'tools';
-    S.toolsSub = 'saved';
     persist();
     renderAll();
     setTimeout(() => {
@@ -3649,6 +3648,7 @@
     openDetail('world', city.id, opts.subtab || 'overview', { worldObj: city, hiFood: opts.hiFood || '' });
   }
   let _worldPlanBusy = false;
+  let _chkModePlanId = null;
   function renderWorldDetail(id, subtab) {
     const g = getWorldCity(id, S.detail?.worldObj);
     if (!g) { closeDetail(); return; }
@@ -4649,7 +4649,6 @@
     ttangMatchShowBonus: false,
     ttangTrackFilter: 'all',     // all | price_dn | seat_dn | new | ended | routes
     ttangShowAll: false,
-    toolsSub: ['split', 'check', 'saved'].includes(saved.toolsSub) ? saved.toolsSub : 'split', // split | check | saved
     split: (saved.split && Array.isArray(saved.split.members) && Array.isArray(saved.split.items)) ? {
       ...saved.split,
       accountNote: typeof saved.split.accountNote === 'string' ? saved.split.accountNote : '',
@@ -4718,7 +4717,6 @@
       planFoodTier: S.planFoodTier,
       savedPlans: S.savedPlans,
       activePlanId: S.activePlanId,
-      toolsSub: S.toolsSub,
       split: S.split,
       checklistMode: S.checklistMode,
       checklists: S.checklists,
@@ -7787,8 +7785,8 @@
             ? `<button class="btn primary sm" data-tt-pick="${slotIdx}" type="button" style="flex:1;min-width:90px;justify-content:center;padding:0 7px;">✨ 일정</button>`
             : `<a class="btn primary sm" href="${esc(naverTtangUrl)}" target="_blank" rel="noopener noreferrer" style="flex:1;min-width:90px;justify-content:center;padding:0 7px;">네이버 ↗</a>`}
           <a class="btn soft sm" href="${esc(deepUrl)}" target="_blank" rel="noopener noreferrer" style="padding:0 8px;">예약 ↗</a>
-          ${slotIdx >= 0 ? `<button class="btn sm" data-tt-to-hq="${slotIdx}" type="button" style="padding:0 8px;" title="우리 여행 모임방 후보에 바로 추가">🤝 투표</button>` : ''}
-          ${slotIdx >= 0 ? `<button class="btn sm" data-tt-share="${slotIdx}" type="button" style="padding:0 8px;">🔗 공유</button>` : ''}
+          ${slotIdx >= 0 && S.crewRoom ? `<button class="btn sm" data-tt-to-hq="${slotIdx}" type="button" style="padding:0 8px;" title="우리 여행 모임방 후보에 바로 추가">🤝 투표</button>` : ''}
+          ${slotIdx >= 0 && !S.crewRoom ? `<button class="btn sm" data-tt-share="${slotIdx}" type="button" style="padding:0 8px;">🔗 공유</button>` : ''}
         </div>
       </div>
     `;
@@ -7997,13 +7995,8 @@
 
   function renderTtangAgenciesCard() {
     return `
-      <div class="card" style="margin-top:14px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-          <strong style="font-size:13.5px;">🔗 국내 주요 땡처리 · 공동구매 10곳 바로가기</strong>
-        </div>
-        <div style="font-size:11.2px;color:var(--muted);margin-top:3px;line-height:1.45;">
-          모두투어·하나투어·노랑풍선 등 자체 페이지는 실시간 인증/토큰이 필요해 1탭 바로가기로 연결합니다. (땡처리닷컴 공개 피드에 주요 제휴사 특가 좌석도 함께 집계됩니다.)
-        </div>
+      <details class="fold-util" style="margin-top:14px;">
+        <summary>🔗 여행사 특가 ${TTANG_AGENCIES.length}곳 바로가기</summary>
         <div class="tt-agencies">
           ${TTANG_AGENCIES.map((ag) => `
             <a class="tt-ag-btn" href="${esc(ag.url)}" target="_blank" rel="noopener noreferrer">
@@ -8012,7 +8005,7 @@
             </a>
           `).join('')}
         </div>
-      </div>
+      </details>
     `;
   }
 
@@ -9473,12 +9466,12 @@
     const rm = S.crewRoom;
     const isOvs = !S.plan?.meta || S.plan.meta.tp !== 'dom';
     const ft = (rm && rm.flightTimer) || S._localFlightTimer || { depTime: '16:30', moveMin: 50, intl: isOvs, label: '귀국 항공편' };
-    let vTab = initTab === 'depart' ? 'depart' : 'arrive';
+    let vTab = initTab === 'depart' || !isOvs ? 'depart' : 'arrive';
     const planId = (S.plan && S.plan.meta && S.plan.meta.id) || 'OSA';
     let arrKey = AIRPORT_ESCAPE_GUIDES.some((a) => a.k === planId) ? planId : 'OSA';
     const renderBody = () => {
       const pax = Math.max((S.crewRoom?.members?.length) || (S.plan?.meta?.pax) || S.pax || 2, 1);
-      const tabBar = `
+      const tabBar = !isOvs ? '' : `
         <div class="sp-seg" style="width:100%;display:grid;grid-template-columns:1fr 1fr;margin-bottom:10px;">
           <button class="${vTab === 'arrive' ? 'active' : ''}" data-av-tab="arrive" type="button">🛬 도착 30분 탈출</button>
           <button class="${vTab === 'depart' ? 'active' : ''}" data-av-tab="depart" type="button">🛫 귀국·바우처·비상</button>
@@ -10901,20 +10894,23 @@
   }
 
   // --- v10.0 Temporary Trip HQ Subviews (Chat / Money / Agree & Recap) ---
+  function renderCrewGateHtml() {
+    return `
+      <div class="empty-state" style="padding:26px 16px;">
+        <div style="font-size:34px;">🤝</div>
+        <h4>일행 초대</h4>
+        <p style="font-size:12.2px;line-height:1.55;">톡방 · 투표 · 가능한 날 · 공금을 한 방에서. 로그인 없이 링크로 들어옵니다.</p>
+        <div style="display:flex;gap:7px;justify-content:center;flex-wrap:wrap;">
+          <button class="btn primary" id="btnCreateCrewNow" type="button">일행 방 만들기</button>
+          ${S.plan && S.plan.items && S.plan.items.length ? '<button class="btn soft" id="btnUploadPlanPoll" type="button">🗳️ 이 일정으로 투표 시작</button>' : ''}
+        </div>
+      </div>
+    `;
+  }
   function renderHqChatView() {
     const rm = S.crewRoom;
     if (!rm) {
-      return `
-        <div class="empty-state" style="padding:26px 16px;">
-          <div style="font-size:34px;">💬</div>
-          <h4>이 여행만의 일회용 임시 톡방</h4>
-          <p style="font-size:12.2px;line-height:1.55;">
-            카톡 잡담과 섞이지 않는 여행 전용 톡방입니다.<br>
-            <strong>"라멘 4800엔"</strong> 치면 지출에 자동 연결, <strong>"18:30 도톤보리 집합"</strong> 치면 상단 집합 보드 고정, <strong>익명 피로·예산 신호</strong>까지 한 방에 끝납니다.
-          </p>
-          <button class="btn primary" id="btnCreateCrewNow" type="button">🚀 이 여행 일회용 본부 열기</button>
-        </div>
-      `;
+      return renderCrewGateHtml();
     }
     const me = S.crewMe || '나';
     const tr = rm.treasurer || rm.host || '나';
@@ -11095,16 +11091,7 @@
   function renderCrewRoomView() {
     const rm = S.crewRoom;
     if (!rm) {
-      return `
-        <div class="empty-state" style="padding:26px 16px;">
-          <div style="font-size:34px;">🤝</div>
-          <h4>친구 단톡방 3초 투표 · 가능일 · 역할분담</h4>
-          <p style="font-size:12.2px;line-height:1.55;">
-            홈 추천 후보 3곳을 모임방에 올리면, 친구들이 로그인 없이 <strong>가능일 교집합 → 👍찬성/🙅거부권 투표 → 역할분담·무료취소 레이더 → 성향 충돌 조율</strong>까지 한 방에서 끝낼 수 있어요.
-          </p>
-          <button class="btn primary" id="btnCreateCrewNow" type="button">🚀 지금 일회용 여행 본부 만들기</button>
-        </div>
-      `;
+      return renderCrewGateHtml();
     }
     const me = S.crewMe || '나';
     const tr = rm.treasurer || rm.host || '나';
@@ -11322,12 +11309,19 @@
     ` : '';
 
     const pollCnt = S.crewRoom && S.crewRoom.planPoll && Array.isArray(S.crewRoom.planPoll.slots) ? S.crewRoom.planPoll.slots.length : 0;
+    const isCrewView = hq === 'chat' || hq === 'agree';
+    const crewSub = isCrewView ? hq : (pollCnt && !chatCnt ? 'agree' : 'chat');
+    const crewSegBar = S.crewRoom ? `
+      <div class="sp-seg" style="width:100%;display:grid;grid-template-columns:1fr 1fr;margin-bottom:10px;">
+        <button class="${hq === 'chat' ? 'active' : ''}" data-hqsub="chat" type="button">💬 톡방${chatCnt ? ` ${chatCnt}` : ''}</button>
+        <button class="${hq === 'agree' ? 'active' : ''}" data-hqsub="agree" type="button">🗳️ 투표${pollCnt ? ` ${pollCnt}` : ''}</button>
+      </div>
+    ` : '';
     const hqTabsBar = `
-      <div class="hq-tabs" role="tablist" aria-label="이 여행 전용 일회용 메뉴">
+      <div class="hq-tabs" role="tablist" aria-label="내 여행 메뉴">
         <button class="hq-tab ${pv !== 'compare' && hq === 'plan' ? 'active' : ''}" data-hqsub="plan" type="button">📅 일정·현장</button>
-        <button class="hq-tab ${pv !== 'compare' && hq === 'chat' ? 'active' : ''}" data-hqsub="chat" type="button">💬 톡방${chatCnt ? `<span class="tt-cnt">${chatCnt}</span>` : ''}</button>
+        <button class="hq-tab ${pv !== 'compare' && isCrewView ? 'active' : ''}" data-hqsub="${crewSub}" type="button">🤝 일행${chatCnt || pollCnt || crewCnt ? `<span class="tt-cnt">${chatCnt || pollCnt || crewCnt}</span>` : ''}</button>
         <button class="hq-tab ${pv !== 'compare' && hq === 'money' ? 'active' : ''}" data-hqsub="money" type="button">💰 공금·정산</button>
-        <button class="hq-tab ${pv !== 'compare' && hq === 'agree' ? 'active' : ''}" data-hqsub="agree" type="button">🗳️ 투표${pollCnt || crewCnt ? `<span class="tt-cnt">${pollCnt || crewCnt}</span>` : ''}</button>
       </div>
     `;
 
@@ -11335,13 +11329,13 @@
       return switcherBar + hqTabsBar + renderPlanCompareView(bd.foodTier, foodTiers);
     }
     if (hq === 'chat') {
-      return switcherBar + hqTabsBar + renderHqChatView();
+      return switcherBar + hqTabsBar + crewSegBar + renderHqChatView();
     }
     if (hq === 'money') {
       return switcherBar + hqTabsBar + renderHqMoneyView();
     }
     if (hq === 'agree') {
-      return switcherBar + hqTabsBar + renderCrewRoomView();
+      return switcherBar + hqTabsBar + crewSegBar + renderCrewRoomView();
     }
 
     // v14.0 Today Focus: time-aware next item + context action pill
@@ -11358,28 +11352,14 @@
     const nextHint = meta && meta.tp === 'ovs' && CLIMATE[meta.id] ? ` ${CLIMATE[meta.id].name}` : (isDomPlanTop ? ` ${meta.id}` : '');
     const nextMapUrl = nextIt ? (nextIt.mapUrl || (isDomPlanTop ? linkKakaoMap(nextClean + nextHint) : linkGoogleMap(nextClean + nextHint))) : '';
     const hasSyncedRemotePlan = Boolean(S.crewRoom && S.crewRoom.plan && Array.isArray(S.crewRoom.plan.items) && S.crewRoom.plan.items.length);
-    const ctxPill = (() => {
-      if (!nextIt) return null;
-      if (nextIt.cat === 'flight' || /공항|출발|귀국/.test(nextIt.name || '')) {
-        return { act: 'vault', txt: '🛬 공항 이동 시간 · 도착 30분 탈출 & 수속 타이머 바로 열기 →' };
-      }
-      if (nextIt.cat === 'food' || (liveDay === S.activePlanDay && ((nowHr >= 11 && nowHr <= 13) || (nowHr >= 17 && nowHr <= 19)))) {
-        return { act: 'order', txt: '🍽️ 식사 시간 · 6개국어 주문·알레르기·동전털기 카드 열기 →' };
-      }
-      if (nowHr >= 21 || nowHr < 2) {
-        return { act: 'night', txt: '🌙 심야·2차 시간 · 숙소·내 주변 이자카야·야식 바로 찾기 →' };
-      }
-      if (liveDay === S.activePlanDay) {
-        return { act: 'nearby', txt: `🟢 오늘 여행 Day ${liveDay} 진행 중 · 지금 주변 맛집·카페 탐색 →` };
-      }
-      return null;
-    })();
+    const isNightNow = nowHr >= 21 || nowHr < 2;
+    const isFlightNext = Boolean(nextIt && (nextIt.cat === 'flight' || /공항|출발|귀국/.test(nextIt.name || '')));
+    const isFoodNext = Boolean(nextIt && nextIt.cat === 'food');
     const fieldBoardHtml = S.plan.items.length ? `
       <section class="field-board" aria-label="현장 실행 보드">
         <div class="field-top">
           <span>${liveDay === S.activePlanDay ? '🟢 지금 여행 중' : '⚡ 지금 당장'} · Day ${S.activePlanDay}/${days} (${doneDayCnt}/${dayItems.length})</span>
           <div style="display:flex;gap:8px;align-items:center;">
-            <button type="button" id="btnUploadPlanPoll" style="border:0;background:transparent;color:#fde68a;font-size:11px;font-weight:800;cursor:pointer;">📤 대화방 투표</button>
             ${hasSyncedRemotePlan ? `<button type="button" id="btnPullPlanFromHq" style="border:0;background:transparent;color:#6ee7b7;font-size:11px;font-weight:800;cursor:pointer;">⬇️ 받기</button>` : ''}
           </div>
         </div>
@@ -11392,16 +11372,15 @@
             <div style="display:flex;gap:5px;flex:none;">
               <button class="btn sm" data-done-plan="${esc(nextIt.id)}" type="button" style="background:${nextIt.done ? '#10b981' : 'rgba(255,255,255,.18)'};color:#fff;border:1px solid rgba(255,255,255,.3);">✓</button>
               <a class="btn sm" href="${esc(nextMapUrl)}" target="_blank" rel="noopener noreferrer" style="background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.3);">🗺 길찾기</a>
-              <button class="btn sm primary" data-taxi-card="${esc(nextIt.id)}" type="button">🚕 기사님</button>
+              ${isDomPlanTop ? '' : `<button class="btn sm primary" data-taxi-card="${esc(nextIt.id)}" type="button">🚕 기사님</button>`}
             </div>
           </div>
         ` : `<div class="field-next-title">🎉 Day ${S.activePlanDay} 일정 완료!</div>`}
-        ${ctxPill ? `<button type="button" class="field-ctx-pill" data-field-ctx="${ctxPill.act}"><span>${esc(ctxPill.txt)}</span></button>` : ''}
-        <div class="field-quick-4">
-          <button class="field-qbtn" id="btnFieldNearby" type="button">👣 코앞 5분</button>
+        <div class="field-quick-4" ${isDomPlanTop ? 'style="grid-template-columns:repeat(3,1fr);"' : ''}>
+          <button class="field-qbtn ${isNightNow ? 'is-on' : ''}" id="btnFieldNearby" type="button">${isNightNow ? '🌙 심야 2차' : '👣 코앞 5분'}</button>
           <button class="field-qbtn ${rainOn ? 'is-on' : ''}" data-rain-b="${S.activePlanDay}" type="button">${rainOn ? '☀️ 비 원복' : '🌧️ 비 교체'}</button>
-          <button class="field-qbtn" id="btnFieldOrderCard" type="button">🍽️ 주문·알레르기</button>
-          <button class="field-qbtn" id="btnFieldAirportVault" type="button">⏰ 공항·비상</button>
+          ${isDomPlanTop ? '' : `<button class="field-qbtn ${isFoodNext ? 'is-on' : ''}" id="btnFieldOrderCard" type="button">🍽️ 주문·알레르기</button>`}
+          <button class="field-qbtn ${isFlightNext && !isDomPlanTop ? 'is-on' : ''}" id="btnFieldAirportVault" type="button">${isDomPlanTop ? '🎫 바우처·비상' : '⏰ 공항·비상'}</button>
         </div>
       </section>
     ` : '';
@@ -11544,7 +11523,6 @@
             </div>
           </div>
           <div style="display:flex;gap:5px;flex-wrap:wrap;">
-            ${!S.plan.items.length ? `<button class="btn sm primary" id="btnAutoPlanFromTab" type="button">✨ 자동 생성</button>` : ''}
             ${S.plan.items.length ? (() => { const au = auditTripPlan(S.plan); return `<button class="btn sm" id="btnPlanRedPen" type="button" style="${au.issues.length ? 'border-color:rgba(244,63,94,.45);color:#f43f5e;' : ''}">🔴 점검${au.issues.length ? ` (${au.issues.length})` : ''}</button>`; })() : ''}
             <button class="btn sm soft" id="btnOpenPlanTools" type="button">⋯ 도구</button>
           </div>
@@ -11683,7 +11661,7 @@
                   <div style="display:flex;gap:4px;">
                     ${it.mapUrl && !isDomPlan ? navIcoHtml(it.mapUrl, false, curNm) : ''}
                     ${(isDomPlan && (it.cat === 'food' || it.cat === 'act') && curNm && !isFreeMeal) ? `<a class="btn sm" href="${esc(linkKakaoMap(`${curNm} 공영주차장`))}" target="_blank" rel="noopener noreferrer" title="근처 공영주차장 찾기" style="text-decoration:none;padding:0 6px;">🅿️</a>` : ''}
-                    ${!(it.cat === 'flight' && String(it.name || '').includes('출발 →')) ? `<button class="btn sm" data-taxi-card="${esc(it.id)}" type="button" title="기사님 보여주기 (큰 글씨)">🚕</button>` : ''}
+                    ${!isDomPlanTop && !(it.cat === 'flight' && String(it.name || '').includes('출발 →')) ? `<button class="btn sm" data-taxi-card="${esc(it.id)}" type="button" title="기사님 보여주기 (큰 글씨)">🚕</button>` : ''}
                     <button class="btn sm" data-edit-plan="${esc(it.id)}" type="button" title="수정 · 예약 메모">📝</button>
                     <button class="btn sm" data-del-plan="${esc(it.id)}" type="button" title="삭제">✕</button>
                   </div>
@@ -12367,23 +12345,19 @@
   }
 
   function renderTools() {
+    if (S.plan && S.plan.items && S.plan.items.length && _chkModePlanId !== S.activePlanId) {
+      _chkModePlanId = S.activePlanId;
+      S.checklistMode = S.plan.meta && S.plan.meta.tp === 'dom' ? 'dom' : 'ovs';
+    }
     const list = S.checklists[S.checklistMode] || [];
     const doneCnt = list.filter((x) => x.done).length;
     const pct = list.length ? Math.round((doneCnt / list.length) * 100) : 0;
 
-    const savedCnt = S.savedCities.length + S.savedPlaces.length;
-    const sub = S.toolsSub === 'saved' ? 'saved' : 'check';
-
-    const subBar = `
-      <div class="tt-subtabs" role="tablist" aria-label="출발 준비 메뉴">
-        <button class="tt-subtab ${sub === 'check' ? 'active' : ''}" data-toolssub="check" type="button">✈️ 출국·체크</button>
-        <button class="tt-subtab ${sub === 'saved' ? 'active' : ''}" data-toolssub="saved" type="button">♥ 찜·정보${savedCnt ? `<span class="tt-cnt">${savedCnt}</span>` : ''}</button>
-      </div>
-    `;
-
+    const hasTrip = Boolean(S.plan && S.plan.items && S.plan.items.length);
+    const isDomTrip = hasTrip && S.plan.meta && S.plan.meta.tp === 'dom';
     const destPack = getDestSmartPack(S.plan && S.plan.meta);
     const checkHtml = `
-      ${renderAirportAndDutyHtml()}
+      ${isDomTrip ? '' : renderAirportAndDutyHtml()}
       <button class="btn sm primary full" id="btnToolsOfflinePack" type="button" style="min-height:40px;margin-bottom:10px;">✈️ 비행기 모드 1탭 생존팩 점검</button>
       ${destPack ? `
         <div class="dest-pack-card">
@@ -12424,32 +12398,17 @@
       </div>
     `;
 
-    const savedHtml = `
-      <div class="sec-head" style="margin-top:0;">
-        <div>
-          <h2 class="sec-title">♥ 찜한 여행지 · 장소 (${savedCnt})</h2>
-        </div>
-      </div>
-      <div class="card">
-        ${savedCnt ? `
-          <div style="display:flex;flex-wrap:wrap;gap:8px;">
-            ${S.savedCities.map((c) => `
-              <button class="btn sm soft" type="button" data-open-saved="${c.type}:${esc(c.id)}">♥ ${esc(c.name)}</button>
-            `).join('')}
-            ${S.savedPlaces.map((p) => `
-              <a class="btn sm" href="${esc(p.url || '#')}" target="_blank" rel="noopener noreferrer">★ ${esc(p.name)} (${esc(p.city)})</a>
-            `).join('')}
-          </div>
-        ` : `<div style="font-size:13px;color:var(--muted);">아직 찜한 여행지나 숙소·맛집이 없습니다.</div>`}
-      </div>
-
+    const infoHtml = `
       <div class="sec-head">
         <h2 class="sec-title">ℹ️ 앱 정보 · 데이터 안내</h2>
       </div>
       <div class="card" style="display:flex;flex-direction:column;gap:8px;font-size:12px;line-height:1.5;color:var(--ink-2);">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v15.2</span></div>
-          <button class="mini-btn" id="btnForceReload" type="button">🔄 최신 버전 새로고침</button>
+          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v15.3</span></div>
+          <div style="display:flex;gap:5px;">
+            <button class="mini-btn" id="btnThemeToggle" type="button">${S.themeMode === 'dark' ? '☀️ 밝게' : '🌙 어둡게'}</button>
+            <button class="mini-btn" id="btnForceReload" type="button">🔄 최신 버전</button>
+          </div>
         </div>
         <div style="font-size:11.3px;color:var(--muted);">
           숙소·땡처리·환율·날씨는 정기적으로 자동 갱신되며, <strong>식비·일부 교통비·면세세액은 참고치(추정)</strong>입니다. 개인 바우처는 기기 내에만, 일회용 여행 본부(채팅·공금·합의)는 30일 후 자동 만료됩니다.
@@ -12482,7 +12441,7 @@
       })() : ''}
     `;
 
-    return subBar + (sub === 'saved' ? savedHtml : checkHtml);
+    return checkHtml + infoHtml;
   }
 
   /* =========================================================================
@@ -14802,9 +14761,24 @@
 
   function applyTheme() {
     document.documentElement.setAttribute('data-theme', S.themeMode);
-    $('#themeIcon').innerHTML = S.themeMode === 'dark'
-      ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>'
-      : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
+  }
+
+  function openSavedModal() {
+    const cnt = S.savedCities.length + S.savedPlaces.length;
+    openModal(`♥ 찜 (${cnt})`, cnt ? `
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        ${S.savedCities.map((c) => `<button class="btn sm soft" type="button" data-open-saved="${c.type}:${esc(c.id)}">♥ ${esc(c.name)}</button>`).join('')}
+        ${S.savedPlaces.map((p) => `<a class="btn sm" href="${esc(p.url || '#')}" target="_blank" rel="noopener noreferrer">★ ${esc(p.name)} (${esc(p.city)})</a>`).join('')}
+      </div>
+    ` : '<div style="font-size:13px;color:var(--muted);">아직 찜한 곳이 없습니다.</div>');
+    $('#modalBody').querySelectorAll('[data-open-saved]').forEach((b) => {
+      b.onclick = () => {
+        const v = b.dataset.openSaved;
+        const k = v.indexOf(':');
+        closeModal();
+        openDetail(v.slice(0, k), v.slice(k + 1));
+      };
+    });
   }
 
   /* =========================================================================
@@ -15123,15 +15097,6 @@
         showToast(`💸 팀 예산 상한에 맞춰 절약 조정 완료! (1인 ${fmtMan(beforePP)} → ${fmtMan(afterPP)})`);
       };
     }
-    main.querySelectorAll('[data-field-ctx]').forEach((b) => {
-      b.onclick = () => {
-        const a = b.dataset.fieldCtx;
-        if (a === 'vault') openAirportVaultModal('arrive');
-        else if (a === 'order') openOrderCardModal();
-        else if (a === 'night') openNearbyFiveModal('night');
-        else openNearbyFiveModal();
-      };
-    });
     if ($('#btnCrewWhen2Meet')) $('#btnCrewWhen2Meet').onclick = () => openWhen2MeetModal();
     if ($('#btnPullPlanFromHq')) {
       $('#btnPullPlanFromHq').onclick = () => {
@@ -15273,7 +15238,7 @@
       };
     });
     if ($('#btnFinalizePlanPoll')) $('#btnFinalizePlanPoll').onclick = () => finalizePlanPollAndOptimize();
-    if ($('#btnFieldNearby')) $('#btnFieldNearby').onclick = () => openNearbyFiveModal();
+    if ($('#btnFieldNearby')) $('#btnFieldNearby').onclick = () => { const h = new Date().getHours(); openNearbyFiveModal(h >= 21 || h < 2 ? 'night' : undefined); };
     if ($('#btnFixSoloPlan')) $('#btnFixSoloPlan').onclick = () => fixSoloFoodPlan();
     main.querySelectorAll('[data-swap-trap]').forEach((b) => {
       b.onclick = () => swapTrapItemNearby(b.dataset.swapTrap);
@@ -15282,7 +15247,7 @@
       b.onclick = () => { S.planView = 'detail'; S.hqSub = b.dataset.jumpHq; persist(); renderMain(); };
     });
     if ($('#btnFieldOrderCard')) $('#btnFieldOrderCard').onclick = () => openOrderCardModal();
-    if ($('#btnFieldAirportVault')) $('#btnFieldAirportVault').onclick = () => openAirportVaultModal();
+    if ($('#btnFieldAirportVault')) $('#btnFieldAirportVault').onclick = () => openAirportVaultModal(S.activePlanDay > 1 && S.activePlanDay >= (S.plan?.days || 1) ? 'depart' : 'arrive');
     if ($('#btnCopyRecapText')) {
       $('#btnCopyRecapText').onclick = () => {
         const plan = S.plan || {};
@@ -15302,7 +15267,7 @@
     if ($('#btnCloneCourseLink')) $('#btnCloneCourseLink').onclick = () => openShareModal();
 
     // Crew Room events
-    if ($('#btnCreateCrewNow')) $('#btnCreateCrewNow').onclick = () => createCrewRoom({ fromPlan: S.hqSub === 'chat' && Boolean(S.plan?.items?.length), openSub: S.hqSub === 'chat' ? 'chat' : 'agree' });
+    if ($('#btnCreateCrewNow')) $('#btnCreateCrewNow').onclick = () => createCrewRoom({ fromPlan: Boolean(S.plan?.items?.length), openSub: S.plan?.items?.length ? 'chat' : 'agree' });
     if ($('#btnCrewInvite')) $('#btnCrewInvite').onclick = () => openCrewInviteModal();
     if ($('#btnCrewSettings')) $('#btnCrewSettings').onclick = () => openCrewSettingsModal();
     if ($('#btnCrewSaveMe')) {
@@ -15801,7 +15766,6 @@
       };
     });
     if ($('#btnEmptyAddPlan')) $('#btnEmptyAddPlan').onclick = () => openAddToPlanModal();
-    if ($('#btnAutoPlanFromTab')) $('#btnAutoPlanFromTab').onclick = () => openAutoPlanModal();
     if ($('#btnEmptyAutoPlan')) $('#btnEmptyAutoPlan').onclick = () => openAutoPlanModal();
     if ($('#btnEditPlanMeta')) {
       $('#btnEditPlanMeta').onclick = () => {
@@ -15834,9 +15798,6 @@
     }
 
     // Tools & Split events
-    main.querySelectorAll('[data-toolssub]').forEach((b) => {
-      b.onclick = () => { S.toolsSub = b.dataset.toolssub; persist(); renderMain(); };
-    });
     if ($('#splitAccountInp')) {
       $('#splitAccountInp').oninput = (e) => {
         S.split.accountNote = String(e.target.value || '').slice(0, 50);
@@ -16219,12 +16180,7 @@
         renderMain();
       };
     }
-    main.querySelectorAll('[data-open-saved]').forEach((b) => {
-      b.onclick = () => {
-        const [tp, id] = b.dataset.openSaved.split(':');
-        openDetail(tp, id);
-      };
-    });
+    if ($('#btnThemeToggle')) $('#btnThemeToggle').onclick = () => { S.themeMode = S.themeMode === 'dark' ? 'light' : 'dark'; persist(); applyTheme(); renderMain(); };
     const reloadBtn = $('#btnForceReload');
     if (reloadBtn) {
       reloadBtn.onclick = async () => {
@@ -18382,7 +18338,6 @@
           FX.updated = d.time_last_update_utc || '방금 갱신';
           renderFxTicker();
           if (S.tab === 'explore' && S.scope === 'ovs') renderMain();
-          if (S.tab === 'tools' && S.toolsSub === 'split' && document.activeElement?.tagName !== 'INPUT') renderMain();
           if (S.detail && (S.detail.type === 'ovs' || S.detail.type === 'dom') && S.detail.subtab === 'stay') renderDetail();
         }
       })
@@ -21810,27 +21765,20 @@
       <div class="hub-wrap">
         <div class="hub-grid">
           <button type="button" class="hub-tile" data-ptool="add"><b>+ 직접 일정 추가</b><small>장소·시간·예약번호 입력</small></button>
-          <button type="button" class="hub-tile" data-ptool="paste"><b>📥 글 복붙→일정</b><small>카톡·유튜브 자동 정리</small></button>
-          <button type="button" class="hub-tile" data-ptool="domino30"><b>⏰ 일정 +30분 밀기</b><small>늦잠·웨이팅 시 남은 일정 순연</small></button>
-          <button type="button" class="hub-tile" data-ptool="domino60"><b>⏰ 일정 +1시간 밀기</b><small>오전 여유·지연 시 한 번에 조정</small></button>
+          <div class="hub-tile"><b>⏰ 남은 일정 밀기</b><div style="display:flex;gap:5px;"><button type="button" class="mini-btn" data-ptool="domino30">+30분</button><button type="button" class="mini-btn" data-ptool="domino60">+1시간</button></div></div>
           ${days >= 2 ? `<button type="button" class="hub-tile" data-ptool="swapday"><b>🔄 일차 통째 맞바꾸기</b><small>비 올 때 Day끼리 1초 교체</small></button>` : ''}
           ${days >= 2 ? `<button type="button" class="hub-tile" data-ptool="lastgap"><b>🧳 막날 짐보관 코스</b><small>11시 체크아웃~출발 5시간</small></button>` : ''}
-          <button type="button" class="hub-tile" data-ptool="down"><b>📥 오프라인·캘린더</b><small>비행기모드 HTML · 캘린더</small></button>
-          <button type="button" class="hub-tile" data-ptool="share"><b>⤴ 일정 링크 공유</b><small>텍스트 · 코스 복제 링크</small></button>
+          <button type="button" class="hub-tile" data-ptool="down"><b>📥 파일·캘린더 저장</b><small>오프라인 일정표 · 캘린더</small></button>
         </div>
         ${hasUndo ? `<button type="button" class="btn sm" data-ptool="undodomino" style="width:100%;margin-top:8px;color:#f59e0b;">↩ 방금 민 시간 원복하기</button>` : ''}
-        <button type="button" class="btn sm soft" data-ptool="auto" style="width:100%;margin-top:9px;">✨ 새 여행지 자동 일정 만들기</button>
       </div>
     `;
     openModal('⋯ 일정 도구', html);
     $('#modalBody').querySelectorAll('[data-ptool]').forEach((b) => {
       b.onclick = () => {
         const a = b.dataset.ptool;
-        if (a === 'auto') openAutoPlanModal();
-        else if (a === 'paste') openReversePasteModal();
-        else if (a === 'add') openAddToPlanModal();
+        if (a === 'add') openAddToPlanModal();
         else if (a === 'down') openDownloadPlanModal();
-        else if (a === 'share') openShareModal();
         else if (a === 'domino30') { closeModal(); applyDominoShift(S.activePlanDay, 30); }
         else if (a === 'domino60') { closeModal(); applyDominoShift(S.activePlanDay, 60); }
         else if (a === 'undodomino') { closeModal(); undoDominoShift(); }
@@ -22282,9 +22230,8 @@
   $('#fxBar').onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openFxModal(); } };
   $('#btnHomeLogo').onclick = () => { closeDetail(); S.tab = 'explore'; renderAll(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   $('#btnOpenSearch').onclick = (e) => openSearchSheet(e.target.closest('#pillTag') ? 'date' : 'search');
-  $('#btnThemeToggle').onclick = () => { S.themeMode = S.themeMode === 'dark' ? 'light' : 'dark'; persist(); applyTheme(); };
   $('#btnShareApp').onclick = () => openShareModal();
-  $('#btnSavedQuick').onclick = () => { closeDetail(); S.tab = 'tools'; S.toolsSub = 'saved'; persist(); renderAll(); };
+  $('#btnSavedQuick').onclick = () => openSavedModal();
   $('#btnCloseModal').onclick = () => closeModal();
   $('#modalBackdrop').onclick = (e) => { if (e.target === $('#modalBackdrop')) closeModal(); };
   $('#mainView').addEventListener('focusout', () => {
