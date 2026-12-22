@@ -1,5 +1,6 @@
 import json
 import math
+import re
 import shutil
 import struct
 import zlib
@@ -133,7 +134,12 @@ def build():
                 existing_r.add(add["r"])
 
     template = (SRC_DIR / "template.html").read_text(encoding="utf-8")
-    css = (SRC_DIR / "styles.css").read_text(encoding="utf-8")
+    css_raw = (SRC_DIR / "styles.css").read_text(encoding="utf-8")
+    # Safe CSS minification for smaller inline HTML payload (strips comments & excess whitespace)
+    css = re.sub(r"/\*[\s\S]*?\*/", "", css_raw)
+    css = re.sub(r"\s*([{}:;,>~])\s*", r"\1", css)
+    css = re.sub(r";}", "}", css)
+    css = re.sub(r"\s{2,}", " ", css).strip()
     js = (SRC_DIR / "app.js").read_text(encoding="utf-8")
 
     data_json = json.dumps(seed, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
