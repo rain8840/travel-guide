@@ -3506,7 +3506,7 @@
   const WORLD_ANYTIME_KIND = /^(전망대·타워|다리|광장|시장·쇼핑|거리·동네|해변|공연장|기념물|온천|마을)$/;
   const WORLD_MARKET_RE = /(?:시장|마켓|바자르|마켓홀)(?! ?광장)(?:\s*\(.*)?$/;
   const WORLD_NIGHT_RE = /야시장|필드 오브 라이트|판타시|나이트 ?(바자|마켓|사파리)|워킹 스트리트|불야성|(두바이|벨라지오|물) 분수|빙설대세계|일몰|선셋/;
-  const WORLD_CAFE_RE = /ice ?cream|ice lolly|gelat|cremolat|coffee|\bcaf[eé](?![a-zà-ÿ])|caff[eè](?![a-zà-ÿ])|tea ?(room|house)|bakery|bakehouse|donut|doughnut|dessert|p[aâ]tisserie|pasticceria|juice|smoothie|creamery|chocolat|breakfast|찻집|티룸|크리머리|도누테리|젤라토/i;
+  const WORLD_CAFE_RE = /ice ?cream|ice lolly|gelat|cremolat|coffee|caf[eé](?![a-zà-ÿ])|caff[eè](?![a-zà-ÿ])|tea ?(room|house)|bakery|bakehouse|donut|doughnut|dessert|p[aâ]tisserie|pasticceria|juice|smoothie|creamery|chocolat|breakfast|찻집|티룸|크리머리|도누테리|젤라토/i;
   const WORLD_PARK_RE = /디즈니(?! ?콘서트홀| 스프링스)|유니버설|매직 킹덤|엡콧|에픽 유니버스|아일랜드 오브 어드벤처|씨월드|시월드|레고랜드|지브리 파크|후지큐|하모니랜드|무비월드|드림월드|빈원더스|페라리 월드|스칼렛 파크|폴리네시안 문화센터/;
   const WORLD_FAR_KM = 22;
   const WORLD_TRIP_KM = 190;
@@ -4997,9 +4997,13 @@
     if (m && m.tp && m.id) return `auto:${m.tp}:${m.id}:${m.nights || 0}:${m.style || 'v'}:${m.stayMode || 'a'}:${m.date || S.date || ''}:${m.ttang ? 'tt' + m.ttang.p : 'r'}${m.presetStay ? ':s' + m.presetStay.slice(0, 10) : ''}`;
     return 'manual:' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
   }
+  // 예약·완료 표시가 있거나 직접 고친 여행
+  const isOwnedPlan = (p) => Boolean(p && (p.edited || /^(?:manual|hq|shared):/.test(p.id || '') || (p.items || []).some((x) => x.bookRef || x.done)));
   function upsertSavedPlan(plan, { setActive = true, idOverride = null } = {}) {
     if (!plan || !Array.isArray(plan.items)) return null;
-    const pid = idOverride || plan.id || makePlanId(plan);
+    let pid = idOverride || plan.id || makePlanId(plan);
+    const same = S.savedPlans.find((x) => x.id === pid);
+    if (same && plan.id !== pid && /^(?:auto|global):/.test(pid) && (!idOverride || /^global:/.test(idOverride)) && (isOwnedPlan(same) || planStartOf(same) !== planStartOf(plan) || (same.days || 0) !== (plan.days || 0))) pid = `${pid}#${Date.now().toString(36)}`;
     const rec = {
       ...clonePlan(plan),
       id: pid,
@@ -5010,9 +5014,8 @@
     const idx = S.savedPlans.findIndex((x) => x.id === pid);
     if (idx >= 0) S.savedPlans.splice(idx, 1);
     S.savedPlans.unshift(rec);
-    if (S.savedPlans.length > 12) {
-      // Keep active + newest 12
-      S.savedPlans = S.savedPlans.slice(0, 12);
+    for (let k = S.savedPlans.length - 1; k > 0 && S.savedPlans.length > 12; k--) {
+      if (S.savedPlans.length > 30 || !isOwnedPlan(S.savedPlans[k])) S.savedPlans.splice(k, 1);
     }
     if (setActive) {
       if (S.planExpandedId && S.planExpandedId === S.activePlanId) S.planExpandedId = pid;
@@ -6107,7 +6110,7 @@
     el.textContent = msg;
     el.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('show'), 2300);
+    toastTimer = setTimeout(() => el.classList.remove('show'), Math.max(2300, String(msg).length * 75));
   }
 
   function isCitySaved(type, id) {
@@ -9020,8 +9023,28 @@
   ];
   // 같은 이름을 쓰는 통화는 여행지 통화로 읽는다
   const CURR_KIN = { USD: ['AUD', 'NZD', 'CAD', 'SGD', 'HKD', 'TWD'], PHP: ['MXN', 'CLP', 'ARS', 'COP', 'CUP'], NOK: ['DKK'], SEK: ['ISK'], INR: ['NPR', 'LKR', 'MUR', 'MVR'], AED: ['MAD'], JPY: ['CNY'] };
+  // '만오천원'·'2만 삼천원' → '15000원'·'23000원'
+  const MONEY_KO = '원|엔|달러|불|유로|바트|동|위안|페소|링깃|파운드|프랑|루피아|루피|디르함';
+  function koMoney(text) {
+    const D = '일이삼사오육칠팔구';
+    const part = (t) => {
+      let sum = 0;
+      let n = '';
+      for (const ch of t.replace(/[\s,]/g, '')) {
+        const u = { 십: 10, 백: 100, 천: 1000 }[ch];
+        if (u) { sum += (n === '' ? 1 : Number(n)) * u; n = ''; } else n = D.includes(ch) ? String(D.indexOf(ch) + 1) : n + ch;
+      }
+      return sum + (Number(n) || 0);
+    };
+    return String(text || '')
+      .replace(new RegExp(`(^|[\\s:(])((?:[${D}십백천\\d][${D}십백천\\d.,]*\\s?)?만\\s?)?((?:[${D}\\d]?[십백천]\\s?)*[${D}\\d]?)\\s?(?=(?:${MONEY_KO})(?![가-힣A-Za-z]))`, 'g'), (all, pre, man, rest) => {
+        if (!man && !/[십백천]/.test(rest)) return all;
+        const v = (man ? (man.trim() === '만' ? 1 : part(man.replace('만', ''))) * 10000 : 0) + part(rest);
+        return v > 0 ? `${pre}${Math.round(v)}` : all;
+      });
+  }
   function parseSmartExpenseText(raw) {
-    const whole = String(raw || '').replace(/\s+/g, ' ').trim();
+    const whole = koMoney(String(raw || '').replace(/\s+/g, ' ').trim().replace(new RegExp(`(${MONEY_KO})(?:을|를|이|은|는|으로|로|에|정도|쯤|짜리|어치)(?=\\s|$)`, 'g'), '$1'));
     if (!whole || /(?:승인|결제|매출)\s*취소|취소\s*(?:승인|완료)/.test(whole)) return null;
     const isCard = /Web발신|승인|일시불|누적/.test(whole);
     // 날짜·시각·누적금액·카드번호는 금액이 아니다
@@ -10726,6 +10749,16 @@
     const it = ((plan && plan.items) || []).find((x) => x.id === itemId);
     if (!meta || !it) return;
     if (!ready) { withGuide(meta, () => swapTrapItemNearby(itemId, true)); return; }
+    if (!replaceNearby(plan, it)) { showToast(`대체 가능한 근처 ${it.cat === 'food' ? '식당을' : '장소를'} 찾지 못했습니다`); return; }
+    fitPlanTimes(plan);
+    syncActivePlanToSaved();
+    persist();
+    renderMain();
+    showToast(`🔄 '${cleanPlanPlaceName(it.name)}'(으)로 바꿨습니다`);
+  }
+  // 한 칸을 그날 그 시각에 여는 가까운 곳으로 바꾼다. 없으면 false
+  function replaceNearby(plan, it) {
+    const meta = plan.meta;
     const pax = meta.pax || S.pax || 2;
     const start = planStartOf(plan);
     const ds = start ? addDays(start, it.day - 1) : '';
@@ -10749,7 +10782,7 @@
       const night = at >= 1050;
       pick = nearest(getExpandedSpotPool(meta.tp, meta.id).filter((x) => { const p = spotDayPart(x); return free(x) && p !== 'gate' && p !== 'full' && p !== (night ? 'day' : 'night'); }), () => 0);
     }
-    if (!pick) { showToast(`대체 가능한 근처 ${isFood ? '식당' : '장소'}을 찾지 못했습니다`.replace('장소을', '장소를')); return; }
+    if (!pick) return false;
     const meal = mealOf(it);
     it.name = isFood ? `[${meal}] ${pick.name}` : pick.name;
     it.note = joinDot(pick.area, isFood ? pick.menu : pick.desc, isFood ? pick.tip : '', '근처 대체');
@@ -10758,11 +10791,7 @@
     setItemPlace(it, pick);
     if (isFood && traps.has('break')) it.time = '13:30';
     else if (isFood && traps.has('wait') && HIGH_WAIT_RE.test(pick.tip || '') && at >= 705 && at <= 795) it.time = '11:20';
-    fitPlanTimes(plan);
-    syncActivePlanToSaved();
-    persist();
-    renderMain();
-    showToast(`🔄 '${cleanPlanPlaceName(it.name)}'(으)로 바꿨습니다`);
+    return true;
   }
 
   function fixSoloFoodPlan(ready = false) {
@@ -10997,11 +11026,144 @@
     if (!(pax > 0) || pax === old) return;
     const rooms = (n) => Math.max(1, Math.ceil(n / 2));
     const perRoom = rooms(pax) / rooms(old);
-    plan.items.forEach((it) => { if (it.cost > 0) it.cost = Math.round(it.cost * (it.cat === 'stay' ? perRoom : pax / old)); });
-    (meta.stays || []).forEach((x) => { if (x && x.total > 0) x.total = Math.round(x.total * perRoom); });
+    const relink = (u) => String(u || '').replace(/([?&](?:group_adults|adults?|adultsv2|personal)=)\d+/g, `$1${pax}`).replace(/([?&](?:no_rooms|crn)=)\d+/g, `$1${rooms(pax)}`);
+    plan.items.forEach((it) => {
+      if (it.cost > 0) it.cost = Math.round(it.cost * (it.cat === 'stay' ? perRoom : pax / old));
+      if (it.cat === 'stay' || it.cat === 'flight') it.mapUrl = relink(it.mapUrl);
+      if (it.cat === 'stay' && it.cost > 0) it.note = String(it.note || '').replace(/× \d+실/, `× ${rooms(pax)}실`).replace(/= [\d,]+원/, `= ${fmtWon(it.cost)}`);
+    });
+    (meta.stays || []).forEach((x) => { if (x && x.total > 0) x.total = Math.round(x.total * perRoom); if (x) x.url = relink(x.url); });
     if (meta.flightTotal > 0) meta.flightTotal = Math.round(meta.flightTotal * pax / old);
     if (meta.stayTotal > 0) meta.stayTotal = Math.round(meta.stayTotal * perRoom);
     meta.pax = pax;
+  }
+  // 그날 쉬는 곳을 푼다: 같은 숙소 구간의 다른 날과 통째로 → 한 곳끼리 → 가까운 다른 곳. 예약해 둔 곳은 그대로 두고 알리기만 한다
+  function fixShutItems(plan) {
+    const out = { moved: [], replaced: [], shut: [] };
+    const meta = plan.meta;
+    const start = planStartOf(plan);
+    if (!meta || !meta.id || !start) return out;
+    const cache = readPlanGeoCache();
+    const last = planSpan(plan);
+    const dsOf = (d) => addDays(start, d - 1);
+    const legOf = (d) => (meta.stays || []).findIndex((x) => x && dsOf(d) >= x.checkIn && dsOf(d) < x.checkOut);
+    const open = (x, d = x.day, t = x.time) => planItemOpen(x, meta, dsOf(d), t);
+    const isStop = (x) => x.cat === 'act' || x.cat === 'food';
+    const midDay = (d) => !plan.items.some((x) => x.day === d && (x.cat === 'flight' || x.cat === 'stay' || (x.bookRef && isStop(x))));
+    const shutOn = (p, ds) => p.items.filter((x) => ds.includes(x.day) && isStop(x) && !open(x)).length;
+    const nearKm = (x, d, skip) => {
+      const p = planPoint(x, meta, cache);
+      const near = plan.items.filter((z) => z.day === d && z !== x && z !== skip && z.cat !== 'flight').map((z) => planPoint(z, meta, cache)).filter(Boolean);
+      return p && near.length ? Math.min(...near.map((q) => haversineKm(p, q))) : 5;
+    };
+    for (const x of plan.items.filter((z) => isStop(z) && !z.done && !open(z))) {
+      if (open(x)) continue;
+      const was = cleanPlanPlaceName(x.name);
+      if (x.bookRef) { out.shut.push(was); continue; }
+      let ok = false;
+      if (midDay(x.day)) for (let d = 1; d <= last && !ok; d++) {
+        if (d === x.day || !midDay(d) || legOf(d) !== legOf(x.day)) continue;
+        const from = x.day;
+        const t = clonePlan(plan);
+        const r = swapPlanDays(t, from, d);
+        if (r.kept.length || !r.moved || shutOn(t, [from, d]) >= shutOn(plan, [from, d])) continue;
+        swapPlanDays(plan, from, d);
+        ok = true;
+      }
+      if (!ok && !x.full && !/^🎉/.test(x.name)) {
+        const z = plan.items.filter((q) => isStop(q) && q.day !== x.day && !q.full && !q.bookRef && !q.done && swapKind(q) === swapKind(x) && open(x, q.day, q.time) && open(q, x.day, x.time))
+          .map((q) => ({ q, km: nearKm(x, q.day, q) + nearKm(q, x.day, x) - nearKm(x, x.day) - nearKm(q, q.day) })).filter((o) => o.km <= 8).sort((a, b) => a.km - b.km)[0];
+        if (z) {
+          [x.day, z.q.day] = [z.q.day, x.day];
+          [x.time, z.q.time] = [z.q.time, x.time];
+          ok = true;
+        }
+      }
+      if (ok) { out.moved.push(was); continue; }
+      if (x.full && midDay(x.day)) {
+        // 하루를 통째로 쓰던 곳이면 그날을 비우고 새로 채운다
+        const keep = plan.items;
+        plan.items = plan.items.filter((z) => z.day !== x.day || !isStop(z));
+        if (fillFreeDays(plan)) ok = true; else plan.items = keep;
+      } else ok = replaceNearby(plan, x);
+      if (ok) out.replaced.push(was);
+      else out.shut.push(was);
+    }
+    if (out.moved.length || out.replaced.length) fitPlanTimes(plan);
+    return out;
+  }
+  // 출발일을 옮긴다: 숙소·예약 링크의 날짜와 요금을 새 날짜로 고친다 (직접 적은 금액은 그대로)
+  function setPlanDate(plan, ds) {
+    const meta = plan.meta;
+    const from = planStartOf(plan);
+    if (!isYmd(ds) || ds === from) return false;
+    if (plan.date || !meta) plan.date = ds;
+    if (!meta) return true;
+    meta.date = ds;
+    if (!isYmd(from)) return true;
+    const days = planSpan(plan);
+    const gap = Math.round((Date.parse(`${ds}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000);
+    const end = addDays(ds, days - 1);
+    const oldEnd = addDays(from, days - 1);
+    const redate = (u) => String(u || '').replace(/(?<!\d)(20\d{2})([-/]?)(\d{2})\2(\d{2})(?!\d)/g, (all, y, sep, m, d) => {
+      const o = `${y}-${m}-${d}`;
+      return o >= from && o <= addDays(oldEnd, 1) ? addDays(o, gap).split('-').join(sep) : all;
+    });
+    const pax = Math.max(meta.pax || 2, 1);
+    const rooms = Math.max(1, Math.ceil(pax / 2));
+    const g = extCity(meta.id);
+    (meta.stays || []).forEach((x, i) => {
+      if (!x || !x.checkIn) return;
+      const was = x.total;
+      x.checkIn = addDays(x.checkIn, gap);
+      x.checkOut = addDays(x.checkOut, gap);
+      x.url = redate(x.url);
+      const seen = g ? null : collectCityStayPrices(meta.tp === 'dom', meta.id, x.checkIn, x.checkOut, pax).rateOf.get(x.name);
+      if (seen && seen.pn > 0) { x.perNight = seen.pn; x.ota = seen.ota || x.ota; x.total = seen.pn * x.nights * rooms; }
+      plan.items.forEach((it) => {
+        if (it.cat !== 'stay' || (it.stayLeg || 0) !== i || it.cost !== was || !(was > 0) || x.total === was) return;
+        it.cost = x.total;
+        it.note = String(it.note || '').replace(/\S+ 기준 1박 [\d,]+원/, `${x.ota} 기준 1박 ${fmtWon(x.perNight)}`).replace(/= [\d,]+원/, `= ${fmtWon(x.total)}`);
+      });
+    });
+    if ((meta.stays || []).length && meta.stayTotal != null) meta.stayTotal = meta.stays.reduce((a, x) => a + ((x && x.total) || 0), 0);
+    const wb = g && !g.dom ? computeWorldBudgetBundle(g, ds, meta.nights || days - 1, pax) : null;
+    const fare = !g && meta.tp === 'ovs' ? getCityFareSummary(meta.id, ds.slice(0, 7), ds) : null;
+    const perPax = wb ? wb.flightPerPax : (fare && fare.picked) || 0;
+    const tix = plan.items.find((x) => x.cat === 'flight' && !/시내|렌터카/.test(x.name || ''));
+    const own = Boolean(tix) && (tix.cost || 0) !== (meta.flightTotal || 0);
+    plan.items.forEach((x) => {
+      if (x.cat !== 'stay' && x.cat !== 'flight') { if (gap > 0 && ds > getTodayKstStr()) delete x.done; return; }
+      x.mapUrl = redate(x.mapUrl);
+      if (x.cat !== 'flight') return;
+      let nt = String(x.note || '');
+      [1, 2, 3].forEach((d) => { nt = nt.split(`한국 도착 ${fmtDateShort(addDays(oldEnd, d))}`).join(`한국 도착 ${fmtDateShort(addDays(end, d))}`); });
+      if (wb && perPax > 0 && !own) {
+        nt = nt.replace(/(?:실시간 수집|최근 수집|지역 평균 추정)(?: \([^)]*\))?/, wb.flightSrc);
+        if (x === tix) x.cost = perPax * pax;
+      } else if (fare && nt.startsWith(`${from}~`)) {
+        if (own) nt = nt.replace(/^\S+/, `${ds}~${end}`);
+        else if (perPax > 0) {
+          nt = ovsFareNote(meta.id, fare, ds, end);
+          x.cost = perPax * pax;
+          if (meta.ttang) {
+            x.name = ovsFlightTitle(meta.id);
+            x.mapUrl = linkNaverFlights(meta.id, ds, end, pax);
+          }
+        } else nt = `${ds}~${end} · ${fmtDateShort(from)} 출발 요금 기준`;
+        delete x.fareFor;
+      }
+      x.note = nt;
+    });
+    if (!own && perPax > 0 && meta.flightTotal != null) meta.flightTotal = perPax * pax;
+    if (meta.ttang && perPax > 0) {
+      meta.ttang = null;
+      plan.title = String(plan.title || '').replace('🔥 ', '').replace('(땡처리', '(가성비');
+    }
+    delete plan.rainBackup;
+    delete plan.routeBackup;
+    delete plan.dominoBackup;
+    return true;
   }
   const planSpan = (plan) => Math.max(plan.days || 1, ...(plan.items || []).map((x) => Number(x.day) || 1));
   // 자동 일정은 도착일·귀국일이 있어야 하므로 그보다 짧게는 줄이지 않는다
@@ -11129,12 +11291,26 @@
       };
       const a = spot({ want: ['day', 'any'], near: home, maxKm: 40, score: openAt(600), limit: 90 });
       if (a) put('10:00', 'act', a, '', joinDot(a.area, a.desc));
-      const l = meal('점심', ptOf(a) || home);
-      if (l) put('12:30', 'food', l, '[점심] ', joinDot(l.area, l.menu));
+      const eat = (name, time, at, near) => {
+        const f = meal(name, near);
+        if (f) return put(time, 'food', f, `[${name}] `, joinDot(f.area, f.menu));
+        if (at) put(time, 'food', { name: `${at.name.replace(/\s*\([^)]*\)$/, '')} 근처에서 ${name}`, q: `${meta.tp === 'dom' ? city : ''} ${at.name} ${meta.tp === 'dom' ? '맛집' : `restaurants ${city}`}`.trim() }, '', '');
+        return null;
+      };
+      // 가까운 곳을 다 썼으면 하루가 걸리는 곳을 넣는다
+      const w = a ? null : spot({ want: ['full'], score: openAt(600), limit: 90 });
+      if (w) {
+        put('10:00', 'act', w, '', joinDot(w.area, w.desc), { full: 1 });
+        put('12:30', 'food', { name: '현지에서 식사', q: `${meta.tp === 'dom' ? `${city} ` : ''}${w.name} ${meta.tp === 'dom' ? '맛집' : 'restaurants'}` }, '[점심] ', '', { onSite: true });
+        eat('저녁', '18:30', null, home);
+        plan.items.push(...add);
+        filled++;
+        continue;
+      }
+      const l = eat('점심', '12:30', a, ptOf(a) || home);
       const b = spot({ want: ['day', 'any'], near: ptOf(a) || home, maxKm: 25, score: openAt(870), limit: 90 });
       if (b) put('14:30', 'act', b, '', joinDot(b.area, b.desc));
-      const dn = meal('저녁', ptOf(b) || ptOf(a) || home);
-      if (dn) put('18:30', 'food', dn, '[저녁] ', joinDot(dn.area, dn.menu));
+      const dn = eat('저녁', '18:30', b || a, ptOf(b) || ptOf(a) || home);
       const n = spot({ want: ['night'], near: ptOf(dn) || home, maxKm: 12, score: openAt(1230), limit: 60 });
       if (n) put('20:30', 'act', n, '[야경] ', joinDot(n.area, n.desc), { fixedTime: true });
       if (!add.length) continue;
@@ -11624,13 +11800,20 @@
 
   // 두 날의 갈 곳·식당을 맞바꾼다. 예약해 둔 것·항공·숙소는 그대로, 옮긴 날에 쉬는 곳이 낀 짝은 바꾸지 않는다
   // 도착·출발이 있는 날은 그날 비어 있는 시각에 맞춰 짝끼리만 바꾼다
+  const planItemOpen = (x, meta, ds, time = x.time) => {
+    const fest = /^🎉/.test(x.name || '') && /^(\d{4}-\d{2}-\d{2})~(\d{4}-\d{2}-\d{2})/.exec(x.note || '');
+    if (fest && ds && (ds < fest[1] || ds > fest[2])) return false;
+    const at = parseMinOfDay(time);
+    return !/off|closed/.test(openStateOf({ name: cleanPlanPlaceName(x.name), h: planItemHours(x, meta).h, w: x.w, mo: x.mo, cl: x.cl }, ds, at < 0 ? null : at));
+  };
+  const swapKind = (x) => (x.cat === 'food' ? `food${mealOf(x)}` : (parseMinOfDay(x.time) >= 1170 ? 'night' : 'act'));
   function swapPlanDays(plan, d1, d2) {
     const meta = plan.meta || {};
     const start = planStartOf(plan);
     const dsOf = (d) => (start ? addDays(start, d - 1) : '');
-    const kindOf = (x) => (x.cat === 'food' ? `food${mealOf(x)}` : (parseMinOfDay(x.time) >= 1170 ? 'night' : 'act'));
+    const kindOf = swapKind;
     const listOf = (d) => plan.items.filter((x) => x.day === d && (x.cat === 'act' || x.cat === 'food') && !x.bookRef && !x.done).sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
-    const okAt = (x, d, time) => !/off|closed/.test(openStateOf({ name: cleanPlanPlaceName(x.name), h: planItemHours(x, meta).h, w: x.w, mo: x.mo, cl: x.cl }, dsOf(d), parseMinOfDay(time)));
+    const okAt = (x, d, time) => planItemOpen(x, meta, dsOf(d), time);
     const edge = plan.items.some((x) => (x.cat === 'flight' || (x.bookRef && x.cat !== 'stay')) && (x.day === d1 || x.day === d2));
     const A = listOf(d1);
     const B = listOf(d2);
@@ -12696,8 +12879,10 @@
       })()}
       ${(() => {
         const ws = detectWeatherDaySwap(S.plan);
-        const bar = (meta && meta.tp && meta.id && activeDayDs && !(ws && ws.rainyDay === S.activePlanDay)) ? wxSlotHtml(meta.tp, meta.id, activeDayDs, 'bar') : '';
-        return bar + (ws ? `
+        const here = Boolean(ws && ws.rainyDay === S.activePlanDay);
+        const bar = (meta && meta.tp && meta.id && activeDayDs && !here) ? wxSlotHtml(meta.tp, meta.id, activeDayDs, 'bar') : '';
+        const merged = here && dayItems.some(isOutdoorSpot); // 아래 '실내 플랜 B' 막대에 함께 놓는다
+        return bar + (ws && !merged ? `
           <div class="wx-swap-bar">
             <span>☔ <strong>Day ${ws.rainyDay} ${ws.rainyWord} 예보${ws.rainyPop ? `(${ws.rainyPop}%)` : ''}</strong> ↔ ☀️ Day ${ws.sunnyDay} 맑음</span>
             <button class="mini-btn" data-wx-swap="${ws.rainyDay}:${ws.sunnyDay}" type="button" style="border-color:#d97706;color:#d97706;flex:none;">🔄 Day 통째 맞바꾸기</button>
@@ -13628,7 +13813,7 @@
       </div>
       <div class="card" style="display:flex;flex-direction:column;gap:8px;font-size:12px;line-height:1.5;color:var(--ink-2);">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v15.4</span></div>
+          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v15.5</span></div>
           <div style="display:flex;gap:5px;">
             <button class="mini-btn" id="btnThemeToggle" type="button">${S.themeMode === 'dark' ? '☀️ 밝게' : '🌙 어둡게'}</button>
             <button class="mini-btn" id="btnForceReload" type="button">🔄 최신 버전</button>
@@ -16975,19 +17160,34 @@
     });
     if ($('#btnEditPlanMeta')) {
       $('#btnEditPlanMeta').onclick = () => {
-        openModal('여행 제목 · 일수 설정', `
+        const meta0 = S.plan.meta;
+        const start0 = planStartOf(S.plan);
+        const pax0 = meta0 && meta0.id ? Math.max(meta0.pax || 2, 1) : 0;
+        openModal('✎ 여행 수정', `
           <form id="planMetaForm" style="display:flex;flex-direction:column;gap:12px;">
             <div class="field">
               <label>여행 제목</label>
               <input class="input" name="title" value="${esc(S.plan.title)}" required>
             </div>
             <div class="field">
-              <label>여행 일수 (Day 수)</label>
-              <select class="select" name="days">
-                ${Array.from({ length: Math.max(11, S.plan.days || 1) - minPlanDays(S.plan) + 1 }, (_, i) => i + minPlanDays(S.plan)).map((d) => `<option value="${d}" ${S.plan.days === d ? 'selected' : ''}>${d}일</option>`).join('')}
-              </select>
-              <div id="planDaysLost" style="font-size:11.5px;color:#f43f5e;margin-top:6px;" hidden></div>
+              <label>출발일</label>
+              <input class="input" type="date" name="date" value="${esc(start0)}">
             </div>
+            <div style="display:flex;gap:10px;">
+              <div class="field" style="flex:1;">
+                <label>일수</label>
+                <select class="select" name="days">
+                  ${Array.from({ length: Math.max(11, S.plan.days || 1) - minPlanDays(S.plan) + 1 }, (_, i) => i + minPlanDays(S.plan)).map((d) => `<option value="${d}" ${S.plan.days === d ? 'selected' : ''}>${d}일</option>`).join('')}
+                </select>
+              </div>
+              ${pax0 ? `<div class="field" style="flex:1;">
+                <label>인원</label>
+                <select class="select" name="pax">
+                  ${Array.from({ length: Math.max(12, pax0) }, (_, i) => i + 1).map((n) => `<option value="${n}" ${n === pax0 ? 'selected' : ''}>${n}명</option>`).join('')}
+                </select>
+              </div>` : ''}
+            </div>
+            <div id="planDaysLost" style="font-size:11.5px;color:#f43f5e;" hidden></div>
             <button class="btn primary full" type="submit">저장</button>
           </form>
         `);
@@ -16997,13 +17197,26 @@
           S.plan.title = String(fd.get('title') || '나의 여행').trim();
           const nd = Number(fd.get('days')) || S.plan.days;
           const resized = nd !== S.plan.days;
+          const date = String(fd.get('date') || '');
+          const moved = isYmd(date) && date !== start0;
+          const pax = Number(fd.get('pax')) || pax0;
           closeModal();
-          if (!resized) { syncActivePlanToSaved(); persist(); renderMain(); return; }
-          withGuide(S.plan.meta, () => {
-            setPlanDays(S.plan, nd);
-            fillFreeDays(S.plan);
-            S.activePlanDay = Math.min(S.activePlanDay || 1, S.plan.days);
+          if (!resized && !moved && pax === pax0) { saveEditedPlan(); return; }
+          const plan = S.plan;
+          withGuide(plan.meta, () => {
+            if (S.plan !== plan) return;
+            if (resized) setPlanDays(plan, nd);
+            if (moved) setPlanDate(plan, date);
+            if (pax !== pax0) setPlanPax(plan, pax);
+            if (resized) fillFreeDays(plan);
+            const r = moved || resized ? fixShutItems(plan) : null;
+            plan.edited = 1;
+            S.activePlanDay = Math.min(S.activePlanDay || 1, plan.days);
             saveEditedPlan();
+            if (!r) return;
+            const names = (a) => `${a[0]}${a.length > 1 ? ` 외 ${a.length - 1}곳` : ''}`;
+            const msg = [r.moved.length ? `휴무 → 다른 날로: ${names(r.moved)}` : '', r.replaced.length ? `휴무 → 다른 곳으로: ${names(r.replaced)}` : '', r.shut.length ? `쉬는 날 확인: ${names(r.shut)}` : ''].filter(Boolean);
+            if (moved || msg.length) showToast([moved ? `📅 ${fmtDateShort(date)} 출발` : '', ...msg].filter(Boolean).join(' · '));
           });
         };
         $('#planMetaForm [name=days]').onchange = (e) => {
@@ -18333,7 +18546,7 @@
     FUK: [
       { name: '신신 라멘 텐진 본점', local: '博多らーめん ShinShin 天神本店 (Shin Shin Ramen)', area: '텐진', menu: '하카타 순정 돈코츠 라멘', tip: '잡내 적고 깔끔함', lat: 33.5924, lng: 130.3976 },
       { name: '모츠나베 라쿠텐치 하카타', local: 'もつ鍋 楽天地 博多 (Motsunabe Rakutenchi)', area: '하카타', menu: '부추 산더미 곱창전골', tip: '2인 이상 저녁 강추', lat: 33.5892, lng: 130.4226 },
-      { name: '키와미야 함바그 텐진 파르코', local: '極味や 福岡パルコ店 (Kiwamiya, Fukuoka PARCO)', area: '텐진', menu: '직접 구워먹는 와규 함바그', tip: '오전 11시 오픈런 필수', lat: 33.5903, lng: 130.3987 },
+      { name: '키와미야 함바그 텐진 파르코', local: '極味や 福岡パルコ店 (Kiwamiya, Fukuoka PARCO)', area: '텐진', menu: '직접 구워먹는 와규 함바그', tip: '오전 11시 오픈런 필수', lat: 33.5903, lng: 130.3987, cl: ['2027-03-01', '2099-12-31'] },
       { name: '효탄 스시 텐진', local: 'ひょうたん寿司 天神 (Hyotan Sushi)', area: '텐진', menu: '제철 니기리 스시', tip: '가성비 현지 1티어', lat: 33.5891, lng: 130.3975 },
       { name: '하카타 잇소우 본점', local: '博多一双 博多駅東本店 (Hakata Issou)', area: '하카타', menu: '카푸치노 거품 진한 돈코츠', tip: '돼지육수 마니아 필코스', lat: 33.5881, lng: 130.4262 },
       { name: '멘타이쥬 (원조 하카타 멘타이쥬)', local: '元祖博多めんたい重 (Ganso Hakata Mentaiju)', area: '나카스', menu: '명란 덮밥·츠케멘', tip: '아침 7시 오픈으로 조식 가능', lat: 33.5917, lng: 130.4041 },
@@ -18744,7 +18957,9 @@
 
   function getExpandedSpotPool(tp, id) {
     if (guideOf(id)) return extPool(id, 'sp');
-    const base = tp === 'dom' ? (DOM_SPOTS_DATA[id] || []) : (OVS_SPOTS_DATA[id] || []);
+    const base = tp === 'dom'
+      ? getDomesticSpots(id).map((x) => ({ ...x, name: x.name || x.t, area: x.area || '', desc: x.desc || x.d || '' })).filter((x) => !EVENT_NAME_RE.test(x.name))
+      : (OVS_SPOTS_DATA[id] || []);
     const extra = EXTRA_CURATED_SPOTS[id] || [];
     const seen = new Set();
     const out = [];
@@ -19425,7 +19640,7 @@
   }
   const isYmd = (ds) => /^\d{4}-\d{2}-\d{2}$/.test(ds || '');
   const offSeason = (x, ds) => Boolean(x && isYmd(ds) && ((x.mo && !x.mo.includes(Number(ds.slice(5, 7)))) || (x.cl && ds >= x.cl[0] && ds <= x.cl[1])));
-  const shutLabel = (x) => (x.cl ? `${x.cl[0].slice(2, 7).replace('-', '.')}~${x.cl[1].slice(2, 7).replace('-', '.')} 휴관` : `${seasonLabel(x.mo)}만 운영`);
+  const shutLabel = (x) => (x.cl && x.cl[1] > '2090' ? `${x.cl[0].slice(2, 7).replace('-', '.')} 영업 종료` : x.cl ? `${x.cl[0].slice(2, 7).replace('-', '.')}~${x.cl[1].slice(2, 7).replace('-', '.')} 휴관` : `${seasonLabel(x.mo)}만 운영`);
   const shutScore = (x, ds) => (openStateOf(x, ds) === 'off' ? 45 : ((x && x.w && isYmd(ds) && x.w.includes(new Date(`${ds}T00:00:00Z`).getUTCDay())) || openGap(x, ds) ? 30 : 0));
   function seasonLabel(mo) {
     const on = new Set(mo);
@@ -19676,6 +19891,10 @@
     return changed;
   }
 
+  const ovsFlightTitle = (id) => `${(DEP_AIRPORTS.find((a) => a.k === S.depAirport)?.full || '인천 (ICN)')} 출발 → ${CLIMATE[id].name}(${CLIMATE[id].airport})`;
+  const ovsFareNote = (id, fare, d1, d2) => (fare.picked
+    ? `${d1}~${d2} · ICN→${CLIMATE[id].airport} ${fare.isFresh ? '구글 항공 자동 수집' : '과거 캐시 참고'} ${fmtWon(fare.picked)}/인 (${esc(fare.at || (D.meta?.at || '').slice(0, 10))} · 네이버/구글항공에서 재확인)`
+    : `${d1}~${d2} · ICN→${CLIMATE[id].airport} (운임 미수집 · 실시간 검색 확인)`);
   function generateSmartItinerary({ tp, id, date, nights, pax, style, stayMode = 'auto', pace, splitN1 = 0, ttang = null, presetStay = null, presetSpot = null, customFoods = null, customSpots = null }) {
     S.date = date;
     S.nights = nights;
@@ -19719,6 +19938,8 @@
         const own = chosenFood.has(f.name) ? -60 : 0;
         return own + (meal === 'lunch' ? (din && !lun ? 9 : 0) : (lun && !din ? 4 : 0));
       };
+      const brandOf = (f) => brandWords(f, metaCity({ tp, id }));
+      const brands = new Set();
       const rawSpot = makeCoursePicker(spotList, {
         zoneCfg: zc, text: (x) => `${x.name || x.t} ${x.area || ''} ${x.desc || x.d || ''}`, coord: ptOf, part: spotDayPart,
         segs: (x) => placeSegs(x.name || x.t, tp === 'dom' ? id : (CLIMATE[id] && CLIMATE[id].name)),
@@ -19729,7 +19950,9 @@
         pickFood: (meal, o = {}) => {
           const sc = mealScore(meal);
           const ds = o.day ? addDays(date, o.day - 1) : '';
-          return rawFood({ ...o, score: (f) => sc(f) + (/off|closed/.test(openStateOf(f, ds, MEAL_MIN[meal])) ? 45 : (openGap(f, ds) ? 30 : 0)) });
+          const f = rawFood({ ...o, score: (z) => sc(z) + (/off|closed/.test(openStateOf(z, ds, MEAL_MIN[meal])) ? 45 : (openGap(z, ds) ? 30 : 0)) + (!chosenFood.has(z.name) && brandOf(z).some((w) => brands.has(w)) ? 40 : 0) });
+          if (f) brandOf(f).forEach((w) => brands.add(w));
+          return f;
         },
         pickSpot: (o) => {
           const ds = o.day ? addDays(date, o.day - 1) : '';
@@ -19761,12 +19984,10 @@
       const flightUrl = useTt ? ttangDeepUrl(useTt) : linkNaverFlights(id, date, endDate, pax);
       const flightTitle = useTt
         ? `🔥 [땡처리] ${useTt.dep_ko}(${useTt.dep}) 출발 → ${c.name}(${useTt.arr}) (${useTt.air})`
-        : `${(DEP_AIRPORTS.find((a) => a.k === S.depAirport)?.full || '인천 (ICN)')} 출발 → ${c.name}(${c.airport})`;
+        : ovsFlightTitle(id);
       const flightNote = useTt
         ? `${date}~${endDate} · ${useTt.air} · ${useTt.dir ? '직항' : '경유'} 왕복 특가(수집시점) 1인 ${fmtWon(useTt.p)} (유류·제세 포함 · 수집시 ${useTt.s}석 · 소진/변동 가능)`
-        : (fare.picked
-          ? `${date}~${endDate} · ICN→${c.airport} ${fare.isFresh ? '구글 항공 자동 수집' : '과거 캐시 참고'} ${fmtWon(fare.picked)}/인 (${esc(fare.at || (D.meta?.at || '').slice(0, 10))} · 네이버/구글항공에서 재확인)`
-          : `${date}~${endDate} · ICN→${c.airport} (운임 미수집 · 실시간 검색 확인)`);
+        : ovsFareNote(id, fare, date, endDate);
       const oneWayAirport = Math.round((cost.airport_rt_krw || 0) / 2);
       const outAirportCost = oneWayAirport * pax;
       const retAirportCost = Math.max(0, dr.airportRtTotal - outAirportCost);
@@ -21192,6 +21413,15 @@
     return { hasWx: true, isRainy, pop, code, word: wetWord(code), label: info.l, emoji: info.e };
   }
 
+  function rainAlertInner(dayNum, wx, outdoorCnt) {
+    const ws = detectWeatherDaySwap(S.plan);
+    return `
+          <strong style="min-width:0;">${wx.emoji} Day ${dayNum} ${wx.word} 예보${wx.pop ? ` ${wx.pop}%` : ''} · 야외 ${outdoorCnt}곳</strong>
+          <div style="display:flex;gap:6px;flex:none;flex-wrap:wrap;justify-content:flex-end;">
+            ${ws && ws.rainyDay === dayNum ? `<button type="button" class="btn sm" data-wx-swap="${dayNum}:${ws.sunnyDay}">🔄 Day ${ws.sunnyDay}(맑음)과 바꾸기</button>` : ''}
+            <button type="button" class="btn sm primary" data-rain-b="${dayNum}">☂️ 실내로</button>
+          </div>`;
+  }
   function renderRainBSlotHtml(meta, dayNum, dayDs, dayItems) {
     if (!meta || !meta.id || !dayItems.length) return '';
     const hasBackup = Boolean(S.plan && S.plan.rainBackup && S.plan.rainBackup[dayNum]);
@@ -21212,10 +21442,7 @@
     if (wx.isRainy && outdoorCnt > 0) {
       return `
         <div class="rain-b-banner is-alert" id="planRainBSlot" data-rain-day="${dayNum}" data-rain-ds="${esc(dayDs)}" data-outdoor-cnt="${outdoorCnt}">
-          <div style="min-width:0;">
-            <strong>${wx.emoji} Day ${dayNum} ${wx.word} 예보${wx.pop ? ` (강수 ${wx.pop}%)` : ''} · 야외 코스 ${outdoorCnt}곳 감지</strong>
-          </div>
-          <button type="button" class="btn sm primary" data-rain-b="${dayNum}" style="flex:none;">☂️ 실내 플랜 B</button>
+          ${rainAlertInner(dayNum, wx, outdoorCnt)}
         </div>
       `;
     }
@@ -21233,14 +21460,11 @@
     const wx = getActiveDayRainInfo(meta, dayDs);
     if (wx.isRainy) {
       slot.className = 'rain-b-banner is-alert';
-      slot.innerHTML = `
-        <div style="min-width:0;">
-          <strong>${wx.emoji} Day ${dayNum} ${wx.word} 예보${wx.pop ? ` (강수 ${wx.pop}%)` : ''} · 야외 코스 ${outdoorCnt}곳 감지</strong>
-        </div>
-        <button type="button" class="btn sm primary" data-rain-b="${dayNum}" style="flex:none;">☂️ 실내 플랜 B</button>
-      `;
+      slot.innerHTML = rainAlertInner(dayNum, wx, outdoorCnt);
       const btn = slot.querySelector('[data-rain-b]');
       if (btn) btn.onclick = () => toggleRainPlanB(dayNum);
+      const sw = slot.querySelector('[data-wx-swap]');
+      if (sw) sw.onclick = () => { const [a, c] = sw.dataset.wxSwap.split(':').map(Number); swapTwoPlanDays(a, c); };
     }
   }
 
