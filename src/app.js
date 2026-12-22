@@ -779,6 +779,47 @@
   const FOOD_INTENT_RE = /(맛집|식당|음식점|먹거리|밥집|레스토랑|restaurant|food|eat|라멘|스시|초밥|국밥|카페|커피|피자|파스타|회|횟집|흑돼지|닭갈비|순두부|비빔밥|딤섬|쌀국수|미슐랭|고기|구이|이자카야|우동|소바|돈카츠|야키니쿠|해산물|디저트|브런치|빵|베이커리|칼국수|냉면|막국수|밀면|떡갈비|게장|대게|물회|곱창|막창|버거|스테이크|카레|야시장|시장)/i;
   const STAY_INTENT_RE = /(숙소|호텔|리조트|펜션|료칸|한옥|풀빌라|글램핑|호캉스|게스트하우스|hotel|resort|stay|ryokan)/i;
   const STRIP_SUFFIX_RE = /^(맛집|식당|음식점|먹거리|숙소|호텔|추천|여행|인기|유명한|근처|주변|best|good|top)$/;
+  const KR_PROV_ALIAS = {
+    경기: '경기도', 강원: '강원도 강원특별자치도', 충북: '충청북도 충청도', 충남: '충청남도 충청도',
+    전북: '전라북도 전라도 전북특별자치도', 전남: '전라남도 전라도', 경북: '경상북도 경상도', 경남: '경상남도 경상도',
+    제주: '제주도 제주특별자치도', 서울: '서울특별시', 부산: '부산광역시', 대구: '대구광역시', 인천: '인천광역시',
+    광주: '광주광역시', 대전: '대전광역시', 울산: '울산광역시', 세종: '세종특별자치시',
+  };
+  const KR_CORE_PROV = {
+    가평: '경기', 강릉: '강원', 속초: '강원', 양양: '강원', 정선: '강원', 춘천: '강원', 평창: '강원', 화천: '강원',
+    아산: '충남', 충주: '충북', 전주: '전북', 무주: '전북', 담양: '전남', 여수: '전남', 경주: '경북',
+    남해: '경남', 통영: '경남', 서울: '서울', 부산: '부산', 대구: '대구', 인천: '인천', 제주: '제주',
+  };
+  function krProvWords(prov) {
+    return prov ? `${prov} ${KR_PROV_ALIAS[prov] || ''}` : '';
+  }
+  function placeBaseName(nm) {
+    return String(nm || '').replace(/\s*\([^)]*\)/g, '').split('·')[0].trim().toLowerCase();
+  }
+  let _krNameSet = null;
+  function krPlaceNames() {
+    if (!_krNameSet) _krNameSet = new Set([...getAllDomesticKeys(), ...WORLD_INDEX.filter((w) => w.dom).map((w) => w.name)].map(placeBaseName));
+    return _krNameSet;
+  }
+  // '서산시' -> '서산', '강화군' -> '강화도' (only when the result is a known Korean region)
+  function normalizeKrToken(tk) {
+    const names = krPlaceNames();
+    if (names.has(tk)) return tk;
+    const b = tk.replace(/(특별자치시|특별자치도|광역시|특별시|시|군)$/, '');
+    if (b.length < 2) return tk;
+    const base = b !== tk ? b : tk;
+    if (names.has(base)) return base;
+    if (names.has(`${base}도`)) return `${base}도`;
+    return tk;
+  }
+  // 0 = 지명 정확히 일치, 1 = 지명 앞부분 일치, 2 = 설명·별칭만 일치
+  function placeMatchRank(name, en, tokens, regQ) {
+    const nb = placeBaseName(name);
+    const eb = placeBaseName(en);
+    if (nb === regQ || (eb && eb === regQ) || tokens.includes(nb)) return 0;
+    if (nb.startsWith(regQ) || (eb && eb.startsWith(regQ))) return 1;
+    return 2;
+  }
   function tokenizeSearchQuery(rawQ) {
     const clean = String(rawQ || '').trim().toLowerCase();
     const parts = clean.split(/[\s,·/|]+/).filter(Boolean);
@@ -786,8 +827,8 @@
     const wantStay = parts.some((p) => /^(숙소|호텔|리조트|펜션|료칸|hotel|stay)$/.test(p));
     const stripped = parts.map((p) => p.replace(/(맛집|식당|숙소|호텔|여행)$/, (m) => (p.length > m.length + 1 ? '' : m))).filter(Boolean);
     const core = stripped.filter((p) => !STRIP_SUFFIX_RE.test(p));
-    const tokens = core.length ? core : parts;
-    return { raw: clean, tokens, wantFood, wantStay, coreText: core.join(' ') };
+    const tokens = (core.length ? core : parts).map(normalizeKrToken);
+    return { raw: clean, tokens, wantFood, wantStay, coreText: core.map(normalizeKrToken).join(' ') };
   }
   function matchesSearchTokens(blobLower, tokens) {
     if (!tokens.length) return true;
@@ -3132,11 +3173,11 @@
   async function fetchLiveWorldGuide(g) {
     const cleanQ = String(g.en || g.name || '').replace(/\s*\([^)]*\)/g, '').split('·')[0].trim();
     if (g.lat == null || g.lng == null) {
-      let gd = await fetchJsonSafe(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cleanQ)}&count=1&language=ko`, 7000);
-      if (!gd || !gd.results || !gd.results.length) {
-        gd = await fetchJsonSafe(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cleanQ)}&count=1&language=en`, 7000);
+      let gd = await fetchJsonSafe(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cleanQ)}&count=20&language=ko`, 7000);
+      if (!usableGeoHits(gd?.results).length) {
+        gd = await fetchJsonSafe(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cleanQ)}&count=20&language=en`, 7000);
       }
-      const hit = gd && gd.results && gd.results[0];
+      const hit = usableGeoHits(gd?.results)[0];
       if (hit) {
         g.lat = Math.round(hit.latitude * 1e4) / 1e4;
         g.lng = Math.round(hit.longitude * 1e4) / 1e4;
@@ -3152,7 +3193,7 @@
       const wg = await fetchJsonSafe(`https://en.wikivoyage.org/w/api.php?action=query&list=geosearch&gscoord=${g.lat}|${g.lng}&gsradius=10000&gslimit=3&format=json&origin=*`, 8000);
       wvTitle = wg?.query?.geosearch?.[0]?.title || '';
     }
-    if (!wvTitle) {
+    if (!wvTitle && !g.dom && g.lat != null) {
       const ws = await fetchJsonSafe(`https://en.wikivoyage.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(cleanQ)}&srlimit=1&format=json&origin=*`, 8000);
       wvTitle = ws?.query?.search?.[0]?.title || '';
     }
@@ -3349,17 +3390,24 @@
     wgGuideInflight.set(g.id, p);
     return p;
   }
+  // 여행지로 쓸 수 있는 지명만: 북한·산·고개·시설 제외, 국내는 한글 지명만, 인구 많은 순
+  function usableGeoHits(results) {
+    return (results || [])
+      .filter((r) => r && r.name && r.latitude != null)
+      .filter((r) => /^(PPL|ADM|ISL)/.test(String(r.feature_code || '')))
+      .filter((r) => r.country_code !== 'KP' && (r.country_code !== 'KR' || /[가-힣]/.test(r.name)))
+      .map((r, i) => ({ r, i }))
+      .sort((a, b) => (b.r.population || 0) - (a.r.population || 0) || a.i - b.i)
+      .map((x) => x.r);
+  }
   async function searchGlobalGeo(q) {
     const k = q.trim().toLowerCase();
     if (k.length < 2) return [];
     if (geoSearchCache.has(k)) return geoSearchCache.get(k);
-    const d = await fetchJsonSafe(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q.trim())}&count=8&language=ko`, 6000);
+    const d = await fetchJsonSafe(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q.trim())}&count=20&language=ko`, 6000);
     const out = [];
     const seen = new Set();
-    for (const r of (d?.results || [])) {
-      if (!r || !r.name || r.latitude == null) continue;
-      const fc = String(r.feature_code || '');
-      if (fc === 'PCLI' || fc === 'CONT') continue;
+    for (const r of usableGeoHits(d?.results)) {
       const cleanN = r.name.replace(/\s*(국제공항|공항|International Airport|Airport)$/i, '').trim();
       const key = `${cleanN.toLowerCase()}:${r.country_code || ''}`;
       if (!cleanN || seen.has(key)) continue;
@@ -3378,7 +3426,7 @@
         lng: Math.round(r.longitude * 1e4) / 1e4,
         kw: `${r.admin1 || ''} ${r.country || ''}`,
         th: ['relax', 'act'],
-        tag: `${[r.admin1, r.country].filter(Boolean).join(' · ') || '전 세계 실시간 검색 여행지'}`,
+        tag: `${[r.admin1, isKr ? r.admin2 : '', r.country].filter(Boolean).join(' · ') || '전 세계 실시간 검색 여행지'}`,
         dom: isKr ? 1 : 0,
         isGeo: true,
       };
@@ -3554,7 +3602,7 @@
       name: stay.n, key: '', zone: g.name,
       perNight: wb.stayPerNight, total: stayTotalAll,
       nights: S.nights, startDay: 1, endDay: S.nights,
-      url: isDom ? yeogiQ(stay.n) : linkBooking(`${stay.n} ${qCity}`, start, end, S.pax),
+      url: isDom ? yeogiQ(stay.n, start, end) : linkBooking(`${stay.n} ${qCity}`, start, end, S.pax),
     }] : [];
     const newPlan = {
       title: `${g.flag || '🌏'} ${g.name} ${S.nights}박 ${totalDays}일${presetStay ? ' (숙소기준)' : ''}`,
@@ -3600,6 +3648,7 @@
     closeModal();
     openDetail('world', city.id, opts.subtab || 'overview', { worldObj: city, hiFood: opts.hiFood || '' });
   }
+  let _worldPlanBusy = false;
   function renderWorldDetail(id, subtab) {
     const g = getWorldCity(id, S.detail?.worldObj);
     if (!g) { closeDetail(); return; }
@@ -4109,8 +4158,35 @@
     $('#btnDetailSave').onclick = () => toggleSaveCity('world', g.id, g.name);
     const autoBtn = $('#btnWorldAutoPlan');
     if (autoBtn) autoBtn.onclick = async () => {
-      const rec = wgGuideCache.get(g.id) || await loadWorldGuide(g);
-      saveWorldPlanToVault(g, rec, null);
+      if (_worldPlanBusy) return;
+      _worldPlanBusy = true;
+      const pill = autoBtn.querySelector('.ai-plan-cta-pill');
+      autoBtn.disabled = true;
+      if (pill) pill.textContent = '코스 만드는 중…';
+      try {
+        const empty = { sp: [], fd: [], st: [], ks: [] };
+        const rec = wgGuideCache.get(g.id) || await Promise.race([
+          loadWorldGuide(g),
+          new Promise((res) => setTimeout(() => res(empty), 12000)),
+        ]);
+        if (!S.detail || S.detail.type !== 'world' || S.detail.id !== g.id) return;
+        if (g.lat == null) {
+          showToast('위치를 찾지 못했어요. 시·군 이름으로 검색해 주세요');
+          return;
+        }
+        saveWorldPlanToVault(g, rec || empty, null);
+      } catch (err) {
+        console.error('[world plan]', err);
+        showToast('코스를 만들지 못했어요. 다시 눌러 주세요');
+      } finally {
+        _worldPlanBusy = false;
+        const b2 = $('#btnWorldAutoPlan');
+        if (b2) {
+          b2.disabled = false;
+          const p2 = b2.querySelector('.ai-plan-cta-pill');
+          if (p2) p2.textContent = 'AI가 다 해주는 코스 →';
+        }
+      }
     };
     tabsEl.querySelectorAll('[data-subtab]').forEach((b) => {
       b.onclick = () => {
@@ -4147,7 +4223,7 @@
           id: 'opt_' + Date.now(), tp: isDom ? 'dom' : 'ovs', cityId: g.id, hotelKey: '',
           hotelName: s.n, d1: start, d2: end, nights: S.nights, pax: S.pax,
           bookedPerNight: wb.stayPerNight, freeCancelUntil: addDays(start, -7),
-          url: isDom ? yeogiQ(s.n) : linkBooking(`${s.n} ${qEn}`, start, end, S.pax),
+          url: isDom ? yeogiQ(s.n, start, end) : linkBooking(`${s.n} ${qEn}`, start, end, S.pax),
           savedAt: Date.now(),
         });
         persist();
@@ -5031,6 +5107,9 @@
     if (!baseUrl) return `https://www.yeogi.com/domestic-accommodations?checkIn=${d1}&checkOut=${d2}&personal=${pax}`;
     const clean = baseUrl.split('?')[0];
     return `${clean}?checkIn=${d1}&checkOut=${d2}&personal=${pax}`;
+  }
+  function yeogiQ(q, d1, d2, pax = S.pax) {
+    return `https://www.yeogi.com/domestic-accommodations?keyword=${encodeURIComponent(q)}&checkIn=${d1}&checkOut=${d2}&personal=${pax}`;
   }
   function linkNaverMap(q) {
     return `https://map.naver.com/p/search/${encodeURIComponent(q)}`;
@@ -6333,6 +6412,7 @@
             const focusTerms = [label, ...aliases.split(/\s+/).filter((x) => x.length >= 2)];
             const focusRe = focusTerms.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
             byK.sub.items.push({
+              _own: placeBaseName(label).startsWith(regQ), _parent: placeBaseName(pName),
               badge: `${pName} · 세부`,
               label: `📍 ${label} (${pName})`,
               sub: `${pCtry} · ${label} 주변 추천 숙소·맛집 우선 보기`,
@@ -6356,6 +6436,7 @@
           const hCnt = (OVS_HOTELS[code] || []).length;
           const fCnt = ((D.ovs_food && D.ovs_food[code]) || []).length;
           byK.ovs.items.push({
+            _rank: placeMatchRank(c.name, code, tokens, regQ),
             badge: `숙소${hCnt}·맛집${fCnt}`,
             label: `${c.flag} ${c.name} (${c.country})`,
             sub: `${WIT[code] || c.tagline}`,
@@ -6406,13 +6487,13 @@
       // 2. Domestic core 22 regions + foods + stays + spots
       for (const dk of getAllDomesticKeys()) {
         const meta = DOM_META[dk] || { tag: '' };
-        if (wantG('dom') && regQ && matchesSearchTokens(`${dk} ${meta.tag} ${meta.badge || ''} 국내 한국`.toLowerCase(), tokens)) {
+        if (wantG('dom') && regQ && matchesSearchTokens(`${dk} ${krProvWords(KR_CORE_PROV[dk])} ${meta.tag} ${meta.badge || ''} 국내 한국`.toLowerCase(), tokens)) {
           const curSt = getDomesticStayCurated(dk);
           const extSt = getDomesticThemedExtras(dk);
           const sCnt = getDomesticStays(dk).length + (curSt.luxury?.length || 0) + (curSt.unique?.length || 0) + extSt.all.length;
           const fCnt = getDomesticFoods(dk).length + getDomesticFoodCurated(dk).length;
           byK.dom.items.push({
-            _rank: dk.toLowerCase() === regQ ? 0 : (dk.toLowerCase().startsWith(regQ) ? 1 : 2),
+            _rank: placeMatchRank(dk, '', tokens, regQ),
             badge: `숙소${sCnt}·맛집${fCnt}`,
             label: `📍 ${dk}`,
             sub: WIT[dk] || meta.tag,
@@ -6480,29 +6561,41 @@
           }
         }
       }
-      if (byK.dom.items.length > 1) byK.dom.items.sort((a, b) => (a._rank ?? 2) - (b._rank ?? 2));
 
       // 3. World catalog 250 cities
       if ((wantG('world') || wantG('dom')) && regQ) {
         const curTheme = 'relax';
         const worldHits = [];
         for (const w of WORLD_INDEX) {
-          const blob = `${w.name} ${w.en || ''} ${w.ctry} ${w.reg} ${w.ap || ''} ${w.kw || ''} ${w.tag || ''} ${w.dom ? '국내 한국' : '해외'}`.toLowerCase();
+          const provTk = w.dom ? String(w.kw || '').split(/\s+/).find((x) => KR_PROV_ALIAS[x]) : '';
+          const blob = `${w.name} ${w.en || ''} ${w.ctry} ${w.reg} ${w.ap || ''} ${w.kw || ''} ${krProvWords(provTk)} ${w.tag || ''} ${w.dom ? '국내 한국' : '해외'}`.toLowerCase();
           if (matchesSearchTokens(blob, tokens)) {
-            const exact = w.name.toLowerCase().startsWith(regQ) || (w.en || '').toLowerCase().startsWith(regQ) ? 50 : 0;
+            const rank = placeMatchRank(w.name, w.en, tokens, regQ);
+            const exact = rank === 0 ? 100 : (rank === 1 ? 50 : 0);
             const thSc = (w.th || [])[0] === curTheme ? 20 : ((w.th || []).includes(curTheme) ? 10 : 0);
-            worldHits.push({ w, sc: exact + thSc });
+            worldHits.push({ w, rank, sc: exact + thSc });
           }
         }
         worldHits.sort((a, b) => b.sc - a.sc);
-        for (const { w } of worldHits) {
+        for (const { w, rank } of worldHits) {
           if (w.dom && wantG('dom')) {
-            byK.dom.items.push({ isWorld: true, badge: '국내 확장', label: `📍 ${w.name}`, sub: `${w.tag} · 숙소·맛집`, action: () => openGlobalCityModal(w, { fromWiz: false }) });
+            byK.dom.items.push({ isWorld: true, _rank: rank, _words: String(w.kw || '').toLowerCase().split(/\s+/), badge: '국내', label: `📍 ${w.name}`, sub: `${w.tag} · 숙소·맛집`, action: () => openGlobalCityModal(w, { fromWiz: false }) });
           } else if (!w.dom && wantG('world')) {
-            byK.world.items.push({ isWorld: true, badge: w.ap ? `${w.ap} · 숙소·맛집` : '숙소·맛집', label: `${w.flag} ${w.name} (${w.ctry})`, sub: w.tag, action: () => openGlobalCityModal(w, { fromWiz: false }) });
+            byK.world.items.push({ isWorld: true, _rank: rank, badge: w.ap ? `${w.ap} · 숙소·맛집` : '숙소·맛집', label: `${w.flag} ${w.name} (${w.ctry})`, sub: w.tag, action: () => openGlobalCityModal(w, { fromWiz: false }) });
           }
         }
       }
+
+      // 정확한 지명을 입력하면 그 지역만 남기고, 설명에 글자만 겹친 다른 지역은 뺀다
+      const regionGroups = [byK.dom, byK.ovs, byK.world];
+      const exactRegion = regionGroups.some((g) => g.items.some((it) => it._rank === 0));
+      for (const g of regionGroups) {
+        if (exactRegion) g.items = g.items.filter((it) => it._rank === 0);
+        g.items.sort((a, b) => a._rank - b._rank);
+      }
+      if (exactRegion) byK.sub.items = byK.sub.items.filter((it) => it._own || tokens.includes(it._parent));
+      // 국내 명소 이름(해미읍성·꽃지 등)으로 찾은 경우도 지역을 찾은 것으로 본다
+      const domWordHit = /[가-힣]/.test(regQ) && byK.dom.items.some((it) => (it._words || []).some((x) => x.startsWith(regQ)));
 
       // 4. World food compact index (1,925 restaurants across 250 cities)
       if (wantG('food') && Array.isArray(_worldFoodIdx) && _worldFoodIdx.length && (tokens.length || srState.fc !== 'all' || srState.fp !== 'all')) {
@@ -6588,7 +6681,7 @@
       // Always provide live global fallback for any city/island not already matched by exact name
       const isFoodDishQ = parsed.wantFood || (FOOD_INTENT_RE.test(rawQ) && (byK.food.items.length > 0 || tokens.length >= 2));
       const isStayDishQ = parsed.wantStay || (STAY_INTENT_RE.test(rawQ) && (byK.stay.items.length > 0 || tokens.length >= 2));
-      const hasExactCity = !rawQ || effScope === 'food' || effScope === 'stay' || effScope === 'spot' || isFoodDishQ || isStayDishQ || Boolean(findWorldByName(regQ, '')) || OVS_CODES.some((c) => (CLIMATE[c]?.name || '').toLowerCase() === regQ) || getAllDomesticKeys().some((k) => k.toLowerCase() === regQ) || SUB_REGIONS.some(([, pid, lbl]) => regQ === lbl.toLowerCase() || (regQ.includes(lbl.toLowerCase()) && regQ.includes((CLIMATE[pid]?.name || pid).toLowerCase())));
+      const hasExactCity = !rawQ || exactRegion || domWordHit || effScope === 'food' || effScope === 'stay' || effScope === 'spot' || isFoodDishQ || isStayDishQ || Boolean(findWorldByName(regQ, '')) || OVS_CODES.some((c) => (CLIMATE[c]?.name || '').toLowerCase() === regQ) || getAllDomesticKeys().some((k) => k.toLowerCase() === regQ) || SUB_REGIONS.some(([, pid, lbl]) => regQ === lbl.toLowerCase() || (regQ.includes(lbl.toLowerCase()) && regQ.includes((CLIMATE[pid]?.name || pid).toLowerCase())));
       if (!hasExactCity) {
         const fbIdx = flatActions.length;
         flatActions.push(() => openGlobalCityModal({ id: `dyn:${rawQ}`, ap: '', name: rawQ, en: rawQ, ctry: '', flag: '🌐', tag: `'${rawQ}' 실시간 숙소·맛집·동선·AI PICK` }, { fromWiz: false }));
@@ -6609,7 +6702,7 @@
       resEl.querySelectorAll('[data-hit]').forEach((btn) => {
         btn.onclick = () => flatActions[Number(btn.dataset.hit)]();
       });
-      if (rawQ.length >= 2 && (effScope === 'all' || effScope === 'region') && !isFoodDishQ && !isStayDishQ) {
+      if (rawQ.length >= 2 && !hasExactCity) {
         const mySeq = (inp._geoSeq = (inp._geoSeq || 0) + 1);
         clearTimeout(inp._geoTimer);
         inp._geoTimer = setTimeout(async () => {
@@ -6631,7 +6724,7 @@
                 <button class="sr-card world" type="button" data-geohit="${i}">
                   <div class="sr-card-main">
                     <div class="sr-card-title">${esc(h.flag)} ${esc(h.name)} ${h.ctry ? `(${esc(h.ctry)})` : ''}</div>
-                    <div class="sr-card-sub">${esc(h.tag)} · 실시간 숙소·맛집·동선</div>
+                    <div class="sr-card-sub">${esc(h.tag)}</div>
                   </div>
                   <span class="badge brand" style="flex:none;">${h.dom ? '국내' : (h.ap || '실시간')}</span>
                 </button>
@@ -12355,7 +12448,7 @@
       </div>
       <div class="card" style="display:flex;flex-direction:column;gap:8px;font-size:12px;line-height:1.5;color:var(--ink-2);">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v15.1</span></div>
+          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v15.2</span></div>
           <button class="mini-btn" id="btnForceReload" type="button">🔄 최신 버전 새로고침</button>
         </div>
         <div style="font-size:11.3px;color:var(--muted);">
@@ -14293,7 +14386,6 @@
     const matched = matchDomesticRegionForFest(f);
     const addrArea = (f.a || '').split(' ').slice(0, 2).join(' ') || f.t;
     const naverQ = (q) => `https://map.naver.com/p/search/${encodeURIComponent(q)}`;
-    const yeogiQ = (q) => `https://www.yeogi.com/domestic-accommodations?keyword=${encodeURIComponent(q)}&checkIn=${d1}&checkOut=${d2}&personal=${S.pax}`;
 
     let recHtml = '';
     if (matched) {
@@ -14418,7 +14510,7 @@
         <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;">
           <a class="btn sm primary" href="${linkKakaoMap(addrArea + ' 맛집')}" target="_blank" rel="noopener noreferrer">🍽 네이버지도 주변 맛집</a>
           <a class="btn sm soft" href="${naverQ(addrArea + ' 맛집')}" target="_blank" rel="noopener noreferrer">🍽 네이버지도 맛집</a>
-          <a class="btn sm coral" href="${yeogiQ(addrArea)}" target="_blank" rel="noopener noreferrer">🏨 여기어때 주변 숙소</a>
+          <a class="btn sm coral" href="${yeogiQ(addrArea, d1, d2)}" target="_blank" rel="noopener noreferrer">🏨 여기어때 주변 숙소</a>
           <a class="btn sm" href="${linkBooking(addrArea, d1, d2, S.pax)}" target="_blank" rel="noopener noreferrer">🏨 부킹닷컴 숙소</a>
           <a class="btn sm" href="${linkKakaoMap(addrArea + ' 가볼만한곳')}" target="_blank" rel="noopener noreferrer">⭐ 주변 관광 스팟</a>
           <a class="btn sm" href="${linkKakaoMap(addrArea + ' 공영주차장')}" target="_blank" rel="noopener noreferrer">🅿 주변 공영주차장</a>
@@ -16719,7 +16811,7 @@
           <div class="field">
             <label>숙소 스타일</label>
             <select class="select" name="style" id="apStyleSel">
-              ${(() => { const ds = S.planFoodTier === 'rich' ? 'luxury' : wizWalletToStyle(); return `<option value="value" ${ds === 'value' ? 'selected' : ''}>💰 가성비</option><option value="luxury" ${ds === 'luxury' ? 'selected' : ''}>💎 고오오급 (럭셔리)</option><option value="unique" ${ds === 'unique' ? 'selected' : ''}>${isDomInit ? '✨ 이색 숙소 (한옥·힐링)' : '⭐ 인기·고평점'}</option>`; })()}
+              ${(() => { const ds = S.planFoodTier === 'rich' ? 'luxury' : 'value'; return `<option value="value" ${ds === 'value' ? 'selected' : ''}>💰 가성비</option><option value="luxury" ${ds === 'luxury' ? 'selected' : ''}>💎 고오오급 (럭셔리)</option><option value="unique" ${ds === 'unique' ? 'selected' : ''}>${isDomInit ? '✨ 이색 숙소 (한옥·힐링)' : '⭐ 인기·고평점'}</option>`; })()}
             </select>
           </div>
         </div>
@@ -20130,7 +20222,7 @@
       // 1. Live verified stay cache
       if (opt.hotelKey && opt.d1 && opt.d2) {
         const vk = `xot:${opt.hotelKey}:${opt.d1}:${opt.d2}:${opt.pax || 2}`;
-        const hit = readVerifyCache(vk);
+        const hit = getVerifyStayCached(vk);
         if (hit && hit.status === 'ok' && hit.krw > 0) return { perNight: hit.krw, src: '선택일 실시간 검증' };
       }
       // 2. Pre-collected samples_by_win
@@ -20477,7 +20569,7 @@
             tp, cityId, hotelKey: '', hotelName: name, d1, d2, nights, pax: S.pax,
             bookedPerNight: price,
             freeCancelUntil: form.cancel.value || addDays(d1, -7),
-            url: tp === 'ovs' ? linkBooking(name, d1, d2, S.pax) : yeogiQ(name),
+            url: tp === 'ovs' ? linkBooking(name, d1, d2, S.pax) : yeogiQ(name, d1, d2),
             savedAt: Date.now(),
           });
           persist();
@@ -21111,7 +21203,7 @@
       name: stayObj.name, key: stayObj.key || '', zone: p.recStay ? `무게중심 ${p.recStay.distKm.toFixed(1)}km` : cityHint,
       perNight: stayObj.perNight || 0, total: (stayObj.perNight || 0) * p.nights,
       nights: p.nights, startDay: 1, endDay: p.nights,
-      url: isDom ? yeogiQ(stayObj.name) : linkBooking(stayObj.name, p.d1, p.d2, S.pax),
+      url: isDom ? yeogiQ(stayObj.name, p.d1, p.d2) : linkBooking(stayObj.name, p.d1, p.d2, S.pax),
     }] : [];
 
     return {
@@ -21225,7 +21317,7 @@
             id: 'opt_' + Date.now(), tp: parsed.city.tp, cityId: parsed.city.id, hotelKey: st.key || '',
             hotelName: st.name, d1: parsed.d1, d2: parsed.d2, nights: parsed.nights, pax: S.pax,
             bookedPerNight: pn, freeCancelUntil: parsed.freeCancelDate,
-            url: parsed.city.tp === 'ovs' ? linkBooking(st.name, parsed.d1, parsed.d2, S.pax) : yeogiQ(st.name),
+            url: parsed.city.tp === 'ovs' ? linkBooking(st.name, parsed.d1, parsed.d2, S.pax) : yeogiQ(st.name, parsed.d1, parsed.d2),
             savedAt: Date.now(),
           });
           persist();

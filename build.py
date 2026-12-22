@@ -109,6 +109,10 @@ def build():
     seed["dom_spots"] = dom_spots.get("cities", {})
     seed["dom_spots_meta"] = dom_spots.get("meta", {})
     seed["jeju_rental"] = jeju_rental
+    # 전국 시·군 검색 목록(scripts/build_kr_towns.js)
+    kr_towns_path = DATA_DIR / "kr_towns.json"
+    if kr_towns_path.exists():
+        world_catalog = world_catalog + json.loads(kr_towns_path.read_text(encoding="utf-8"))
     seed["world_catalog"] = world_catalog
     seed["serpapi_snapshot"] = serp_snap
     seed["yeogi_live"] = yeogi_live
@@ -173,7 +177,7 @@ def build():
                 for cid, rec in (shard_data.get("cities") or {}).items():
                     for f in (rec.get("fd") or []):
                         name = str(f.get("n") or "").strip()
-                        if not name:
+                        if not name or len(name) > 60:  # 설명문이 이름에 섞인 항목 제외
                             continue
                         row = [cid, name, str(f.get("a") or "")[:28], str(f.get("t") or "M"), str(f.get("d") or "")[:90]]
                         food_idx.append(row)
