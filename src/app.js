@@ -10720,6 +10720,34 @@
     if (m2) return { time: m2[2], place: m2[1].trim().slice(0, 48) };
     return null;
   }
+  function parseSmartVoucherText(raw) {
+    const s = String(raw || '').trim();
+    if (!s || /https?:\/\//i.test(s)) return null;
+    const m = s.match(/(.{0,26}?)\s*(?:예약\s*번호|바우처|티켓\s*코드|예약\s*코드|확정\s*번호|PNR)\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{3,19})\b/i);
+    if (!m) return null;
+    const code = m[2].trim();
+    if (/^\d{1,3}$/.test(code)) return null;
+    const title = (m[1] || '').replace(/[^\p{L}\p{N}\s·()-]/gu, '').trim().slice(0, 26) || '예약 바우처';
+    return { title, code };
+  }
+  function parseSmartPlanItemText(raw) {
+    const s = String(raw || '').trim();
+    if (!s || /https?:\/\//i.test(s) || /(?:집합|모여|만나)/.test(s) || parseSmartExpenseText(s) || parseSmartVoucherText(s)) return null;
+    const m = s.match(/(?:(?:(?:Day\s*|D)(\d+)|(\d+)\s*일차)|(내일|모레))?\s*(\d{1,2}:\d{2})\s+(.+?)(?:\s*(?:일정\s*추가|추가|일정|넣어줘|가자))?$/i);
+    if (!m) return null;
+    const hasExplicitTrigger = Boolean(m[1] || m[2] || m[3] || /(?:추가|일정|넣어줘|가자)\s*$/.test(s));
+    if (!hasExplicitTrigger) return null;
+    const maxDays = Math.max(S.plan?.days || 4, 1);
+    let day = S.activePlanDay || 1;
+    if (m[1] || m[2]) day = Math.min(maxDays, Math.max(1, Number(m[1] || m[2]) || 1));
+    else if (m[3] === '내일') day = Math.min(maxDays, day + 1);
+    else if (m[3] === '모레') day = Math.min(maxDays, day + 2);
+    const time = m[4].padStart(5, '0');
+    const name = m[5].replace(/\s*(?:일정\s*추가|추가|일정|넣어줘|가자)\s*$/, '').trim().slice(0, 44);
+    if (name.length < 2) return null;
+    const cat = /라멘|스시|맛집|식당|카페|고기|국밥|갈비|우동|돈카츠|이자카야|점심|저녁|브런치|회/.test(name) ? 'food' : 'act';
+    return { day, time, name, cat };
+  }
 
   function applyCrewActionLocal(room, body) {
     const act = body && body.action;
@@ -10964,6 +10992,12 @@
       } else if (mode === 'del' && body.itemId) {
         room.shopList = room.shopList.filter((x) => x.id !== body.itemId);
       }
+    } else if (act === 'set_budget_cap') {
+      if (!room.budgetCaps || typeof room.budgetCaps !== 'object') room.budgetCaps = {};
+      const key = uid || MY_UID;
+      const cap = Math.round(Number(body.maxKrw) || 0);
+      if (cap > 0) room.budgetCaps[key] = cap;
+      else delete room.budgetCaps[key];
     }
     room.updatedAt = Date.now();
     return room;
@@ -10992,7 +11026,7 @@
     if (!room) {
       room = {
         v: 2, id: 'loc' + Date.now().toString(36).slice(-6), mode: 'local', treasurer: me, uids: { [me]: MY_UID },
-        ...payload, votes: {}, lockedId: '', pace: {}, unavail: {}, diet: {}, chat: [], anonPing: null, meetup: null, flightTimer: null, vouchers: [], accounts: {}, foodRoulette: null, splitRejoin: null, shopList: [], createdAt: Date.now(), updatedAt: Date.now(),
+        ...payload, votes: {}, lockedId: '', pace: {}, unavail: {}, diet: {}, chat: [], anonPing: null, meetup: null, flightTimer: null, vouchers: [], accounts: {}, foodRoulette: null, splitRejoin: null, shopList: [], budgetCaps: {}, createdAt: Date.now(), updatedAt: Date.now(),
       };
     }
     S.crewRoom = room;
@@ -12396,7 +12430,7 @@
 
   // --- v11.0/v12.0 '👣 코앞 5분' Stay-Anchored + Live GPS Nearby Radar (Dom 30min Drive / Ovs 20min Subway) ---
   const NIGHT_SPOT_RE = /이자카야|야키토리|라멘|야시장|야경|포장마차|호프|바\b|술|구이|꼬치|스카이|크루즈|도톤보리|골든가이|스스키노|란콰이퐁|카오산|안목|해운대|야식|펍|맥주|와인|루프탑|막창|가맥/i;
-  function openNearbyFiveModal() {
+  function openNearbyFiveModal(initCat = '') {
     const meta = (S.plan && S.plan.meta) || {};
     const cityId = meta.id || 'OSA';
     const tp = meta.tp || (CLIMATE[cityId] ? 'ovs' : 'dom');
@@ -12407,7 +12441,7 @@
     const stayAnchor = getStayAnchorCoord(S.plan, votedStay);
     let anchor = { ...stayAnchor, isGps: false };
     const nowHr = new Date().getHours();
-    let catF = (nowHr >= 21 || nowHr < 2) ? 'night' : 'all';
+    let catF = ['all', 'food', 'act', 'night'].includes(initCat) ? initCat : ((nowHr >= 21 || nowHr < 2) ? 'night' : 'all');
     const radChoices = tp === 'dom'
       ? [{ k: 0.8, l: '도보 10분' }, { k: 11, l: '🚗 차 15분' }, { k: 22, l: '🚗 차 30분' }]
       : [{ k: 0.8, l: '도보 10분' }, { k: 4, l: '🚇 지하철 10분' }, { k: 8, l: '🚇 지하철 20분' }];
@@ -12957,6 +12991,8 @@
           const isMine = (m.uid && m.uid === MY_UID) || m.member === me;
           const expGuess = parseSmartExpenseText(m.text);
           const muGuess = parseSmartMeetupText(m.text);
+          const vGuess = parseSmartVoucherText(m.text);
+          const pGuess = parseSmartPlanItemText(m.text);
           const linkUrl = m.kind !== 'loc' ? extractUrlFromText(m.text) : '';
           const isPollMsg = m.kind === 'poll';
           const isFinalMsg = m.kind === 'final';
@@ -12969,28 +13005,30 @@
                 ${canEditCrewItem(m, rm) ? `<button type="button" data-del-chat="${esc(m.id)}" style="border:0;background:transparent;color:var(--muted);font-size:10px;cursor:pointer;padding:0;">삭제</button>` : ''}
               </div>
               <div class="hq-bubble">${esc(m.text)}</div>
-              ${(expGuess || muGuess || linkUrl || isPollMsg || isFinalMsg) ? `
+              ${(expGuess || muGuess || vGuess || pGuess || linkUrl || isPollMsg || isFinalMsg) ? `
                 <div class="hq-msg-act">
                   ${isPollMsg ? `<button class="mini-btn" data-jump-hq="agree" type="button" style="background:var(--brand);color:#fff;border-color:var(--brand);">🗳️ 항목별 대안 투표하기 →</button>` : ''}
                   ${isFinalMsg ? `<button class="mini-btn" data-jump-hq="plan" type="button" style="background:#10b981;color:#fff;border-color:#10b981;">📅 확정 동선·패스 보기 →</button>` : ''}
                   ${linkUrl ? `<button class="mini-btn" data-chat-link-poll="${esc(JSON.stringify({ url: linkUrl, member: m.member }))}" type="button" style="border-color:var(--brand);color:var(--brand);">🔗 투표 대안에 넣기</button>` : ''}
                   ${expGuess ? `<button class="mini-btn" data-chat-add-exp="${esc(JSON.stringify({ ...expGuess, payer: m.member }))}" type="button">🧾 지출 등록 (${esc(expGuess.title)} · ${fmtOrigCurr(expGuess.amount, expGuess.curr)})</button>` : ''}
                   ${muGuess ? `<button class="mini-btn" data-chat-pin-mu="${esc(JSON.stringify(muGuess))}" type="button">📍 집합 고정 (${esc(muGuess.time)} ${esc(muGuess.place)})</button>` : ''}
+                  ${vGuess ? `<button class="mini-btn" data-chat-add-voucher="${esc(JSON.stringify({ ...vGuess, by: m.member }))}" type="button" style="border-color:#10b981;color:#10b981;">🎫 바우처 저장 (${esc(vGuess.title)} · ${esc(vGuess.code)})</button>` : ''}
+                  ${pGuess ? `<button class="mini-btn" data-chat-add-plan="${esc(JSON.stringify(pGuess))}" type="button" style="border-color:var(--brand);color:var(--brand);">📅 일정 추가 (Day ${pGuess.day} ${esc(pGuess.time)} ${esc(pGuess.name)})</button>` : ''}
                 </div>
               ` : ''}
             </div>
           `;
         }).join('') : `
           <div style="text-align:center;color:var(--muted);font-size:12px;padding:18px 8px;line-height:1.6;">
-            한 줄만 치면 자동 인식됩니다 👇<br>
-            • <strong>“이치란 라멘 4800엔”</strong> → 정산 등록 버튼<br>
-            • <strong>“18:30 도톤보리 집합”</strong> → 상단 집합 보드
+            톡방에 한 줄만 던지면 자동 분류됩니다 👇<br>
+            • <strong>“라멘 4800엔”</strong> → 정산 · <strong>“18:30 역앞 집합”</strong> → 집합 보드<br>
+            • <strong>“호텔 예약번호 AB123”</strong> → 바우처 · <strong>“Day2 15:00 돈키호테 추가”</strong> → 일정
           </div>
         `}
       </div>
 
       <form id="hqChatForm" style="display:flex;gap:6px;">
-        <input class="input" id="hqChatInput" type="text" maxlength="220" placeholder="톡 입력 (예: 라멘 4800엔 / 18:30 역앞 집합)" style="flex:1;min-width:0;" required>
+        <input class="input" id="hqChatInput" type="text" maxlength="220" placeholder="톡 입력 (지출·집합·예약번호·일정·링크 자동인식)" style="flex:1;min-width:0;" required>
         <button class="btn primary sm" type="submit" style="min-width:54px;">전송</button>
       </form>
     `;
@@ -13066,8 +13104,39 @@
     const myPace = pace[me] || { wake: 'early', walk: 'walk', focus: 'food' };
 
     const hasPlanPoll = Boolean(rm.planPoll && Array.isArray(rm.planPoll.slots) && rm.planPoll.slots.length);
+    const blindBudgetHtml = (() => {
+      const caps = (rm.budgetCaps && typeof rm.budgetCaps === 'object') ? rm.budgetCaps : {};
+      const vals = Object.values(caps).map(Number).filter((v) => v > 0);
+      const teamMinCap = vals.length ? Math.min(...vals) : 0;
+      const myCap = Number(caps[MY_UID]) || 0;
+      const curBd = (S.plan && S.plan.items && S.plan.items.length) ? computePlanBudget(S.plan) : null;
+      const curPP = curBd ? curBd.perPax : 0;
+      const overAmt = (teamMinCap > 0 && curPP > teamMinCap) ? (curPP - teamMinCap) : 0;
+      const presets = [300000, 500000, 700000, 1000000, 1500000];
+      return `
+        <div class="blind-cap-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+            <strong style="font-size:12px;">🤫 익명 팀 예산 상한 <small style="font-weight:600;color:var(--muted);">(누가 냈는지 비공개)</small></strong>
+            <span class="badge ${teamMinCap ? (overAmt > 0 ? 'bad' : 'good') : ''}" style="font-size:10px;">
+              ${teamMinCap ? `팀 상한 1인 ${fmtMan(teamMinCap)} (${vals.length}명)` : '미설정'}
+            </span>
+          </div>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:6px;">
+            ${presets.map((v) => `<button class="mini-btn" data-bcap="${v}" type="button" style="${myCap === v ? 'background:var(--brand);color:#fff;border-color:var(--brand);' : ''}">${Math.round(v / 10000)}만↓</button>`).join('')}
+            ${myCap > 0 ? `<button class="mini-btn" data-bcap="0" type="button">해제</button>` : ''}
+          </div>
+          ${overAmt > 0 ? `
+            <div style="margin-top:7px;padding:6px 8px;border-radius:8px;background:rgba(244,63,94,.09);border:1px solid rgba(244,63,94,.3);display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;">
+              <span style="color:#e11d48;font-weight:800;">⚠️ 현재 일정(${fmtMan(curPP)})이 팀 상한보다 +${fmtMan(overAmt)} 초과</span>
+              <button class="mini-btn" id="btnFitBlindBudget" type="button" style="border-color:#e11d48;color:#e11d48;flex:none;">💸 자동 절약</button>
+            </div>
+          ` : (teamMinCap > 0 && curPP > 0 ? `<div style="margin-top:5px;font-size:10.8px;color:var(--good);font-weight:700;">✅ 현재 일정(1인 ${fmtMan(curPP)})이 팀 최저 예산 안에 딱 맞습니다!</div>` : '')}
+        </div>
+      `;
+    })();
     return `
       ${renderHqHeaderBar(rm)}
+      ${blindBudgetHtml}
       ${renderPlanPollHtml(rm)}
 
       <!-- Secondary: City Candidate Voting (folded cleanly when Plan Item Poll is active) -->
@@ -13203,13 +13272,23 @@
   function renderPlan() {
     const days = Math.max(S.plan.days || 3, 1);
     const nights = Math.max(days - 1, 0);
+    const meta = S.plan.meta || null;
+    const planStart = (meta && meta.date) || S.plan.date || S.date || '';
+    const todayKst = getTodayKstStr();
+    let liveDay = 0;
+    if (planStart) {
+      const diffD = Math.round((Date.parse(`${todayKst}T00:00:00Z`) - Date.parse(`${planStart}T00:00:00Z`)) / 86400000) + 1;
+      if (diffD >= 1 && diffD <= days) liveDay = diffD;
+    }
+    if (liveDay > 0 && S._liveAutoJumpKey !== `${S.activePlanId}:${todayKst}`) {
+      S._liveAutoJumpKey = `${S.activePlanId}:${todayKst}`;
+      S.activePlanDay = liveDay;
+    }
     if (S.activePlanDay > days) S.activePlanDay = 1;
     const dayItems = S.plan.items
       .filter((x) => x.day === S.activePlanDay)
       .sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
     const catLabel = { act: '관광', food: '맛집', stay: '숙소', flight: '이동' };
-    const meta = S.plan.meta || null;
-    const planStart = (meta && meta.date) || S.plan.date || S.date || '';
     const activeDayDs = planStart ? addDays(planStart, S.activePlanDay - 1) : '';
     const bd = computePlanBudget(S.plan);
     const pax = bd.pax;
@@ -13266,8 +13345,13 @@
       return switcherBar + hqTabsBar + renderCrewRoomView();
     }
 
-    // Embedded Live Field Execution Board (always 1-tap away!)
-    const nextIt = dayItems.find((x) => !x.done) || dayItems[0] || null;
+    // v14.0 Today Focus: time-aware next item + context action pill
+    const nowDate = new Date();
+    const nowHr = nowDate.getHours();
+    const nowMins = nowHr * 60 + nowDate.getMinutes();
+    const nextIt = (liveDay === S.activePlanDay
+      ? (dayItems.find((x) => !x.done && parseMinOfDay(x.time) >= nowMins - 45) || dayItems.find((x) => !x.done))
+      : dayItems.find((x) => !x.done)) || dayItems[0] || null;
     const doneDayCnt = dayItems.filter((x) => x.done).length;
     const rainOn = Boolean(S.plan && S.plan.rainBackup && S.plan.rainBackup[S.activePlanDay]);
     const isDomPlanTop = meta && meta.tp === 'dom';
@@ -13275,10 +13359,26 @@
     const nextHint = meta && meta.tp === 'ovs' && CLIMATE[meta.id] ? ` ${CLIMATE[meta.id].name}` : (isDomPlanTop ? ` ${meta.id}` : '');
     const nextMapUrl = nextIt ? (nextIt.mapUrl || (isDomPlanTop ? linkKakaoMap(nextClean + nextHint) : linkGoogleMap(nextClean + nextHint))) : '';
     const hasSyncedRemotePlan = Boolean(S.crewRoom && S.crewRoom.plan && Array.isArray(S.crewRoom.plan.items) && S.crewRoom.plan.items.length);
+    const ctxPill = (() => {
+      if (!nextIt) return null;
+      if (nextIt.cat === 'flight' || /공항|출발|귀국/.test(nextIt.name || '')) {
+        return { act: 'vault', txt: '🛬 공항 이동 시간 · 도착 30분 탈출 & 수속 타이머 바로 열기 →' };
+      }
+      if (nextIt.cat === 'food' || (liveDay === S.activePlanDay && ((nowHr >= 11 && nowHr <= 13) || (nowHr >= 17 && nowHr <= 19)))) {
+        return { act: 'order', txt: '🍽️ 식사 시간 · 6개국어 주문·알레르기·동전털기 카드 열기 →' };
+      }
+      if (nowHr >= 21 || nowHr < 2) {
+        return { act: 'night', txt: '🌙 심야·2차 시간 · 숙소·내 주변 이자카야·야식 바로 찾기 →' };
+      }
+      if (liveDay === S.activePlanDay) {
+        return { act: 'nearby', txt: `🟢 오늘 여행 Day ${liveDay} 진행 중 · 지금 주변 맛집·카페 탐색 →` };
+      }
+      return null;
+    })();
     const fieldBoardHtml = S.plan.items.length ? `
       <section class="field-board" aria-label="현장 실행 보드">
         <div class="field-top">
-          <span>⚡ 지금 당장 · Day ${S.activePlanDay}/${days} (${doneDayCnt}/${dayItems.length})</span>
+          <span>${liveDay === S.activePlanDay ? '🟢 지금 여행 중' : '⚡ 지금 당장'} · Day ${S.activePlanDay}/${days} (${doneDayCnt}/${dayItems.length})</span>
           <div style="display:flex;gap:8px;align-items:center;">
             <button type="button" id="btnUploadPlanPoll" style="border:0;background:transparent;color:#fde68a;font-size:11px;font-weight:800;cursor:pointer;">📤 대화방 투표</button>
             ${hasSyncedRemotePlan ? `<button type="button" id="btnPullPlanFromHq" style="border:0;background:transparent;color:#6ee7b7;font-size:11px;font-weight:800;cursor:pointer;">⬇️ 받기</button>` : ''}
@@ -13297,6 +13397,7 @@
             </div>
           </div>
         ` : `<div class="field-next-title">🎉 Day ${S.activePlanDay} 일정 완료!</div>`}
+        ${ctxPill ? `<button type="button" class="field-ctx-pill" data-field-ctx="${ctxPill.act}"><span>${esc(ctxPill.txt)}</span></button>` : ''}
         <div class="field-quick-4">
           <button class="field-qbtn" id="btnFieldNearby" type="button">👣 코앞 5분</button>
           <button class="field-qbtn ${rainOn ? 'is-on' : ''}" data-rain-b="${S.activePlanDay}" type="button">${rainOn ? '☀️ 비 원복' : '🌧️ 비 교체'}</button>
@@ -13785,8 +13886,36 @@
     const feelAmt = Number(S.priceFeelAmt) || presetsByCurr[pCurr][0];
     const feelKrw = splitToKrw(feelAmt, pCurr);
 
+    const planBudgetPP = (S.plan && Array.isArray(S.plan.items) && S.plan.items.length) ? computePlanBudget(S.plan).perPax : 0;
+    const capVals = (rm && rm.budgetCaps && typeof rm.budgetCaps === 'object') ? Object.values(rm.budgetCaps).map(Number).filter((v) => v > 0) : [];
+    const blindCapPP = capVals.length ? Math.min(...capVals) : 0;
+    const burnTargetPP = (blindCapPP > 0 && planBudgetPP > 0) ? Math.min(blindCapPP, planBudgetPP) : (blindCapPP || planBudgetPP);
+    const burnHtml = burnTargetPP > 0 ? (() => {
+      const rawPct = Math.round((res.avgKrw / burnTargetPP) * 100);
+      const pct = Math.min(100, rawPct);
+      const rem = burnTargetPP - res.avgKrw;
+      const barCol = rem < 0 ? '#f43f5e' : (rawPct >= 80 ? '#f59e0b' : '#10b981');
+      const tip = res.avgKrw === 0
+        ? `예상 1인 예산 ${fmtWon(burnTargetPP)} · 지출을 적으면 실시간 잔액·여유가 계산됩니다`
+        : (rem < 0
+          ? `🔴 예산 대비 1인 ${fmtWon(-rem)} 초과 (${rawPct}%) · 남은 식사·쇼핑은 가성비 추천`
+          : (rawPct >= 80
+            ? `🟡 예산 ${rawPct}% 사용 · 1인 잔여 ${fmtWon(rem)} (남은 일정 알뜰 관리)`
+            : `🟢 예산 대비 1인 ${fmtWon(rem)} 여유 (${rawPct}% 사용) · 저녁 맛집 업그레이드 가능!`));
+      return `
+        <div class="burn-bar-wrap">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:800;">
+            <span>📊 예산 ↔ 실지출 원장${blindCapPP > 0 && blindCapPP === burnTargetPP ? ' (익명 상한 기준)' : ''}</span>
+            <span style="color:${barCol};">1인 ${res.avgKrw.toLocaleString('ko-KR')}원 / ${burnTargetPP.toLocaleString('ko-KR')}원</span>
+          </div>
+          <div class="burn-track"><div class="burn-fill" style="width:${pct}%;background:${barCol};"></div></div>
+          <div style="font-size:10.8px;color:var(--ink-2);font-weight:700;">${tip}</div>
+        </div>
+      `;
+    })() : '';
+
     return `
-      <!-- 1. Answer-First Compact Summary & Pool Bar -->
+      <!-- 1. Answer-First Compact Summary, Burn-Rate & Pool Bar -->
       <div class="sp-card">
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;">
           <div>
@@ -13795,6 +13924,7 @@
           </div>
           <span class="badge ${isTr ? 'brand' : ''}" style="font-size:10.5px;white-space:nowrap;">${isTr ? `👑 총무 ${esc(res.treasurer)}` : `👤 ${esc(me)}`}</span>
         </div>
+        ${burnHtml}
 
         ${(res.poolIn > 0 || res.poolOut > 0) ? `
           <div class="sp-pool-bar">
@@ -14165,7 +14295,7 @@
       </div>
       <div class="card" style="display:flex;flex-direction:column;gap:8px;font-size:12px;line-height:1.5;color:var(--ink-2);">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v13.0</span></div>
+          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v14.0</span></div>
           <button class="mini-btn" id="btnForceReload" type="button">🔄 최신 버전 새로고침</button>
         </div>
         <div style="font-size:11.3px;color:var(--muted);">
@@ -16799,6 +16929,82 @@
           crewDispatch({ action: 'meetup', member: S.crewMe || '나', place: obj.place, time: obj.time || '' });
           showToast(`📍 '${obj.time ? `${obj.time} ` : ''}${obj.place}' 집합 보드를 상단에 고정했습니다!`);
         } catch (_) {}
+      };
+    });
+    main.querySelectorAll('[data-chat-add-voucher]').forEach((b) => {
+      b.onclick = () => {
+        try {
+          const obj = JSON.parse(b.dataset.chatAddVoucher || '{}');
+          if (!obj.title || !obj.code || !S.crewRoom) return;
+          crewDispatch({ action: 'add_voucher', voucher: { id: 'sv_' + Date.now().toString(36).slice(-5), title: obj.title, code: obj.code, by: obj.by || S.crewMe || '나' } });
+          showToast(`🎫 '${obj.title} (${obj.code})'을 공동 바우처 금고에 저장했습니다!`);
+        } catch (_) {}
+      };
+    });
+    main.querySelectorAll('[data-chat-add-plan]').forEach((b) => {
+      b.onclick = () => {
+        try {
+          const obj = JSON.parse(b.dataset.chatAddPlan || '{}');
+          if (!obj.name) return;
+          if (!S.plan || !Array.isArray(S.plan.items)) S.plan = { title: S.crewRoom?.title || '우리 여행', days: Math.max(obj.day || 1, 3), items: [] };
+          const meta = S.plan.meta || {};
+          const isDom = meta.tp === 'dom';
+          const cityNm = !isDom && CLIMATE[meta.id] ? CLIMATE[meta.id].name : (meta.id || '');
+          const mapUrl = isDom ? linkKakaoMap(`${obj.name} ${cityNm}`) : linkGoogleMap(`${obj.name} ${cityNm}`);
+          S.plan.items.push({
+            id: 'chp_' + Date.now().toString(36).slice(-5),
+            day: Math.max(1, Number(obj.day) || 1),
+            time: obj.time || '14:00',
+            cat: obj.cat || 'act',
+            name: obj.cat === 'food' ? `[식사] ${obj.name}` : obj.name,
+            note: '💬 톡방 1탭 자동 추가',
+            cost: 0,
+            mapUrl,
+          });
+          syncActivePlanToSaved();
+          if (S.crewRoom && isCrewTreasurer(S.crewRoom)) crewDispatch({ action: 'sync_plan', plan: S.plan }, { silent: true });
+          persist();
+          renderMain();
+          showToast(`📅 Day ${obj.day} ${obj.time} '${obj.name}'을 일정표에 바로 넣었습니다!`);
+        } catch (_) {}
+      };
+    });
+    main.querySelectorAll('[data-bcap]').forEach((b) => {
+      b.onclick = () => {
+        if (!S.crewRoom) return;
+        const cap = Number(b.dataset.bcap) || 0;
+        crewDispatch({ action: 'set_budget_cap', maxKrw: cap });
+        showToast(cap > 0 ? `🤫 내 익명 예산 상한(${Math.round(cap / 10000)}만원)을 비공개 반영했습니다` : '익명 예산 상한 입력을 해제했습니다');
+      };
+    });
+    if ($('#btnFitBlindBudget')) {
+      $('#btnFitBlindBudget').onclick = () => {
+        if (!S.plan || !S.plan.meta) return;
+        const beforePP = computePlanBudget(S.plan).perPax;
+        S.planFoodTier = 'save';
+        applyFoodTierToPlan(S.plan, 'save');
+        const m = S.plan.meta;
+        const cands = m.id ? getStayCandidates(m.tp, m.id).filter((c) => c.perNight > 0).sort((a, b) => a.perNight - b.perNight) : [];
+        if (cands[0] && Array.isArray(m.stays)) {
+          m.stays.forEach((leg, idx) => {
+            if (leg && cands[0].perNight < leg.perNight) applyStaySwap(idx, cands[0]);
+          });
+        }
+        const afterPP = computePlanBudget(S.plan).perPax;
+        syncActivePlanToSaved();
+        if (S.crewRoom && isCrewTreasurer(S.crewRoom)) crewDispatch({ action: 'sync_plan', plan: S.plan }, { silent: true });
+        persist();
+        renderMain();
+        showToast(`💸 팀 예산 상한에 맞춰 절약 조정 완료! (1인 ${fmtMan(beforePP)} → ${fmtMan(afterPP)})`);
+      };
+    }
+    main.querySelectorAll('[data-field-ctx]').forEach((b) => {
+      b.onclick = () => {
+        const a = b.dataset.fieldCtx;
+        if (a === 'vault') openAirportVaultModal('arrive');
+        else if (a === 'order') openOrderCardModal();
+        else if (a === 'night') openNearbyFiveModal('night');
+        else openNearbyFiveModal();
       };
     });
     if ($('#btnCrewWhen2Meet')) $('#btnCrewWhen2Meet').onclick = () => openWhen2MeetModal();

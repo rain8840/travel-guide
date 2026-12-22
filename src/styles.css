@@ -6150,3 +6150,46 @@ a { color: inherit; text-decoration: none; }
   font-size: 11.4px;
   margin-bottom: 8px;
 }
+/* v14.0 Blind Budget Cap, Live Burn-Rate Gauge & Today Focus Context Pill */
+.blind-cap-card {
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--brand) 35%, var(--line));
+  border-radius: 13px;
+  padding: 9px 11px;
+  margin-bottom: 9px;
+}
+.burn-bar-wrap {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-pill);
+  border: 1px solid var(--line);
+}
+.burn-track {
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  overflow: hidden;
+  margin: 5px 0 4px;
+}
+.burn-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+.field-ctx-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 9px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, .24);
+  background: rgba(255, 255, 255, .12);
+  color: #fff;
+  font-size: 11.2px;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: left;
+}

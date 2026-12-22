@@ -654,6 +654,12 @@ function applyRoomAction(room, body) {
       const sid = cleanStr(body.itemId || body.id, 24);
       room.shopList = room.shopList.filter((x) => x.id !== sid);
     }
+  } else if (act === 'set_budget_cap') {
+    room.budgetCaps = (room.budgetCaps && typeof room.budgetCaps === 'object') ? room.budgetCaps : {};
+    const key = uid || ('anon_' + cleanStr(body.member || 'x', 16));
+    const cap = Math.round(Number(body.maxKrw) || 0);
+    if (cap > 0) room.budgetCaps[key] = Math.min(20000000, Math.max(50000, cap));
+    else delete room.budgetCaps[key];
   } else if (act === 'set_flight_time') {
     room.flightTimer = {
       depTime: cleanStr(body.depTime || '', 10),
@@ -911,6 +917,7 @@ export default {
           foodRoulette: null,
           splitRejoin: null,
           shopList: [],
+          budgetCaps: {},
           expenses: sanitizeExpenses(body?.expenses),
           deposits: sanitizeDeposits(body?.deposits),
           accounts: (body?.accounts && typeof body.accounts === 'object') ? body.accounts : {},
@@ -1124,7 +1131,7 @@ export default {
       return jsonResp({
         ok: true,
         service: 'travel-guide-live-proxy',
-        version: '5.4',
+        version: '5.5',
         hasKey: Boolean(env && env.SERPAPI_KEY),
         hasCrewKv: Boolean(env && env.CREW_ROOMS),
         cacheTtlSec: CACHE_TTL_SEC,
