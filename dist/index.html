@@ -4586,7 +4586,6 @@
     scope: saved.scope || 'ovs', // ovs | dom
     decScope: ['all', 'ovs', 'dom'].includes(saved.decScope) ? saved.decScope : 'all',
     decBudget: Number(saved.decBudget) > 0 ? Number(saved.decBudget) : 0,
-    decLeavePreset: saved.decLeavePreset || '',
     crewMe: (typeof saved.crewMe === 'string' && saved.crewMe.trim()) ? saved.crewMe.trim().slice(0, 16) : '나',
     crewRoom: (saved.crewRoom && typeof saved.crewRoom === 'object' && saved.crewRoom.id) ? saved.crewRoom : null,
     hqSub: ['chat', 'plan', 'money', 'agree'].includes(saved.hqSub) ? saved.hqSub : 'plan',
@@ -4753,7 +4752,6 @@
       scope: S.scope,
       decScope: S.decScope,
       decBudget: S.decBudget,
-      decLeavePreset: S.decLeavePreset,
       crewMe: S.crewMe,
       crewRoom: S.crewRoom,
       hqSub: S.hqSub,
@@ -6879,27 +6877,6 @@
   /* =========================================================================
      7. TAB 1: 3-SECOND DECISION HOME (1 Winner + 2 Distinct Alternatives)
      ========================================================================= */
-  function pickBestWindowForLeavePreset(preset) {
-    const today = getTodayKstStr();
-    const spec = {
-      wknd: { nights: 2, maxLeave: 0, horizon: 45 },
-      lv1: { nights: 3, maxLeave: 1, horizon: 65 },
-      lv2: { nights: 3, maxLeave: 2, horizon: 65 },
-      lv4: { nights: 4, maxLeave: 3, horizon: 95 },
-    }[preset];
-    if (!spec) return null;
-    let best = null;
-    for (let i = 3; i <= spec.horizon; i++) {
-      const ds = addDays(today, i);
-      const { leave, krHols } = countKrLeaveDays(ds, spec.nights);
-      if (leave <= spec.maxLeave) {
-        const score = (krHols.length ? 30 : 0) - leave * 10 - i * 0.15;
-        if (!best || score > best.score) best = { d1: ds, nights: spec.nights, leave, krHols, score };
-      }
-    }
-    return best || { d1: addDays(today, 10), nights: spec.nights, leave: spec.maxLeave, krHols: [] };
-  }
-
   function computeHomeDecision() {
     const scope = S.decScope || 'all';
     const maxBg = Number(S.decBudget) || 0;
@@ -7120,19 +7097,6 @@
             `).join('')}
             ${[{ k: 1, l: '혼자' }, { k: 2, l: '2명' }, { k: 3, l: '3명' }, { k: 4, l: '4명+' }].map((p) => `
               <button class="chip ${(p.k === 4 ? pax >= 4 : pax === p.k) ? 'active' : ''}" data-decpax="${p.k}" type="button">${p.l}</button>
-            `).join('')}
-          </div>
-        </div>
-        <div class="dec-row">
-          <span class="dec-lbl">연차·기간</span>
-          <div class="dec-chips">
-            ${[
-              { k: 'wknd', l: '주말·연차0' },
-              { k: 'lv1', l: '연차1일·3박' },
-              { k: 'lv2', l: '연차2일·3박' },
-              { k: 'lv4', l: '여유 4박' },
-            ].map((p) => `
-              <button class="chip brand ${S.decLeavePreset === p.k ? 'active' : ''}" data-declv="${p.k}" type="button">${p.l}</button>
             `).join('')}
           </div>
         </div>
@@ -7457,7 +7421,6 @@
           S.date = d1;
           S.nights = Number(nStr) || 3;
           if (MONTHS.includes(d1.slice(0, 7))) S.month = d1.slice(0, 7);
-          S.decLeavePreset = '';
           persist();
           closeModal();
           updateSearchPill();
@@ -14977,21 +14940,6 @@
         renderMain();
       };
     });
-    main.querySelectorAll('[data-declv]').forEach((b) => {
-      b.onclick = () => {
-        const pr = b.dataset.declv;
-        S.decLeavePreset = pr;
-        const w = pickBestWindowForLeavePreset(pr);
-        if (w) {
-          S.date = w.d1;
-          S.nights = w.nights;
-          if (MONTHS.includes(w.d1.slice(0, 7))) S.month = w.d1.slice(0, 7);
-        }
-        persist();
-        updateSearchPill();
-        renderMain();
-      };
-    });
     main.querySelectorAll('[data-decbg]').forEach((b) => {
       b.onclick = () => {
         S.decBudget = Number(b.dataset.decbg) || 0;
@@ -15004,7 +14952,6 @@
         const v = e.target.value;
         if (!v) return;
         S.date = v;
-        S.decLeavePreset = '';
         if (MONTHS.includes(v.slice(0, 7))) S.month = v.slice(0, 7);
         persist();
         updateSearchPill();
@@ -15017,7 +14964,6 @@
         const start = S.date || defaultDatesForMonth(S.month).d1;
         if (!v || !start) return;
         S.nights = calcNights(start, v, S.nights, 7);
-        S.decLeavePreset = '';
         persist();
         updateSearchPill();
         renderMain();
