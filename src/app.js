@@ -3565,7 +3565,15 @@
     const tripSpots = spots.filter((x) => !x.o && !offSeason(x, start) && farKm(x) > WORLD_FAR_KM && farKm(x) <= WORLD_TRIP_KM);
     const rankOf = (x) => spots.indexOf(x);
     const pickOpt = { text: (x) => x.n, coord: xy, part: partOf, segs: (x) => placeSegs(x.n, g.name), rank: rankOf };
-    const takeFood = makeCoursePicker(foods, { text: (x) => x.n, coord: xy, skip: (x) => foods.length > 3 && (SNACK_RE.test(foodText(x)) || BAR_NAME_RE.test(x.en || x.n)) });
+    const anyFood = makeCoursePicker(foods, { text: (x) => x.n, coord: xy, skip: (x) => foods.length > 3 && (SNACK_RE.test(foodText(x)) || BAR_NAME_RE.test(x.en || x.n)) });
+    // 같은 가게의 다른 지점은 한 번만
+    const shops = [];
+    const wordsOf = new Map(foods.map((x) => [x, shopWords({ name: x.n }, g.name)]));
+    const takeFood = (o) => {
+      const f = anyFood({ ...o, score: (z) => (shops.some((u) => sameShop(u, wordsOf.get(z))) ? 999 : o.score(z)) });
+      if (f) shops.push(wordsOf.get(f));
+      return f;
+    };
     const minOf = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
     const mealScore = (meal, time) => (x) => {
       const din = DINNER_FOOD_RE.test(foodText(x));
@@ -14092,7 +14100,7 @@
       </div>
       <div class="card" style="display:flex;flex-direction:column;gap:8px;font-size:12px;line-height:1.5;color:var(--ink-2);">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v15.6</span></div>
+          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v15.7</span></div>
           <div style="display:flex;gap:5px;">
             <button class="mini-btn" id="btnThemeToggle" type="button">${S.themeMode === 'dark' ? '☀️ 밝게' : '🌙 어둡게'}</button>
             <button class="mini-btn" id="btnForceReload" type="button">🔄 최신 버전</button>
@@ -18959,7 +18967,7 @@
     CEB: [
       { name: '란타우 플로팅 레스토랑', local: 'Lantaw Floating Native Restaurant, Cordova', area: '막탄·코르도바', menu: '감바스·갈릭라이스·바다 선셋', tip: '노을 시간대 예약 추천', lat: 10.2361, lng: 123.9499 },
       { name: '마리바고 그릴', local: 'Maribago Grill & Restaurant, Mactan', area: '막탄', menu: '그릴드 치킨·포크 BBQ·망고쉐이크', tip: '정원 분위기 쾌적', lat: 10.2896, lng: 123.9983 },
-      { name: '하오스 오브 레촌 (House of Lechon)', local: 'House of Lechon, Cebu City', area: '세부시티', menu: '바삭한 세부식 통돼지 레촌', tip: '깔끔한 에어컨 매장', lat: 10.3173, lng: 123.9022 },
+      { name: '하우스 오브 레촌 (House of Lechon)', local: 'House of Lechon, Cebu City', area: '세부시티', menu: '바삭한 세부식 통돼지 레촌', tip: '깔끔한 에어컨 매장', lat: 10.3173, lng: 123.9022 },
       { name: '제리스 그릴 아얄라몰', local: 'Gerry\'s Grill, Ayala Center Cebu', area: '세부시티', menu: '오징어구이·시시그·갈릭라이스', tip: '쇼핑몰 내 쾌적', lat: 10.3181, lng: 123.9052 },
       { name: '골드망고 그릴', local: 'Gold Mango Grill & Restaurant, Mactan', area: '막탄', menu: '블루크랩 로제파스타·스테이크', tip: '한국인 입맛 1티어', lat: 10.2921, lng: 123.9964 },
     ],
@@ -19903,8 +19911,19 @@
   // 가게 이름에서 지점·지역·음식 이름을 뺀 상호 (같은 상호의 다른 지점이 한 일정에 두 번 들어가지 않게)
   function brandWords(f, city) {
     const area = String(f.area || '');
-    return String(f.name || '').replace(/\([^)]*\)/g, ' ').split(/[\s·&/]+/)
-      .filter((w) => w.length >= 2 && w !== city && !/점$|본점|지점|원조|맛집|식당$/.test(w) && !PLACE_DISTRICT.has(w) && !DISH_WORD_RE.test(w) && !(area && area.includes(w)));
+    const words = String(f.name || '').replace(/\([^)]*\)/g, ' ').split(/[\s·&/]+/).filter((w) => w && w !== city && !/점$|본점|지점|원조|맛집/.test(w));
+    const own = words.filter((w) => w.length >= 2 && !/식당$/.test(w) && !PLACE_DISTRICT.has(w) && !DISH_WORD_RE.test(w) && !(area && area.includes(w)));
+    // '연 막창 대구 본점'처럼 짧은 말과 음식 이름뿐이면 붙여 쓴 이름 전체로 견준다
+    return own.length || words.length < 2 ? own : [words.join('')];
+  }
+  // 같은 가게의 다른 지점인지: 지점·지역 이름을 뺀 낱말이 한쪽에 모두 들어 있으면 같은 가게로 본다
+  function shopWords(f, city) {
+    const area = String(f.area || '');
+    return String(f.name || '').replace(/\([^)]*\)/g, ' ').split(/[\s·&/]+/).filter((w) => w && w !== city && !/점$|본점|지점|원조|맛집/.test(w) && !PLACE_DISTRICT.has(w) && !(area && area.includes(w)));
+  }
+  function sameShop(a, b) {
+    const [s, l] = a.length <= b.length ? [a, b] : [b, a];
+    return s.length > 0 && s.every((w) => l.includes(w)) && (s.length > 1 || !(/시장$/.test(s[0]) || DISH_WORD_RE.test(s[0])));
   }
   const DISH_WORD_RE = /^(규카츠|라멘|우동|소바|국밥|국수|칼국수|모츠나베|스시|초밥|곱창|막창|갈비|흑돼지|삼겹살|돈카츠|텐동|카레|만두|교자|냉면|막국수|닭갈비|순두부|횟집|한우|해장국|대구탕|돼지국밥|야시장|시장|레스토랑)$/;
   // 여는 시간 표기('Tu-Su 11:00-21:00; Mo off')에서 그날 여는 시간대. 모르면 null, 쉬는 날은 []
@@ -20265,6 +20284,7 @@
         return own + (meal === 'lunch' ? (din && !lun ? 9 : 0) : (lun && !din ? 4 : 0));
       };
       const brandOf = (f) => brandWords(f, metaCity({ tp, id }));
+      const shops = [];
       const brands = new Set();
       const rawSpot = makeCoursePicker(spotList, {
         zoneCfg: zc, text: (x) => `${x.name || x.t} ${x.area || ''} ${x.desc || x.d || ''}`, coord: ptOf, part: spotDayPart,
@@ -20276,8 +20296,9 @@
         pickFood: (meal, o = {}) => {
           const sc = mealScore(meal);
           const ds = o.day ? addDays(date, o.day - 1) : '';
-          const f = rawFood({ ...o, score: (z) => sc(z) + (/off|closed/.test(openStateOf(z, ds, MEAL_MIN[meal])) ? 45 : (openGap(z, ds) ? 30 : 0)) + (!chosenFood.has(z.name) && brandOf(z).some((w) => brands.has(w)) ? 40 : 0) });
-          if (f) brandOf(f).forEach((w) => brands.add(w));
+          const again = (z) => { const w = shopWords(z, metaCity({ tp, id })); return shops.some((u) => sameShop(u, w)) ? 999 : 0; };
+          const f = rawFood({ limit: 500, ...o, score: (z) => again(z) + sc(z) + (/off|closed/.test(openStateOf(z, ds, MEAL_MIN[meal])) ? 45 : (openGap(z, ds) ? 30 : 0)) + (!chosenFood.has(z.name) && brandOf(z).some((w) => brands.has(w)) ? 40 : 0) });
+          if (f) { brandOf(f).forEach((w) => brands.add(w)); shops.push(shopWords(f, metaCity({ tp, id }))); }
           return f;
         },
         pickSpot: (o) => {
