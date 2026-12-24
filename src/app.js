@@ -7238,9 +7238,8 @@
     }).filter(Boolean);
 
     // 2. Evaluate Major Domestic Cities with Real TCO
-    const domKeys = ['제주', '부산', '강릉', '여수', '경주', '속초', '전주', '통영', '거제', '포항']
-      .filter((k) => getAllDomesticKeys().includes(k));
-    const domCands = domKeys.map((key) => {
+    const heroDom = new Set(['제주', '부산', '강릉', '여수', '경주', '속초', '전주', '통영', '거제', '포항']);
+    const domAll = getAllDomesticKeys().map((key) => {
       const b = getDomValueBundle(key, nights, pax, d1);
       if (!b.hasStay) return null;
       const tco = quoteTrip({ tp: 'dom', id: key, date: d1, nights, pax });
@@ -7253,7 +7252,7 @@
         - (tco.truePerPax / 22000);
       return {
         id: `dom:${key}`, tp: 'dom', code: key, name: key, country: '대한민국',
-        flag: '🇰🇷', theme: ['#0f766e', '#0284c7'], photo: '',
+        flag: '🇰🇷', theme: ['#0f766e', '#0284c7'], photo: recPhoto(`dom:${key}`, 960),
         d1, d2, nights, days, leave: lv.leave, krHols: lv.krHols, locPeaks: [],
         flightPerPax: 0, stayPerPax: tco.stayPerPax, stayIsExact: b.isExactDate,
         transitPerPax: tco.transitPerPax, foodPerPax: tco.foodPerPax,
@@ -7263,40 +7262,16 @@
         weather: b.festCount > 0 ? `축제 ${b.festCount}건 · 여권 불필요` : '여권 불필요 · 주말 출발',
       };
     }).filter(Boolean);
+    const domCands = domAll.filter((c) => heroDom.has(c.code));
 
     ovsCands.sort((a, b) => b.score - a.score);
     domCands.sort((a, b) => b.score - a.score);
     const merged = (scope === 'ovs' ? ovsCands : (scope === 'dom' ? domCands : [...ovsCands, ...domCands]))
       .sort((a, b) => b.score - a.score);
 
-    const winner = merged[0] || ovsCands[0] || domCands[0] || null;
-    const domRegOf = (k) => (k === '제주' ? 'island' : (['강릉', '속초'].includes(k) ? 'east' : (['경주', '전주'].includes(k) ? 'heritage' : 'south')));
-    const ovsRegOf = (cd) => {
-      const cc = (OVS_INFO[cd] && OVS_INFO[cd].cc) || '';
-      if (cc === 'JP') return 'JP';
-      if (['TW', 'HK', 'MO'].includes(cc)) return 'TW';
-      if (['CN'].includes(cc)) return 'CN';
-      if (['VN', 'TH', 'SG', 'PH', 'MY', 'ID'].includes(cc)) return 'SEA';
-      return cc || 'OTHER';
-    };
-
-    // Scope-pure alternatives!
-    // - dom: 100% domestic (Alt 1 = different domestic vibe/region, Alt 2 = cheapest domestic value)
-    // - ovs: 100% overseas (Alt 1 = verified clearance deal, Alt 2 = different overseas region)
-    // - all: mixed (Alt 1 = verified clearance deal, Alt 2 = opposite scope)
+    const winner = merged[0] || null;
     let altTtang = null;
-    let altPrimary = null;
-    let altContrast = null;
-
-    if (scope === 'dom') {
-      const wReg = winner ? domRegOf(winner.code) : '';
-      altPrimary = domCands.find((c) => c.code !== winner?.code && domRegOf(c.code) !== wReg)
-        || domCands.find((c) => c.code !== winner?.code) || null;
-      if (altPrimary) altPrimary = { ...altPrimary, altTag: '🌊 대안 1 · 다른 분위기 국내' };
-      const remDom = domCands.filter((c) => c.code !== winner?.code && c.code !== altPrimary?.code);
-      const cheapDom = [...remDom].sort((a, b) => a.truePerPax - b.truePerPax)[0] || null;
-      if (cheapDom) altContrast = { ...cheapDom, altTag: '💰 대안 2 · 국내 실속 최저가' };
-    } else {
+    if (scope !== 'dom') {
       const ttSteals = ttangPool
         .filter((t) => !(winner && winner.tp === 'ovs' && t.app === winner.code && t.d1 === winner.d1))
         .sort((a, b) => ((a.st ? 0 : 1) - (b.st ? 0 : 1)) || ((a._dd <= 21 ? 0 : 1) - (b._dd <= 21 ? 0 : 1)) || a.p - b.p);
@@ -7317,25 +7292,8 @@
         };
       })() : null;
 
-      if (scope === 'ovs') {
-        if (!altTtang) {
-          const secondOvs = ovsCands.find((c) => c.code !== winner?.code) || null;
-          if (secondOvs) altPrimary = { ...secondOvs, altTag: '✈️ 대안 1 · 인기 해외 대안' };
-        }
-        const wReg = winner ? ovsRegOf(winner.code) : '';
-        const usedCodes = new Set([winner?.code, altTtang?.code, altPrimary?.code].filter(Boolean));
-        const diffOvs = ovsCands.find((c) => !usedCodes.has(c.code) && ovsRegOf(c.code) !== wReg)
-          || ovsCands.find((c) => !usedCodes.has(c.code)) || null;
-        if (diffOvs) altContrast = { ...diffOvs, altTag: '🌏 대안 2 · 다른 권역 해외' };
-      } else {
-        if (winner && winner.tp === 'ovs') {
-          if (domCands[0]) altContrast = { ...domCands[0], altTag: '🌿 대안 2 · 여권 없이 국내' };
-        } else {
-          const ovsAlt = ovsCands.find((c) => !(altTtang && c.code === altTtang.code)) || ovsCands[0] || null;
-          if (ovsAlt) altContrast = { ...ovsAlt, altTag: '✈️ 대안 2 · 근거리 해외' };
-        }
-      }
     }
+    const recs = buildRecList({ scope, d1, nights, pax, ttangPool, core: [...ovsCands, ...domAll], skip: winner ? winner.id : '' });
 
     const toCrewCand = (c, tag) => (!c ? null : {
       id: `${c.tp}:${c.code}:${c.d1}`,
@@ -7349,18 +7307,278 @@
     });
     const packCands = [
       toCrewCand(winner, '🎯 1순위 정답'),
-      altTtang ? toCrewCand(altTtang, '🔥 땡처리 최저가') : toCrewCand(altPrimary, altPrimary?.altTag || '🌊 대안 1'),
-      toCrewCand(altContrast, altContrast?.altTag || (winner && winner.tp === 'ovs' ? '🌿 국내 대안' : '✈️ 해외 대안')),
-    ].filter(Boolean);
+      toCrewCand(altTtang, '🔥 땡처리 최저가'),
+      ...recRank(recs, 'all', scope, nights, maxBg).slice(0, 4).map(recCand),
+    ].filter((c, i, a) => c && a.findIndex((x) => x && x.code === c.code) === i).slice(0, 3);
 
-    const out = { d1, d2, nights, days, pax, lv, dep, scope, maxBg, winner, altTtang, altPrimary, altContrast, packCands };
+    const out = { d1, d2, nights, days, pax, lv, dep, scope, maxBg, winner, altTtang, recs, packCands };
     window.__DEC_PACK = out;
     return out;
   }
 
+  // ===== 추천 여행지 목록: 등록된 모든 여행지를 계절·거리·비용·인기로 줄 세운다 =====
+  const REC = D.rec_meta || {};
+  const REC_STEP = 12;
+  const REC_CATS = [
+    { k: 'all', l: '전체' },
+    { k: 'b', l: '🏖️ 바다' }, { k: 'o', l: '♨️ 온천' }, { k: 's', l: '❄️ 눈' }, { k: 'n', l: '⛰️ 자연' }, { k: 'h', l: '🏛️ 역사' },
+    { k: 'jp', l: '일본', tp: 'ovs' }, { k: 'sea', l: '동남아', tp: 'ovs' }, { k: 'cn', l: '중화권', tp: 'ovs' }, { k: 'eu', l: '유럽', tp: 'ovs' },
+    { k: 'am', l: '미주', tp: 'ovs' }, { k: 'oc', l: '괌·하와이·호주', tp: 'ovs' }, { k: 'etc', l: '그 외', tp: 'ovs' },
+    { k: 'gg', l: '수도권', tp: 'dom' }, { k: 'gw', l: '강원', tp: 'dom' }, { k: 'cc', l: '충청', tp: 'dom' }, { k: 'jl', l: '전라', tp: 'dom' },
+    { k: 'gs', l: '경상', tp: 'dom' },
+  ];
+  const REC_AREA_KO = { gg: '수도권', gw: '강원', cc: '충청', jl: '전라', gs: '경상', jj: '제주' };
+  function recPhoto(key, w = 250) {
+    const f = (REC[key] || {}).i;
+    if (f) return `https://thumb.wikimedia.org/wikipedia/commons/thumb/${f}/${w}px-${f.split('/').pop()}`;
+    return key.startsWith('ovs:') ? getOvsHeroPhoto(key.slice(4)).replace('/960px-', `/${w}px-`) : '';
+  }
+  // 그 달 낮 기온(t)·비(r)와 테마(g)로 본 계절 점수
+  function recSeason(t, r, g, mon, dom) {
+    let s = t <= 3 ? 6 : t < 10 ? 14 : t < 15 ? 22 : t <= 27 ? 36 : t <= 31 ? 28 : t <= 34 ? 20 : 8;
+    if (r > 150) s -= r > 300 ? 20 : r > 200 ? 13 : 6;
+    if (g.includes('b')) { if (t >= 26 && r <= 160) s = Math.max(s, 40); else if (t < 18 && !dom) s -= 4; }
+    if (g.includes('a') && (mon >= 9 || mon <= 3)) s = 38;
+    else if (g.includes('s') && t <= 7) s = Math.max(s, t <= 4 ? 36 : 28);
+    if (g.includes('o') && t <= 16) s += 9;
+    return s;
+  }
+  // 인천에서 걸리는 시간(도시까지 이동 포함)으로 정한 최소 박수
+  const recMinNights = (h) => (h <= 2.4 ? 1 : h <= 4.4 ? 2 : h <= 6.9 ? 3 : h <= 8.4 ? 4 : h <= 10.8 ? 5 : h <= 14.8 ? 6 : 7);
+  function recDirectHours() {
+    const out = {};
+    getLiveFareIndex().byAp.forEach((m, ap) => m.forEach((r) => {
+      if (r.stops === 0 && r.durMin > 0 && (!out[ap] || r.durMin < out[ap])) out[ap] = r.durMin;
+    }));
+    return out;
+  }
+  function buildRecList({ scope, d1, nights, pax, ttangPool, core, skip }) {
+    const mon = Number(d1.slice(5, 7));
+    const direct = recDirectHours();
+    const coreBy = new Map(core.map((c) => [c.id, c]));
+    const today = getTodayKstStr();
+    const seed = [...today].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 9973, 7);
+    const daysOff = (a, b) => Math.abs(Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86400000));
+    const dealOf = (ap) => (ttangPool || []).filter((t) => t.arr === ap && daysOff(t.d1, d1) <= 2 && Math.abs((t.n || nights) - nights) <= 1).sort((a, b) => a.p - b.p)[0] || null;
+    const deals = new Map();
+    const peaks = new Map();
+    const out = [];
+    for (const [key, m] of Object.entries(REC)) {
+      if (m.x || key === skip) continue;
+      const [ctp, code] = key.includes(':') ? key.split(':') : ['', key];
+      const w = ctp ? null : WORLD_BY_ID.get(key);
+      if (!ctp && !w) continue;
+      const tp = ctp || (w.dom ? 'dom' : 'ovs');
+      if (scope !== 'all' && scope !== tp) continue;
+      const c = ctp ? coreBy.get(key) : null;
+      if (tp === 'dom' && ctp && !c) continue;
+      const cl = CLIMATE[code];
+      const g = m.g || '';
+      const t = cl ? cl.tmax[mon - 1] : m.t[mon - 1];
+      const r = cl ? cl.rain[mon - 1] : m.r[mon - 1];
+      const ap = cl ? cl.airport : (w && w.ap) || '';
+      const pos = cl || w;
+      let fly = 0;
+      let need = 1;
+      if (tp === 'ovs') {
+        const om = cl ? /(?:(\d+)시간)?\s*(?:(\d+)분)?$/.exec(OVS_INFO[code].flight) : null;
+        fly = om ? (Number(om[1]) || 0) * 60 + (Number(om[2]) || 0) : (direct[ap] || 0);
+        const est = distKm(37.46, 126.44, pos.lat, pos.lng) / 750 + (m.a === 'eu' ? 3 : 0.6); // 유럽은 러시아 하늘을 돌아간다
+        need = cl ? recMinNights(fly / 60) : recMinNights((fly ? Math.min(fly / 60, est) : est) + airSlotsOf(w, nights + 1).xfer / 60);
+      }
+      const n = Math.max(nights, need);
+      let price;
+      if (w) price = worldCostOf(w, d1, n, pax).allInPerPax;
+      else if (c && n === nights) price = c.truePerPax;
+      else {
+        const q = quoteTrip({ tp, id: code, date: d1, nights: n, pax });
+        price = q.truePerPax + (q.flightPerPax > 0 ? 0 : (WORLD_COUNTRY_INTEL[OVS_INFO[code].cc] || {}).flightEst || 0);
+      }
+      const cc = cl ? OVS_INFO[code].cc : (w && w.cc) || 'KR';
+      if (tp === 'ovs' && !peaks.has(cc)) peaks.set(cc, getLocalPeakNotes(cc, d1, nights).length);
+      if (ap && !deals.has(ap)) deals.set(ap, dealOf(ap));
+      const deal = tp === 'ovs' ? ((c && c.usedTtang) || deals.get(ap) || null) : null;
+      const name = w ? w.name : (cl ? cl.name : code);
+      const fest = tp === 'dom' && !name.includes('(') ? getDomesticFestivals(name, d1.slice(0, 7)).find((f) => f.s <= addDays(d1, n) && f.e >= d1) : null;
+      const far = fly ? fly / 60 : distKm(37.46, 126.44, pos ? pos.lat : 37.46, pos ? pos.lng : 126.44) / 750;
+      const jit = [...key].reduce((a, ch) => (a * 33 + ch.charCodeAt(0)) % 9973, seed) % 5;
+      const score = recSeason(t, r, g, mon, tp === 'dom') + ([0, 8, 18, 32][m.p] || 8) + Math.min(3, (m.k || []).length) * 4
+        + (fly ? 5 : 0) + (deal ? 12 : 0) + (fest ? 7 : 0) - (m.v ? 14 : 0) - (peaks.get(cc) && tp === 'ovs' ? 8 : 0)
+        - 18 * Math.log(Math.max(price, 100000) / 300000)
+        + (nights >= 6 && far > 8 ? 12 : nights >= 4 && far > 4 ? 5 : 0) - (nights >= 5 && tp === 'ovs' && far < 2.5 ? 6 : 0) + jit;
+      out.push({
+        key, tp, code, w, name, area: m.a, g, t: Math.round(t), r, mon, fly, need, n, price, est: !c || n !== nights, deal, fest: fest ? fest.t : '',
+        k: m.k || null, v: m.v || 0, cc, flag: w ? w.flag : (cl ? cl.flag : '🇰🇷'), ctry: tp === 'dom' ? REC_AREA_KO[m.a] : (w ? w.ctry : cl.country),
+        grp: tp === 'dom' ? m.a : cc, d1: c ? c.d1 : d1, score,
+      });
+    }
+    return out;
+  }
+  const recIsArea = (cat) => !!(REC_CATS.find((x) => x.k === cat) || {}).tp;
+  const recPool = (list, cat, maxBg) => list.filter((e) => (!maxBg || e.price <= maxBg)
+    && (cat === 'all' ? true : recIsArea(cat) ? e.area === cat : e.g.includes(cat) && (cat !== 's' || e.t <= 7 || (e.g.includes('a') && (e.mon >= 9 || e.mon <= 3)))));
+  // 갈 수 있는 곳부터, 같은 나라·지역이 몰리지 않게 섞는다
+  function recRank(list, cat, scope, nights, maxBg) {
+    const isArea = recIsArea(cat);
+    const pool = recPool(list, cat, maxBg);
+    const mix = (arr, gap) => {
+      const rest = arr.slice().sort((a, b) => b.score - a.score);
+      const res = [];
+      while (rest.length) {
+        const near = res.slice(-5);
+        let bi = 0;
+        let bs = -Infinity;
+        for (let i = 0; i < Math.min(rest.length, 40); i++) {
+          const v = rest[i].score - gap * near.filter((x) => x.grp === rest[i].grp).length;
+          if (v > bs) { bs = v; bi = i; }
+        }
+        res.push(rest.splice(bi, 1)[0]);
+      }
+      return res;
+    };
+    const gap = isArea ? 2 : 7;
+    const fit = pool.filter((e) => e.need <= nights);
+    const later = mix(pool.filter((e) => e.need > nights), gap).sort((a, b) => a.need - b.need);
+    const ovs = mix(fit.filter((e) => e.tp === 'ovs'), gap);
+    const dom = mix(fit.filter((e) => e.tp === 'dom'), gap);
+    // 짧은 일정은 국내, 긴 일정은 해외를 더 자주
+    const [po, pd] = nights <= 1 ? [1, 3] : nights === 2 ? [1, 1] : nights === 3 ? [2, 1] : [3, 1];
+    const res = [];
+    while (ovs.length || dom.length) res.push(...ovs.splice(0, dom.length ? po : 999), ...dom.splice(0, ovs.length ? pd : 999));
+    return cat === 'all' ? res : [...res, ...later];
+  }
+  function recCand(e) {
+    return {
+      id: `${e.tp}:${e.code}:${e.d1}`.length <= 32 ? `${e.tp}:${e.code}:${e.d1}` : `w:${e.code.slice(0, 18)}:${e.d1}`,
+      tp: e.tp, code: e.code, name: e.name, sub: e.ctry || '', flag: e.flag || '✈️', tag: '추천',
+      d1: e.d1, d2: addDays(e.d1, e.n), nights: e.n, leave: countKrLeaveDays(e.d1, e.n).leave,
+      totalPerPax: e.price, flightPerPax: 0, stayPerPax: 0, weather: `낮 ${e.t}°`, ttang: false, seats: 0, url: '',
+    };
+  }
+  const recRoom = () => (S.crewRoom && !S.crewRoom.expired ? S.crewRoom : null);
+  const recInRoom = (e) => !!recRoom() && (recRoom().candidates || []).some((c) => c.id === recCand(e).id);
+  function recRowHtml(e, nights, picked) {
+    const look = e.w ? null : DOM_META[e.code];
+    const [c1, c2] = e.w ? (WORLD_GRAD[String(e.w.sh).slice(0, 2) === 'kr' ? 'kr' : e.w.sh] || WORLD_GRAD.eu_w) : ((CLIMATE[e.code] || look || {}).theme || ['#0f766e', '#0284c7']);
+    const ph = recPhoto(e.key);
+    const sub = look && look.tag ? look.tag : e.k ? e.k.slice(0, 3).join(' · ')
+      : e.w ? String(e.w.tag || '').replace(/\s*\([^)]*\)/g, '').replace(/^\S+ \S+[시군] · /, '')
+        : e.tp === 'dom' ? getDomesticSpots(e.code).slice(0, 3).map((x) => String(x.t || x.name || '').split(/[(&]/)[0].trim()).join(' · ') : (CLIMATE[e.code].tagline || '');
+    const why = [
+      e.need > nights ? `<b>${e.need}박부터</b>` : '',
+      e.deal ? `<b class="hot">🔥 ${fmtMan(e.deal.p)} 땡처리</b>` : '',
+      e.v ? '<b class="warn">여행자제</b>' : '',
+      e.fest ? `🎉 ${esc(e.fest)}` : '',
+      `낮&nbsp;${e.t}°`,
+      e.g.includes('a') && (e.mon >= 9 || e.mon <= 3) ? '오로라' : (e.g.includes('s') && e.t <= 5 ? '눈' : ''),
+      e.g.includes('o') && e.t <= 16 ? '온천' : '',
+      e.r > 200 ? '비 많음' : '',
+      e.fly ? `직항 ${Math.floor(e.fly / 60)}시간${e.fly % 60 >= 5 ? ` ${Math.round(e.fly % 60 / 5) * 5}분` : ''}` : '',
+    ].filter(Boolean).join(' · ');
+    return `
+      <div class="rec-row">
+        <button class="rec-main" data-rec-open="${esc(e.key)}" type="button">
+          <span class="rec-th" style="background:linear-gradient(135deg,${c1},${c2});">${e.flag || '🌏'}${ph ? `<img src="${esc(ph)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}</span>
+          <span class="rec-tx">
+            <strong>${esc(e.name)}${e.ctry && e.ctry !== e.name ? ` <small>${esc(e.ctry)}</small>` : ''}</strong>
+            <span class="rec-sub">${esc(sub)}</span>
+            <span class="rec-why">${why}</span>
+          </span>
+        </button>
+        <div class="rec-side">
+          <strong>약 ${fmtMan(e.price)}</strong>
+          <small>1인 ${e.need > nights ? `${e.n}박 ` : ''}${e.est ? '추정' : '총액'}</small>
+          <button class="rec-pick ${picked ? 'on' : ''}" data-rec-pick="${esc(e.key)}" type="button" aria-pressed="${picked}" aria-label="${esc(e.name)} 투표 후보">${picked ? '✓ 후보' : '＋ 후보'}</button>
+        </div>
+      </div>
+    `;
+  }
+  function renderRecInner(dec) {
+    const { recs, scope, nights, maxBg } = dec;
+    const cats = REC_CATS.filter((c) => (c.k === 'all' || (c.tp ? (c.tp === scope || (scope === 'all' && c.tp === 'ovs')) : true))
+      && (c.k === 'all' || recPool(recs, c.k, 0).length >= 3));
+    if (!cats.some((c) => c.k === S.recCat)) S.recCat = 'all';
+    const list = recRank(recs, S.recCat, scope, nights, maxBg);
+    const shown = Math.min(list.length, S.recShown || REC_STEP);
+    const pick = recRoom() ? [] : (S.recPick || []);
+    return `
+      <div class="dec-alts-lbl"><span>추천 여행지 ${list.length}곳</span></div>
+      <div class="chip-strip rec-cats">
+        ${cats.map((c) => `<button class="chip brand ${S.recCat === c.k ? 'active' : ''}" data-rec-cat="${c.k}" type="button">${c.l}</button>`).join('')}
+      </div>
+      <div class="rec-list">
+        ${list.slice(0, shown).map((e) => recRowHtml(e, nights, pick.includes(e.key) || recInRoom(e))).join('') || `<div class="notice">1인 ${fmtMan(maxBg)} 안에서 갈 수 있는 곳이 없습니다.</div>`}
+      </div>
+      ${shown < list.length ? `<button class="btn soft rec-more" data-rec-more="1" type="button">더 보기 (${shown}/${list.length})</button>` : ''}
+      ${pick.length ? `<div class="rec-bar"><button class="btn primary" data-rec-vote="1" type="button">🤝 후보 ${pick.length}곳 친구 투표 올리기</button><button class="btn" data-rec-clear="1" type="button">비우기</button></div>` : ''}
+    `;
+  }
+  function onRecClick(ev) {
+    const b = ev.target.closest('[data-rec-open],[data-rec-pick],[data-rec-cat],[data-rec-more],[data-rec-vote],[data-rec-clear]');
+    const dec = window.__DEC_PACK;
+    if (!b || !dec) return;
+    const d = b.dataset;
+    const paint = () => { $('#recSec').innerHTML = renderRecInner(dec); };
+    const find = (k) => dec.recs.find((e) => e.key === k);
+    if (d.recCat) {
+      S.recCat = d.recCat;
+      S.recShown = REC_STEP;
+      const x = $('.rec-cats').scrollLeft;
+      paint();
+      $('.rec-cats').scrollLeft = x;
+    } else if (d.recMore) {
+      S.recShown = (S.recShown || REC_STEP) + REC_STEP;
+      paint();
+    } else if (d.recPick) {
+      const e = find(d.recPick);
+      if (!e) return;
+      if (recRoom()) {
+        if (recInRoom(e)) { showToast(`${e.name} · 이미 투표 후보에 있습니다`); return; }
+        if ((S.crewRoom.candidates || []).length >= 8) { showToast('투표 후보는 8곳까지 올릴 수 있습니다'); return; }
+        crewDispatch({ action: 'add_cand', cand: recCand(e) });
+        showToast(`🤝 ${e.name} · 투표 후보에 올렸습니다`);
+        return;
+      }
+      const cur = S.recPick || [];
+      if (!cur.includes(e.key) && cur.length >= 8) { showToast('투표 후보는 8곳까지 올릴 수 있습니다'); return; }
+      S.recPick = cur.includes(e.key) ? cur.filter((k) => k !== e.key) : [...cur, e.key];
+      paint();
+    } else if (d.recVote) {
+      const cands = (S.recPick || []).map(find).filter(Boolean).map(recCand);
+      if (cands.length) createCrewRoom({ title: '우리 여행 본부', candidates: cands, openSub: 'agree' }).then((rm) => { if (rm) S.recPick = []; });
+    } else if (d.recClear) {
+      S.recPick = [];
+      paint();
+    } else if (d.recOpen) {
+      const e = find(d.recOpen);
+      if (!e) return;
+      if (e.need > S.nights) {
+        S.nights = e.need;
+        persist();
+        updateSearchPill();
+        renderMain();
+        showToast(`🗓️ ${e.name}에 맞춰 ${e.need}박 ${e.need + 1}일로 바꿨습니다`);
+      }
+      if (e.w) openGlobalCityModal(e.w);
+      else openDetail(e.tp, e.code);
+    }
+  }
+  // 투표로 정한 여행지가 핵심 도시가 아니어도 바로 코스를 만든다
+  async function launchWorldTrip(g, { date, nights, pax }) {
+    S.date = date;
+    S.nights = nights;
+    S.pax = pax;
+    if (MONTHS.includes(date.slice(0, 7))) S.month = date.slice(0, 7);
+    updateSearchPill();
+    showToast(`✨ ${g.name} 코스를 만드는 중입니다`);
+    const empty = { sp: [], fd: [], st: [], ks: [] };
+    const rec = await Promise.race([loadWorldGuide(g), new Promise((res) => setTimeout(() => res(empty), 12000))]).catch(() => empty);
+    saveWorldPlanToVault(g, rec || empty, null);
+  }
+
   function renderExplore() {
     const dec = computeHomeDecision();
-    const { d1, d2, nights, days, pax, lv, dep, scope, maxBg, winner, altTtang, altPrimary, altContrast } = dec;
+    const { d1, d2, nights, days, pax, lv, dep, scope, maxBg, winner, altTtang } = dec;
     const nowBanner = renderNowHomeBannerHtml();
 
     // Active Crew Room quick banner on Home
@@ -7487,20 +7705,14 @@
           </div>
         </article>
       `;
-    })() : `<div class="notice">조건에 맞는 추천 여행지를 불러오는 중입니다. 상단 검색창에서 원하는 도시를 바로 찾아보세요.</div>`;
+    })() : '';
 
-    // Two Distinct Scope-Pure Alternatives
-    const altsHtml = (altTtang || altPrimary || altContrast) ? `
-      <div class="dec-alts-lbl">
-        <span>${scope === 'dom' ? '성격 다른 국내 대안 2곳' : (scope === 'ovs' ? '성격 다른 해외 대안 2곳' : '성격 다른 대안 딱 2곳')}</span>
-        <span style="font-size:11px;font-weight:700;color:var(--muted);">위 정답과 함께 친구 투표 가능</span>
-      </div>
+    const altsHtml = altTtang ? `
       <div class="dec-alt-grid">
-        ${altTtang ? `
           <div class="dec-alt-card is-tt">
             <div class="dec-alt-top">
               <div style="min-width:0;">
-                <span class="badge bad" style="font-size:10.2px;margin-bottom:4px;">🔥 대안 1 · 지금 실좌석 땡처리</span>
+                <span class="badge bad" style="font-size:10.2px;margin-bottom:4px;">🔥 지금 실좌석 땡처리</span>
                 <div style="font-size:15.5px;font-weight:900;color:var(--ink);">${esc(altTtang.depKo)} → ${esc(altTtang.name)} <small style="font-size:11.5px;font-weight:700;color:var(--muted);">${esc(altTtang.air)}</small></div>
                 <div style="font-size:11.2px;color:var(--muted);margin-top:2px;">${fmtDateShort(altTtang.d1)}~${fmtDateShort(altTtang.d2)} (${altTtang.nights}박 · 연차 ${altTtang.leave}일) · 잔여 ${altTtang.seats}석</div>
               </div>
@@ -7516,44 +7728,6 @@
               <button class="btn sm soft" id="btnDecMoreTtang" type="button">땡처리 전체 →</button>
             </div>
           </div>
-        ` : (altPrimary ? `
-          <div class="dec-alt-card">
-            <div class="dec-alt-top">
-              <div style="min-width:0;">
-                <span class="badge brand" style="font-size:10.2px;margin-bottom:4px;">${esc(altPrimary.altTag || '🌊 대안 1')}</span>
-                <div style="font-size:15.5px;font-weight:900;color:var(--ink);">${altPrimary.flag} ${esc(altPrimary.name)} <small style="font-size:11.5px;font-weight:700;color:var(--muted);">${esc(altPrimary.country)}</small></div>
-                <div style="font-size:11.2px;color:var(--muted);margin-top:2px;">${fmtDateShort(altPrimary.d1)}~${fmtDateShort(altPrimary.d2)} (${altPrimary.nights}박 · 연차 ${altPrimary.leave}일) · ${esc(altPrimary.weather)}</div>
-              </div>
-              <div style="text-align:right;white-space:nowrap;">
-                <div style="font-size:16.5px;font-weight:900;color:var(--brand);">약 ${fmtWon(altPrimary.truePerPax)}</div>
-                <div style="font-size:10.5px;color:var(--muted);">진짜 1인 청구액</div>
-              </div>
-            </div>
-            <div style="display:flex;gap:6px;">
-              <button class="btn primary sm" id="btnDecGoAltPrimary" type="button" style="flex:1;justify-content:center;">✨ 이 일정으로 출발</button>
-              <button class="btn sm" data-dec-open="${altPrimary.tp}:${esc(altPrimary.code)}" type="button">상세 보기</button>
-            </div>
-          </div>
-        ` : '')}
-        ${altContrast ? `
-          <div class="dec-alt-card is-dom">
-            <div class="dec-alt-top">
-              <div style="min-width:0;">
-                <span class="badge good" style="font-size:10.2px;margin-bottom:4px;">${esc(altContrast.altTag || (altContrast.tp === 'dom' ? '🌿 대안 2 · 여권 없이 국내' : '✈️ 대안 2 · 근거리 해외'))}</span>
-                <div style="font-size:15.5px;font-weight:900;color:var(--ink);">${altContrast.flag} ${esc(altContrast.name)} <small style="font-size:11.5px;font-weight:700;color:var(--muted);">${esc(altContrast.country)}</small></div>
-                <div style="font-size:11.2px;color:var(--muted);margin-top:2px;">${fmtDateShort(altContrast.d1)}~${fmtDateShort(altContrast.d2)} (${altContrast.nights}박 · 연차 ${altContrast.leave}일) · ${esc(altContrast.weather)}</div>
-              </div>
-              <div style="text-align:right;white-space:nowrap;">
-                <div style="font-size:16.5px;font-weight:900;color:var(--brand);">약 ${fmtWon(altContrast.truePerPax)}</div>
-                <div style="font-size:10.5px;color:var(--muted);">진짜 1인 청구액</div>
-              </div>
-            </div>
-            <div style="display:flex;gap:6px;">
-              <button class="btn primary sm" id="btnDecGoAltContrast" type="button" style="flex:1;justify-content:center;">✨ 이 일정으로 출발</button>
-              <button class="btn sm" data-dec-open="${altContrast.tp}:${esc(altContrast.code)}" type="button">상세 보기</button>
-            </div>
-          </div>
-        ` : ''}
       </div>
     ` : '';
 
@@ -7570,7 +7744,7 @@
       </div>
     `;
 
-    return nowBanner + crewBanner + condBar + winnerHtml + altsHtml + utilRow;
+    return nowBanner + crewBanner + condBar + winnerHtml + altsHtml + `<section id="recSec" aria-label="추천 여행지">${renderRecInner(dec)}</section>` + utilRow;
   }
 
   // --- v10.0 Home Super-Tool A: When2Meet (Friends Unavailable Dates x Live Cheapest Deal) ---
@@ -14100,7 +14274,7 @@
       </div>
       <div class="card" style="display:flex;flex-direction:column;gap:8px;font-size:12px;line-height:1.5;color:var(--ink-2);">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v15.7</span></div>
+          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v15.8</span></div>
           <div style="display:flex;gap:5px;">
             <button class="mini-btn" id="btnThemeToggle" type="button">${S.themeMode === 'dark' ? '☀️ 밝게' : '🌙 어둡게'}</button>
             <button class="mini-btn" id="btnForceReload" type="button">🔄 최신 버전</button>
@@ -16630,22 +16804,10 @@
         }
       };
     }
-    if ($('#btnDecGoAltPrimary')) {
-      $('#btnDecGoAltPrimary').onclick = () => {
-        const p = window.__DEC_PACK && window.__DEC_PACK.altPrimary;
-        if (p) launchInstantTrip({ tp: p.tp, id: p.code, date: p.d1, nights: p.nights, pax: S.pax || 2, ttang: p.usedTtang || null });
-      };
-    }
+    if ($('#recSec')) $('#recSec').onclick = onRecClick;
     if ($('#btnDecMoreTtang')) {
       $('#btnDecMoreTtang').onclick = () => { S.tab = 'deals'; S.ttangTab = 'list'; renderMain(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
     }
-    if ($('#btnDecGoAltContrast')) {
-      $('#btnDecGoAltContrast').onclick = () => {
-        const c = window.__DEC_PACK && window.__DEC_PACK.altContrast;
-        if (c) launchInstantTrip({ tp: c.tp, id: c.code, date: c.d1, nights: c.nights, pax: S.pax || 2, ttang: c.usedTtang || null });
-      };
-    }
-
     // v10.0 Temporary Trip HQ tabs, Chat, Meetup, Anonymous Signals, Plan Sync, Treasurer & Recap
     main.querySelectorAll('[data-hqsub]').forEach((b) => {
       b.onclick = () => {
@@ -16993,7 +17155,10 @@
         if (!cid || !S.crewRoom) return;
         const cand = (S.crewRoom.candidates || []).find((c) => c.id === cid);
         crewDispatch({ action: 'lock', candId: cid });
-        if (cand && (cand.tp === 'dom' || CLIMATE[cand.code])) {
+        const wg = cand && WORLD_BY_ID.get(cand.code);
+        if (wg) {
+          launchWorldTrip(wg, { date: cand.d1 || S.date || defaultDatesForMonth(S.month).d1, nights: cand.nights || 3, pax: Math.min(6, Math.max(S.crewRoom.members?.length || 2, S.pax || 2)) });
+        } else if (cand && (cand.tp === 'dom' || CLIMATE[cand.code])) {
           const ttDeal = cand.ttang ? TTANG_DEALS.find((t) => (t.app === cand.code || t.arr === cand.code) && t.d1 === cand.d1) : null;
           launchInstantTrip({ tp: cand.tp, id: cand.code, date: cand.d1 || S.date || defaultDatesForMonth(S.month).d1, nights: cand.nights || 3, pax: Math.max(S.crewRoom.members?.length || 2, S.pax || 2), ttang: ttDeal || null });
         } else {
@@ -24512,7 +24677,7 @@
     return exact ? { ...exact, isExact: true } : (best ? { ...best, isExact: false } : null);
   }
 
-  function computeWorldBudgetBundle(g, start, nights = S.nights, pax = S.pax) {
+  function worldCostOf(g, start, nights = S.nights, pax = S.pax) {
     const intel = getWorldCountryIntel(g);
     const isDom = !!g.dom;
     const n = Math.max(Number(nights) || 3, 1);
@@ -24539,7 +24704,15 @@
       stay: stayPerNight * nightsIn * rooms, transit: transitPerPax * p, foodEst: foodPerPax * p, other: 0,
       taxRate: isDom ? null : taxRate, domTrans: isDom ? flightPerPax : null,
     });
-    const allInPerPax = rcp.truePerPax;
+    return {
+      intel, isDom, n, days, p, rooms, flyNights, nightsIn,
+      liveF, flightPerPax, flightSrc, hasLiveFlight,
+      stayPerNight, stayPerPax, taxPerPax, foodPerPax, transitPerPax, allInPerPax: rcp.truePerPax, extraPerPax: rcp.extraPerPax,
+    };
+  }
+  function computeWorldBudgetBundle(g, start, nights = S.nights, pax = S.pax) {
+    const cost = worldCostOf(g, start, nights, pax);
+    const { n, p } = cost;
 
     // 1:1 instant comparison against Jeju (domestic) and Danang/Osaka (popular overseas)
     const jejuB = getDomValueBundle('제주', n, p, start);
@@ -24548,12 +24721,7 @@
     const refB = getCityValueBundle(refCode, String(start || S.month).slice(0, 7), n, p, start);
     const refAllIn = (refB && refB.hasFlight) ? quoteTrip({ tp: 'ovs', id: refCode, date: start, nights: n, pax: p }).truePerPax : 0;
 
-    return {
-      intel, isDom, n, days, p, rooms, flyNights, nightsIn,
-      liveF, flightPerPax, flightSrc, hasLiveFlight,
-      stayPerNight, stayPerPax, taxPerPax, foodPerPax, transitPerPax, allInPerPax, extraPerPax: rcp.extraPerPax,
-      jejuAllIn, refName: CLIMATE[refCode]?.name || '', refAllIn,
-    };
+    return { ...cost, jejuAllIn, refName: CLIMATE[refCode]?.name || '', refAllIn };
   }
 
   // Zero-credit Wikipedia Hero Photo Cache (30 days)

@@ -122,6 +122,9 @@ def build():
     if kr_towns_path.exists():
         world_catalog = world_catalog + json.loads(kr_towns_path.read_text(encoding="utf-8"))
     seed["world_catalog"] = world_catalog
+    # 홈 추천 목록 자료(scripts/build_rec_meta.py)
+    rec_path = DATA_DIR / "rec_meta.json"
+    seed["rec_meta"] = json.loads(rec_path.read_text(encoding="utf-8"))["p"] if rec_path.exists() else {}
     seed["serpapi_snapshot"] = serp_snap
     seed["yeogi_live"] = yeogi_live
 
