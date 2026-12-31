@@ -29,6 +29,7 @@ Strict safety guards:
 import argparse
 import calendar
 import json
+import os
 import sys
 import time
 import urllib.error
@@ -242,7 +243,7 @@ def http_get(path: str, params=None, timeout: int = 40):
     url = f"{WORKER_BASE}{path}"
     if params:
         url += "?" + urllib.parse.urlencode(params)
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "X-TG-Key": os.environ.get("TG_BATCH_KEY", "")})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             data = json.loads(resp.read().decode("utf-8"))

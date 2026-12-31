@@ -4,7 +4,16 @@ compatibility_date = "2026-12-01"
 keep_vars = true
 preview_urls = false
 
-# Real-time Crew Room & Sniper Watchlist KV sync
+# 여행 방 (방 하나 = 객체 하나)
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "CrewRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["CrewRoom"]
+
+# 땡처리 알림 조건 + 예전 방(처음 열 때 ROOMS로 옮김)
 [[kv_namespaces]]
 binding = "CREW_ROOMS"
 id = "e0a98c222fd3459c9d98a6fbfa3ee73e"

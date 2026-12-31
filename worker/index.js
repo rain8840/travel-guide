@@ -6,6 +6,9 @@
  *  - Strict input validation & privacy scrubbing (no emails / no reviewer names)
  *  - Tiered shared edge caching (saves SerpApi 250/mo free quota across devices)
  *
+ * 한도를 쓰는 조회(flights·hotels·hotel-detail·explore·places·events·reviews)는 X-TG-Key 열쇠가 있는 자동 수집만 부를 수 있다 (비밀값 BATCH_KEY)
+ * 여행 방은 Durable Object(env.ROOMS)에 방 하나씩 따로 저장한다
+ *
  * Endpoints:
  *  - GET /health        (0 credits) Status, hasKey, cacheTtlSec, active endpoints
  *  - GET /account       (0 credits) Monthly limit, used, left, nextReset
@@ -31,7 +34,8 @@ const YEOGI_TTL_SEC = 900;         // 15 min — Yeogi direct detail page (0 Ser
 const SERP_BASE = 'https://serpapi.com/search.json';
 const ENDPOINTS = ['flights', 'hotels', 'hotel-detail', 'explore', 'places', 'events', 'reviews'];
 const FREE_ENDPOINTS = ['xotelo', 'yeogi', 'room', 'watch', 'resolve-link', 'translate'];
-const ROOM_TTL_SEC = 30 * 24 * 3600; // 30 days auto-expiry for Trip HQ Rooms
+const ROOM_KEEP_MS = 180 * 86400000; // 마지막으로 쓴 날부터 6개월 뒤 방을 지운다
+const PAID = new Set(['/flights', '/hotels', '/hotel-detail', '/explore', '/places', '/events', '/reviews']); // 월 250회 한도를 쓰는 조회
 const WATCH_TTL_SEC = 60 * 24 * 3600; // 60 days for Sniper Watchlist
 const ROOM_MAX_BYTES = 180000;
 
@@ -362,9 +366,10 @@ function applyRoomAction(room, body) {
   } else if (act === 'chat') {
     const m = ensureMember(body.member);
     const text = cleanStr(body.text, 240);
-    if (m && text) {
+    const cid = /^ch_[a-z0-9]{6,12}_[a-z0-9]{3,8}$/.test(String(body.cid || '')) ? body.cid : ''; // 응답을 못 받아 다시 보낸 글은 한 번만
+    if (m && text && !(cid && room.chat.some((c) => c.id === cid))) {
       room.chat.push({
-        id: 'ch_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5),
+        id: cid || 'ch_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5),
         member: m,
         uid,
         text,
@@ -708,6 +713,144 @@ function applyRoomAction(room, body) {
   return room;
 }
 
+/* 방 읽는 사람에게 보여 줄 모습.
+   uid는 그 휴대폰만 아는 값이고 총무·작성자 확인에 쓴다 → 남의 uid는 방 안에서만 쓰는 가명(pids)으로 바꿔 내보낸다 */
+function namePids(room) {
+  room.pids = (room.pids && typeof room.pids === 'object') ? room.pids : {};
+  let added = false;
+  const need = [
+    ...Object.values(room.uids || {}),
+    ...(room.chat || []).map((c) => c.uid),
+    ...[...(room.expenses || []), ...(room.deposits || []), ...(room.vouchers || [])].map((x) => x.createdByUid),
+  ];
+  for (const u of need) {
+    if (u && !Object.hasOwn(room.pids, u)) { room.pids[u] = `p${makeRoomId()}`; added = true; }
+  }
+  return added;
+}
+function roomView(room, uid) {
+  const { pids, ...rest } = room;
+  const show = (u) => (!u || u === uid ? (u || '') : (pids[u] || ''));
+  const byUid = (list) => (list || []).map((x) => ({ ...x, createdByUid: show(x.createdByUid) }));
+  // 비공개 예산 한도: 금액만 필요하다 → 누구 것인지 이어지지 않게 금액 순서로 번호만 붙인다
+  const caps = Object.entries(room.budgetCaps || {}).sort((a, b) => a[1] - b[1]);
+  return {
+    ...rest,
+    me: (uid && pids[uid]) || '',
+    uids: Object.fromEntries(Object.entries(room.uids || {}).map(([n, u]) => [n, show(u)])),
+    chat: (room.chat || []).map((c) => ({ ...c, uid: show(c.uid) })),
+    expenses: byUid(room.expenses),
+    deposits: byUid(room.deposits),
+    vouchers: byUid(room.vouchers),
+    budgetCaps: Object.fromEntries(caps.map(([k, v], i) => [uid && k === uid ? k : `x${i}`, v])),
+  };
+}
+function newRoom(id, body) {
+  const host = cleanStr(body?.host || '나', 16) || '나';
+  const hostUid = cleanUid(body?.uid || '');
+  const cands = sanitizeCandidates(body?.candidates);
+  const members = Array.isArray(body?.members) && body.members.length
+    ? [...new Set(body.members.map((m) => cleanStr(m, 16)).filter(Boolean))].slice(0, 12)
+    : [host];
+  if (!members.includes(host)) members.unshift(host);
+  const lockedId = cleanStr(body?.lockedId || '', 32);
+  const roles = sanitizeRoles(body?.roles).length ? sanitizeRoles(body?.roles) : defaultRolesFor(cands[0]);
+  const uids = {};
+  if (hostUid) uids[host] = hostUid;
+  const room = {
+    v: 2,
+    id,
+    title: cleanStr(body?.title || '우리 여행 본부', 48) || '우리 여행 본부',
+    host,
+    treasurer: host,
+    uids,
+    date: isIsoDate(body?.date) ? body.date : '',
+    nights: Math.min(14, Math.max(1, Math.round(Number(body?.nights) || 3))),
+    pax: Math.min(12, Math.max(1, Math.round(Number(body?.pax) || members.length || 2))),
+    members,
+    candidates: cands,
+    votes: (body?.votes && typeof body.votes === 'object') ? body.votes : {},
+    lockedId,
+    roles,
+    pace: (body?.pace && typeof body.pace === 'object') ? body.pace : {},
+    unavail: (body?.unavail && typeof body.unavail === 'object') ? body.unavail : {},
+    diet: (body?.diet && typeof body.diet === 'object') ? body.diet : {},
+    chat: [],
+    anonPing: null,
+    meetup: null,
+    flightTimer: null,
+    vouchers: sanitizeVouchers(body?.vouchers),
+    plan: sanitizePlan(body?.plan),
+    planPoll: sanitizePlanPoll(body?.planPoll),
+    foodRoulette: null,
+    splitRejoin: null,
+    shopList: [],
+    budgetCaps: {},
+    expenses: sanitizeExpenses(body?.expenses),
+    deposits: sanitizeDeposits(body?.deposits),
+    settledTransfers: {},
+    accounts: (body?.accounts && typeof body.accounts === 'object') ? body.accounts : {},
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  };
+  return room;
+}
+
+// 방 하나 = 객체 하나. 요청을 한 줄로 처리하므로 여럿이 같은 순간에 저장해도 서로 덮어쓰지 않는다
+export class CrewRoom {
+  constructor(state, env) {
+    this.state = state;
+    this.env = env;
+  }
+
+  async load(id) {
+    const room = await this.state.storage.get('room');
+    if (room) return room;
+    // 예전 저장소(KV)에 있던 방은 처음 열 때 한 번만 옮긴다. 옮기는 동안 다른 요청은 기다린다
+    return this.state.blockConcurrencyWhile(async () => {
+      const now = await this.state.storage.get('room');
+      if (now || !this.env.CREW_ROOMS) return now || null;
+      const raw = await this.env.CREW_ROOMS.get(`room:${id}`);
+      if (!raw) return null;
+      const old = JSON.parse(raw);
+      namePids(old);
+      await this.save(old);
+      return old;
+    });
+  }
+
+  async save(room) {
+    await this.state.storage.put('room', room);
+    const at = await this.state.storage.getAlarm();
+    if (!at || at < Date.now() + ROOM_KEEP_MS - 86400000) await this.state.storage.setAlarm(Date.now() + ROOM_KEEP_MS);
+  }
+
+  // 오래 아무도 쓰지 않은 방은 계좌번호까지 모두 지운다
+  async alarm() {
+    await this.state.storage.deleteAll();
+  }
+
+  async fetch(request) {
+    const { op, id, uid, body } = await request.json();
+    if (op === 'make') {
+      const room = newRoom(id, body);
+      namePids(room);
+      if (JSON.stringify(room).length > ROOM_MAX_BYTES) return Response.json({ ok: false, error: 'Payload too large' }, { status: 413 });
+      await this.save(room);
+      return Response.json({ ok: true, id, room: roomView(room, uid) });
+    }
+    const room = await this.load(id);
+    if (!room) return Response.json({ ok: false, error: 'Room not found' }, { status: 404 });
+    if (op === 'act') {
+      applyRoomAction(room, body || {});
+      namePids(room);
+      if (JSON.stringify(room).length > ROOM_MAX_BYTES) return Response.json({ ok: false, error: 'Room limit reached' }, { status: 413 });
+      await this.save(room);
+    }
+    return Response.json({ ok: true, room: roomView(room, uid) });
+  }
+}
+
 function isAllowedOrigin(origin) {
   if (!origin) return true;
   if (origin === 'https://rain8840.github.io') return true;
@@ -890,90 +1033,27 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, '') || '/';
 
-    // FREE Real-Time Crew Room Sync (Cloudflare KV: env.CREW_ROOMS)
+    // 여행 방: 방 하나가 Durable Object 하나 (env.ROOMS)
     if (path === '/room' || path.startsWith('/room/')) {
-      const kv = env && env.CREW_ROOMS;
-      if (!kv) {
-        return jsonResp({ ok: false, error: 'kv_unconfigured', message: 'CREW_ROOMS KV binding not set' }, 503, origin, { 'Cache-Control': 'no-store' });
+      if (!env || !env.ROOMS) {
+        return jsonResp({ ok: false, error: 'rooms_unconfigured', message: 'ROOMS binding not set' }, 503, origin, { 'Cache-Control': 'no-store' });
       }
       const parts = path.split('/').filter(Boolean); // ['room'] or ['room', id] or ['room', id, 'action']
-      if (request.method === 'POST' && parts.length === 1) {
-        let body;
+      const making = request.method === 'POST' && parts.length === 1;
+      const acting = request.method === 'POST' && parts.length === 3 && parts[2] === 'action';
+      if (!making && !acting && !(request.method === 'GET' && parts.length === 2)) {
+        return jsonResp({ ok: false, error: 'Method or path not allowed' }, 405, origin);
+      }
+      const id = making ? makeRoomId() : parts[1];
+      if (!isValidRoomId(id)) return jsonResp({ ok: false, error: 'Invalid room id' }, 400, origin);
+      let body = null;
+      if (making || acting) {
         try { body = await request.json(); } catch (_) { return jsonResp({ ok: false, error: 'Invalid JSON' }, 400, origin); }
-        const id = makeRoomId();
-        const host = cleanStr(body?.host || '나', 16) || '나';
-        const hostUid = cleanUid(body?.uid || '');
-        const cands = sanitizeCandidates(body?.candidates);
-        const members = Array.isArray(body?.members) && body.members.length
-          ? [...new Set(body.members.map((m) => cleanStr(m, 16)).filter(Boolean))].slice(0, 12)
-          : [host];
-        if (!members.includes(host)) members.unshift(host);
-        const lockedId = cleanStr(body?.lockedId || '', 32);
-        const roles = sanitizeRoles(body?.roles).length ? sanitizeRoles(body?.roles) : defaultRolesFor(cands[0]);
-        const uids = {};
-        if (hostUid) uids[host] = hostUid;
-        const room = {
-          v: 2,
-          id,
-          title: cleanStr(body?.title || '우리 여행 본부', 48) || '우리 여행 본부',
-          host,
-          treasurer: host,
-          uids,
-          date: isIsoDate(body?.date) ? body.date : '',
-          nights: Math.min(14, Math.max(1, Math.round(Number(body?.nights) || 3))),
-          pax: Math.min(12, Math.max(1, Math.round(Number(body?.pax) || members.length || 2))),
-          members,
-          candidates: cands,
-          votes: (body?.votes && typeof body.votes === 'object') ? body.votes : {},
-          lockedId,
-          roles,
-          pace: (body?.pace && typeof body.pace === 'object') ? body.pace : {},
-          unavail: (body?.unavail && typeof body.unavail === 'object') ? body.unavail : {},
-          diet: (body?.diet && typeof body.diet === 'object') ? body.diet : {},
-          chat: [],
-          anonPing: null,
-          meetup: null,
-          flightTimer: null,
-          vouchers: sanitizeVouchers(body?.vouchers),
-          plan: sanitizePlan(body?.plan),
-          planPoll: sanitizePlanPoll(body?.planPoll),
-          foodRoulette: null,
-          splitRejoin: null,
-          shopList: [],
-          budgetCaps: {},
-          expenses: sanitizeExpenses(body?.expenses),
-          deposits: sanitizeDeposits(body?.deposits),
-          settledTransfers: {},
-          accounts: (body?.accounts && typeof body.accounts === 'object') ? body.accounts : {},
-          createdAt: Date.now(),
-          updatedAt: Date.now(),
-        };
-        const raw = JSON.stringify(room);
-        if (raw.length > ROOM_MAX_BYTES) return jsonResp({ ok: false, error: 'Payload too large' }, 413, origin);
-        await kv.put(`room:${id}`, raw, { expirationTtl: ROOM_TTL_SEC });
-        return jsonResp({ ok: true, id, room }, 200, origin, { 'Cache-Control': 'no-store' });
       }
-      if (parts.length === 2 && request.method === 'GET') {
-        const id = parts[1];
-        if (!isValidRoomId(id)) return jsonResp({ ok: false, error: 'Invalid room id' }, 400, origin);
-        const raw = await kv.get(`room:${id}`);
-        if (!raw) return jsonResp({ ok: false, error: 'Room not found' }, 404, origin, { 'Cache-Control': 'no-store' });
-        return jsonResp({ ok: true, room: JSON.parse(raw) }, 200, origin, { 'Cache-Control': 'no-store' });
-      }
-      if (parts.length === 3 && parts[2] === 'action' && request.method === 'POST') {
-        const id = parts[1];
-        if (!isValidRoomId(id)) return jsonResp({ ok: false, error: 'Invalid room id' }, 400, origin);
-        let body;
-        try { body = await request.json(); } catch (_) { return jsonResp({ ok: false, error: 'Invalid JSON' }, 400, origin); }
-        const raw = await kv.get(`room:${id}`);
-        if (!raw) return jsonResp({ ok: false, error: 'Room not found' }, 404, origin, { 'Cache-Control': 'no-store' });
-        const room = applyRoomAction(JSON.parse(raw), body || {});
-        const nextRaw = JSON.stringify(room);
-        if (nextRaw.length > ROOM_MAX_BYTES) return jsonResp({ ok: false, error: 'Room limit reached' }, 413, origin);
-        await kv.put(`room:${id}`, nextRaw, { expirationTtl: ROOM_TTL_SEC });
-        return jsonResp({ ok: true, room }, 200, origin, { 'Cache-Control': 'no-store' });
-      }
-      return jsonResp({ ok: false, error: 'Method or path not allowed' }, 405, origin);
+      const op = making ? 'make' : (acting ? 'act' : 'read');
+      const uid = cleanUid(op === 'read' ? url.searchParams.get('u') : body?.uid);
+      const res = await env.ROOMS.get(env.ROOMS.idFromName(id)).fetch('https://room/', { method: 'POST', body: JSON.stringify({ op, id, uid, body }) });
+      return jsonResp(await res.json(), res.status, origin, { 'Cache-Control': 'no-store' });
     }
 
     // FREE Link Place Resolver (0 SerpApi credits): extracts public title & map coordinates from Google Maps / YouTube / blogs
@@ -1189,9 +1269,9 @@ export default {
       return jsonResp({
         ok: true,
         service: 'travel-guide-live-proxy',
-        version: '5.6',
+        version: '6.0',
         hasKey: Boolean(env && env.SERPAPI_KEY),
-        hasCrewKv: Boolean(env && env.CREW_ROOMS),
+        hasCrewKv: Boolean(env && env.ROOMS),
         cacheTtlSec: CACHE_TTL_SEC,
         endpoints: ENDPOINTS,
         freeEndpoints: FREE_ENDPOINTS,
@@ -1346,6 +1426,10 @@ export default {
 
     if (!env || !env.SERPAPI_KEY) {
       return jsonResp({ ok: false, error: 'SERPAPI_KEY secret is not configured on this Worker.' }, 503, origin);
+    }
+    // 앱은 매일 아침 모아 둔 자료만 쓴다 → 한도를 쓰는 조회는 열쇠를 가진 자동 수집만 할 수 있다
+    if (PAID.has(path) && (!env.BATCH_KEY || request.headers.get('X-TG-Key') !== env.BATCH_KEY)) {
+      return jsonResp({ ok: false, error: 'batch_only' }, 403, origin, { 'Cache-Control': 'no-store' });
     }
 
     if (path === '/account') {

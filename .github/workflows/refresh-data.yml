@@ -25,6 +25,8 @@ jobs:
         with:
           python-version: "3.12"
       - name: Fetch live multi-OTA hotel rates, FX 30d & public holidays
+        env:
+          TG_BATCH_KEY: ${{ secrets.TG_BATCH_KEY }}
         run: |
           python scripts/fetch_global_hotels.py
           python scripts/fetch_domestic_hotels.py
