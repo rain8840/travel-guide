@@ -1,4 +1,4 @@
-const CACHE_NAME = 'travel-guide-v79';
+const CACHE_NAME = 'travel-guide-v80';
 const DATA_CACHE = 'travel-guide-data-2'; // 도시 자료: 앱만 바뀔 때는 지우지 않는다. 자료를 크게 고치면 숫자를 올린다
 const DOC = './index.html'; // 어느 주소로 열어도 같은 앱 → 한 벌만 저장한다
 const SLOW_MS = 4000;

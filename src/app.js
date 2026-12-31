@@ -6437,7 +6437,7 @@
           iconSize: [24, 24],
           iconAnchor: [12, 12],
         });
-        const pop = `<strong>${order}. ${esc(it.name)}</strong>${it.time ? `<br><span style="color:#64748b;font-size:11px;">${esc(it.time)}</span>` : ''}${it.bookRef ? `<br><span style="color:#0f766e;font-size:11px;">🔖 ${esc(it.bookRef)}</span>` : ''}`;
+        const pop = `<strong>${order}. ${esc(koStay(it.name))}</strong>${it.time ? `<br><span style="color:#64748b;font-size:11px;">${esc(it.time)}</span>` : ''}${it.bookRef ? `<br><span style="color:#0f766e;font-size:11px;">🔖 ${esc(it.bookRef)}</span>` : ''}`;
         L.marker([pt.lat, pt.lng], { icon }).bindPopup(pop).addTo(layer);
       });
       if (pts.length >= 2) {
@@ -14292,7 +14292,7 @@
       </div>
       <div class="card" style="display:flex;flex-direction:column;gap:8px;font-size:12px;line-height:1.5;color:var(--ink-2);">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v16.1</span></div>
+          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v16.2</span></div>
           <div style="display:flex;gap:5px;">
             <button class="mini-btn" id="btnThemeToggle" type="button">${S.themeMode === 'dark' ? '☀️ 밝게' : '🌙 어둡게'}</button>
             <button class="mini-btn" id="btnForceReload" type="button">🔄 최신 버전</button>
@@ -20766,7 +20766,7 @@
           <div class="time">${esc(it.time || '--:--')}</div>
           <div class="body">
             <div class="tag">${catLbl[it.cat] || '일정'}${it.cost > 0 ? ` · ${bd.pax > 1 ? `1인 ${fmtWon(ppH(it.cost))} (총 ${fmtWon(it.cost)})` : fmtWon(it.cost)}` : ''}</div>
-            <div class="nm">${esc(it.name)}</div>
+            <div class="nm">${esc(koStay(it.name))}</div>
             ${it.note ? `<div class="nt">${esc(it.note)}</div>` : ''}
             ${it.mapUrl ? `<a class="lnk" href="${esc(it.mapUrl)}" target="_blank">지도 / 예약 열기 ↗</a>` : ''}
           </div>
@@ -20794,7 +20794,7 @@
         `DTSTAMP:${utc(Date.now())}`,
         `DTSTART:${start}`,
         `DTEND:${end}`,
-        `SUMMARY:${escIcs(it.name)}`,
+        `SUMMARY:${escIcs(koStay(it.name))}`,
         `DESCRIPTION:${escIcs((it.note || '') + (it.mapUrl ? '\n' + it.mapUrl : ''))}`,
         ...(it.cat === 'flight' ? ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${escIcs(it.name)}`, 'TRIGGER:-PT3H', 'END:VALARM'] : []),
         'END:VEVENT'
@@ -22656,11 +22656,27 @@
     let n = 0;
     const pools = {};
     const pool = (k) => pools[k] || (pools[k] = extPool(id, k));
+    // 전에 저장한 일정에는 원래 이름으로 적혀 있다 → 같은 곳을 찾아 한글 이름으로 바꾼다
+    const find = (k, nm) => pool(k).find((x) => x.name === nm) || pool(k).find((x) => x.en === nm);
+    (Array.isArray(plan.meta.stays) ? plan.meta.stays : []).forEach((s) => {
+      const p = s && s.name && find('st', s.name);
+      if (!p || p.name === s.name) return;
+      plan.items.forEach((it) => { if (it.cat === 'stay') it.name = String(it.name).split(s.name).join(p.name); });
+      if (plan.meta.stayName === s.name) plan.meta.stayName = p.name;
+      s.en = s.name;
+      s.name = p.name;
+      n++;
+    });
     plan.items.forEach((it) => {
-      if (it.lat != null || it.cat === 'flight') return;
+      if (it.cat === 'flight') return;
       const nm = String(it.name || '').replace(/^\[[^\]]*\]\s*/, '').trim();
-      const p = it.cat === 'stay' ? pool('st').find((x) => nm.includes(x.name)) : pool(it.cat === 'food' ? 'fd' : 'sp').find((x) => x.name === nm);
+      const p = it.cat === 'stay' ? pool('st').find((x) => nm.includes(x.name)) : find(it.cat === 'food' ? 'fd' : 'sp', nm);
       if (!p) return;
+      if (it.cat !== 'stay' && p.name !== nm) {
+        it.name = String(it.name).split(nm).join(p.name);
+        n++;
+      }
+      if (it.lat != null) return;
       setItemPlace(it, p);
       if (it.cat === 'act' && FULL_DAY_RE.test(nm)) it.full = 1;
       n++;

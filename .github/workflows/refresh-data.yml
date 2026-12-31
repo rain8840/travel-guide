@@ -33,7 +33,7 @@ jobs:
           python scripts/fetch_yeogi_hotels.py
           python scripts/fetch_travel_extras.py
           python scripts/fetch_serpapi_auto.py
-          python scripts/ko_names.py
+          python scripts/ko_names.py || echo "names step skipped"
       - name: Rebuild static PWA bundle
         run: python build.py && cp dist/index.html dist/travel-guide.html
       - name: Commit updated data if changed
