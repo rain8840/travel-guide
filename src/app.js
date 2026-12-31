@@ -74,6 +74,19 @@
   const DOM_SPOTS_META = D.dom_spots_meta || {};
   const DOM_LIVE = D.dom_hotels_live || { meta: {}, by_key: {}, extra_value: {} };
   const JEJU_RENTAL = D.jeju_rental || {};
+  // 매일 바뀌는 호텔 목록은 이름이 영어로 온다 → 화면에만 한글로 보여 준다 (검색·예약 주소와 요금 대조는 원래 이름 그대로)
+  const STAY_KO = D.stay_ko || {};
+  let _stayKoRe = null;
+  function koStay(name) {
+    const t = String(name || '');
+    if (STAY_KO[t]) return STAY_KO[t];
+    if (!/[A-Za-z]{3}/.test(t)) return t;
+    if (!_stayKoRe) {
+      const all = Object.keys(STAY_KO).sort((a, b) => b.length - a.length).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+      _stayKoRe = new RegExp(`(^|[^A-Za-z])(${all.join('|') || '(?!)'})(?![A-Za-z])`, 'g');
+    }
+    return t.replace(_stayKoRe, (m, pre, nm) => pre + STAY_KO[nm]);
+  }
   const EXTRAS = D.travel_extras || { meta: {}, fx_30d: {}, holidays: {} };
   const SERP_SNAP = (D.serpapi_snapshot && typeof D.serpapi_snapshot === 'object')
     ? D.serpapi_snapshot
@@ -2806,7 +2819,7 @@
             <div class="lp-plc-card">
               ${safeHttpUrl(p.thumb) ? `<img class="lp-plc-img" src="${esc(p.thumb)}" alt="" loading="lazy" onerror="this.style.display='none'">` : ''}
               <div style="flex:1;min-width:0;">
-                <div style="font-size:12.2px;font-weight:800;line-height:1.25;">${esc(p.title)}</div>
+                <div style="font-size:12.2px;font-weight:800;line-height:1.25;">${esc(koStay(p.title))}</div>
                 <div style="font-size:10px;color:var(--muted);margin-top:2px;display:flex;gap:5px;flex-wrap:wrap;">
                   ${p.rating ? `<span style="color:#f59e0b;font-weight:800;">★ ${p.rating.toFixed(1)} (${Number(p.reviews || 0).toLocaleString()})</span>` : ''}
                   ${p.type ? `<span>${esc(p.type)}</span>` : ''}
@@ -3352,7 +3365,7 @@
           const cn = CLIMATE[bestCode]?.name || bestCode;
           const usdKrw = FX.rates.KRW || 1340.71;
           const nearSt = (OVS_HOTELS[bestCode] || []).slice(0, 8).map((x) => ({
-            n: x.name, t: x.tier === 'luxury' ? 'L' : (x.tier === 'value' ? 'V' : 'M'),
+            n: koStay(x.name), en: x.name, t: x.tier === 'luxury' ? 'L' : (x.tier === 'value' ? 'V' : 'M'),
             d: `${cn} 인근 · ${x.type || '호텔'}${x.rating ? ` ★${x.rating}` : ''}`,
             p: x.min_usd ? `참고 1박 ${fmtMan(Math.round((x.min_usd * usdKrw) / 100) * 100)}` : '',
           }));
@@ -3565,7 +3578,7 @@
     const tripSpots = spots.filter((x) => !x.o && !offSeason(x, start) && farKm(x) > WORLD_FAR_KM && farKm(x) <= WORLD_TRIP_KM);
     const rankOf = (x) => spots.indexOf(x);
     const pickOpt = { text: (x) => x.n, coord: xy, part: partOf, segs: (x) => placeSegs(x.n, g.name), rank: rankOf };
-    const anyFood = makeCoursePicker(foods, { text: (x) => x.n, coord: xy, skip: (x) => foods.length > 3 && (SNACK_RE.test(foodText(x)) || BAR_NAME_RE.test(x.en || x.n)) });
+    const anyFood = makeCoursePicker(foods, { text: (x) => x.n, coord: xy, skip: (x) => foods.length > 3 && (SNACK_RE.test(`${x.en || x.n} ${kindOf(x)}`) || BAR_NAME_RE.test(x.en || x.n)) });
     // 같은 가게의 다른 지점은 한 번만
     const shops = [];
     const wordsOf = new Map(foods.map((x) => [x, shopWords({ name: x.n }, g.name)]));
@@ -6501,7 +6514,7 @@
     } else {
       lines.push('(아직 등록된 세부 일정이 없습니다)');
     }
-    return lines.join('\n');
+    return koStay(lines.join('\n'));
   }
 
   function openShareModal() {
@@ -6788,13 +6801,13 @@
         }
         if (wantG('stay') && tokens.length) {
           for (const h of (OVS_HOTELS[code] || [])) {
-            const blob = `${c.name} ${c.country} ${h.name || ''} ${h.type || ''}`.toLowerCase();
+            const blob = `${c.name} ${c.country} ${h.name || ''} ${koStay(h.name)} ${h.type || ''}`.toLowerCase();
             if (matchesSearchTokens(blob, tokens)) {
               const pn = h.min_usd ? Math.round((h.min_usd * usdKrw) / 100) * 100 : 0;
               byK.stay.items.push({
                 _reg: c.name,
                 badge: pn ? `약 ${fmtMan(pn)}` : c.name,
-                label: `🏨 ${h.name}`,
+                label: `🏨 ${koStay(h.name)}`,
                 sub: `${c.name} · ${h.type || '호텔'}${h.rating ? ` · ★${h.rating}` : ''}`,
                 action: () => { closeModal(); openDetail('ovs', code, 'stay'); },
               });
@@ -6848,8 +6861,8 @@
             }
           }
           for (const st of getDomesticThemedExtras(dk).all) {
-            if (matchesSearchTokens(`${dk} ${st.name} ${st.loc || ''} ${st.type || ''}`.toLowerCase(), tokens)) {
-              byK.stay.items.push({ _reg: dk, badge: st.price ? `약 ${fmtMan(st.price)}` : dk, label: `🏨 ${st.name}`, sub: `${dk} · ${st.loc || st.type || '숙소'}`, action: () => { closeModal(); openDetail('dom', dk, 'stay'); } });
+            if (matchesSearchTokens(`${dk} ${st.name} ${koStay(st.name)} ${st.loc || ''} ${st.type || ''}`.toLowerCase(), tokens)) {
+              byK.stay.items.push({ _reg: dk, badge: st.price ? `약 ${fmtMan(st.price)}` : dk, label: `🏨 ${koStay(st.name)}`, sub: `${dk} · ${st.loc || st.type || '숙소'}`, action: () => { closeModal(); openDetail('dom', dk, 'stay'); } });
             }
           }
         }
@@ -6925,10 +6938,10 @@
       // 4. World food compact index (1,925 restaurants across 250 cities)
       if (wantG('food') && Array.isArray(_worldFoodIdx) && _worldFoodIdx.length && (tokens.length || srState.fc !== 'all' || srState.fp !== 'all')) {
         for (const row of _worldFoodIdx) {
-          const [cid, name, alt, tChar, desc] = row;
+          const [cid, name, alt, tChar, desc, en] = row;
           const w = WORLD_BY_ID.get(cid);
           if (!w) continue;
-          const blob = `${w.name} ${w.en || ''} ${w.ctry || ''} ${name} ${alt} ${desc}`.toLowerCase();
+          const blob = `${w.name} ${w.en || ''} ${w.ctry || ''} ${name} ${alt} ${desc} ${en || ''}`.toLowerCase();
           if (!tokens.length || matchesSearchTokens(blob, tokens)) {
             const cuisine = inferFoodCuisine({ n: name, a: alt, d: desc });
             const tier = tChar === 'L' ? 3 : (tChar === 'V' ? 1 : 2);
@@ -9699,7 +9712,7 @@
      서버에 남은 것이 확인될 때까지 보관했다가 빠져 있으면 다시 보낸다 */
   const KEEP_SURE_MS = 600000; // 지역마다 사본이 달라 한참 뒤에 덮이기도 한다 → 10분 동안 지켜본다 (내가 적은 돈 기록은 방이 있는 동안 계속)
   const FLIP_SURE_MS = 90000; // 켜고 끄는 것은 다른 사람이 되돌린 것과 빠진 것을 구별할 수 없다 → 옛 사본이 남는 동안만 지킨다
-  const POST_GAP_MS = 1050; // 서버 저장소는 같은 방에 1초 1번만 쓸 수 있다
+  const POST_GAP_MS = 120; // 연달아 누른 것을 순서대로 보낸다
   const expSig = (x) => [Math.round((Number(x.amount) || 0) * 100), x.curr || 'KRW', nowName(x.payer || ''), String(x.title || '').slice(0, 20), x.splitType || 'equal', (x.participants || []).length].join('|');
   const planSig = (p) => ((p && p.items) || []).slice(0, 90).map((x) => `${x.day}|${x.time || ''}|${String(x.name || '').replace(/[<>\s]/g, '').slice(0, 20)}`).sort().join('/');
   const bareText = (t) => String(t || '').replace(/[<>\s]/g, '').slice(0, 80);
@@ -10037,7 +10050,7 @@
         stashOwnSplit(data.room);
         adoptCrewRoom(data.room);
         flushCrewKeep(true);
-        // 방은 30일 동안 아무도 쓰지 않으면 지워진다 → 오래 조용했으면 기간을 늘린다
+        // 방은 6개월 동안 아무도 쓰지 않으면 지워진다 → 오래 조용했으면 기간을 늘린다
         if (hasCrewName() && (S.crewRoom.members || []).includes(S.crewMe) && Date.now() - (data.room.updatedAt || 0) > 7 * 86400000) crewDispatch({ action: 'join', member: S.crewMe }, { silent: true });
         // If room has synced plan and user has no active plan, load it automatically!
         if (S.crewRoom.plan && Array.isArray(S.crewRoom.plan.items) && S.crewRoom.plan.items.length && (!S.plan || !S.plan.items || !S.plan.items.length)) {
@@ -12158,7 +12171,7 @@
       const isNight = catF === 'night';
       return `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
-          <span class="badge ${anchor.isGps ? 'good' : 'brand'}" style="font-size:11px;">${anchor.isGps ? '🛰️ 내 현재 위치' : `🏨 ${esc(anchor.label)}`}</span>
+          <span class="badge ${anchor.isGps ? 'good' : 'brand'}" style="font-size:11px;">${anchor.isGps ? '🛰️ 내 현재 위치' : `🏨 ${esc(koStay(anchor.label))}`}</span>
           <div style="display:flex;gap:4px;">
             ${anchor.isGps ? `<button class="mini-btn" id="btnRadarStay" type="button">🏨 선정 숙소 기준</button>` : `<button class="mini-btn" id="btnRadarGps" type="button">🛰️ 내 위치</button>`}
             ${S.crewRoom ? `<button class="mini-btn" id="btnRadarShareChat" type="button">📍 톡방 공유</button>` : ''}
@@ -13222,7 +13235,7 @@
           <div class="stay-leg">
             <span class="badge ${idx === 0 ? 'brand' : 'good'}" style="font-size:10px;">${st.startDay === st.endDay ? `${st.startDay}박차` : `${st.startDay}~${st.endDay}박`}</span>
             <div style="min-width:0;">
-              <div class="stay-leg-nm">${esc(st.name)}</div>
+              <div class="stay-leg-nm">${esc(koStay(st.name))}</div>
               <div class="stay-leg-sub">${esc(st.zone)} · ${st.perNight > 0 ? `객실 ${fmtWon(st.perNight)}/박` : '요금 미수집'}${st.zoneMatched === false ? ' · <span style="color:#f59e0b;font-weight:700;">지도서 위치 확인</span>' : ''}</div>
             </div>
             <div style="text-align:right;white-space:nowrap;">
@@ -13248,7 +13261,7 @@
     const budgetBoxHtml = (S.plan.items.length || (meta && meta.stays && meta.stays.length)) ? `
       <button type="button" class="plan-budget-mini" id="btnTogglePlanBudget" aria-expanded="${S.planBudgetOpen ? 'true' : 'false'}">
         <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-          💰 <strong>1인 ${bd.perPax > 0 ? fmtWon(bd.perPax) : '0원'}</strong>${stayBriefNm && !(bd.stay > 0) ? ' <small>(숙소비 별도)</small>' : ''}${stayBriefNm ? ` · 🏨 ${esc(stayBriefNm)}` : ''}
+          💰 <strong>1인 ${bd.perPax > 0 ? fmtWon(bd.perPax) : '0원'}</strong>${stayBriefNm && !(bd.stay > 0) ? ' <small>(숙소비 별도)</small>' : ''}${stayBriefNm ? ` · 🏨 ${esc(koStay(stayBriefNm))}` : ''}
         </span>
         <span style="font-size:10.5px;color:var(--brand);font-weight:800;white-space:nowrap;flex:none;">숙소·영수증 ${S.planBudgetOpen ? '▲' : '▼'}</span>
       </button>
@@ -13381,11 +13394,12 @@
             const curNm = cleanPlace(it.name);
             const showHop = prevIt && prevNm && curNm && prevNm !== curNm && !/출발 →|→ 시내/.test(String(prevIt.name)) && !/자유 식사|현지에서 식사/.test(String(it.name));
             const hopMode = isJeju ? 'driving' : 'transit';
-            const hopUrl = showHop ? linkDirections(prevNm + cityHint, curNm + cityHint, hopMode, isDomPlan) : '';
+            const hopNm = (x, nm) => ((!isDomPlan && String(x.loc || '').replace(/\s*\([^)]*\)$/, '')) || nm) + cityHint; // 해외는 현지 이름이라야 지도에서 찾는다
+            const hopUrl = showHop ? linkDirections(hopNm(prevIt, prevNm), hopNm(it, curNm), hopMode, isDomPlan) : '';
             const hopP1 = showHop ? planPoint(prevIt, meta, geoCache) : null;
             const hopP2 = hopP1 ? planPoint(it, meta, geoCache) : null;
             const hopKm = hopP2 ? haversineKm(hopP1, hopP2) : null;
-            const hopSum = showHop ? getHopSummary(isDomPlan, meta && meta.id, prevNm, curNm, hopKm) : null;
+            const hopSum = showHop ? getHopSummary(isDomPlan, meta && meta.id, koStay(prevNm), koStay(curNm), hopKm) : null;
             const tr = it.transit || null;
             const trUrl = tr ? linkDirections(tr.from || prevNm + cityHint, tr.to || curNm + cityHint, tr.drive ? 'driving' : hopMode, isDomPlan) : '';
             const trCc = isDomPlan ? '' : planCountry(meta);
@@ -13431,7 +13445,7 @@
                     ${it._rainSwap ? `<span class="badge brand" style="font-size:9.8px;">☔ 실내 대체</span>` : ''}
                     ${it.cost > 0 ? `<span class="badge good">${pax > 1 ? `1인 ${fmtWon(pp(it.cost))} (총 ${fmtWon(it.cost)})` : fmtWon(it.cost)}</span>` : ''}
                   </div>
-                  <div class="tl-title" style="font-size:15px;font-weight:800;line-height:1.25;">${esc(it.name)}</div>
+                  <div class="tl-title" style="font-size:15px;font-weight:800;line-height:1.25;">${esc(koStay(it.name))}</div>
                   ${foodMetaHtml}
                   ${it.note ? `<div style="font-size:12px;color:var(--muted);margin-top:3px;line-height:1.4;">${esc(it.note)}</div>` : ''}
                   ${traps.length ? `
@@ -14278,7 +14292,7 @@
       </div>
       <div class="card" style="display:flex;flex-direction:column;gap:8px;font-size:12px;line-height:1.5;color:var(--ink-2);">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v16.0</span></div>
+          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v16.1</span></div>
           <div style="display:flex;gap:5px;">
             <button class="mini-btn" id="btnThemeToggle" type="button">${S.themeMode === 'dark' ? '☀️ 밝게' : '🌙 어둡게'}</button>
             <button class="mini-btn" id="btnForceReload" type="button">🔄 최신 버전</button>
@@ -14695,7 +14709,7 @@
                     <span class="badge ${kind === 'luxury' ? 'gold' : (kind === 'value' ? 'good' : 'brand')}" style="font-size:9.3px;">${tierBadge(kind)}</span>
                     ${h.rating ? `<span style="font-size:10px;color:#f59e0b;font-weight:800;">★ ${h.rating}</span>` : ''}
                   </div>
-                  <div class="sum-card-title" style="font-size:13px;font-weight:900;line-height:1.28;"><a href="${esc(taU || bkU)}" target="_blank" rel="noopener noreferrer">${esc(h.name)}</a></div>
+                  <div class="sum-card-title" style="font-size:13px;font-weight:900;line-height:1.28;"><a href="${esc(taU || bkU)}" target="_blank" rel="noopener noreferrer">${esc(koStay(h.name))}</a></div>
                 </div>
                 <a class="place-price ${px.cls}" href="${esc(taU || bkU)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;text-align:right;">${px.html}</a>
               </div>
@@ -14852,7 +14866,7 @@
                     <span class="badge ${it.kind === 'luxury' ? 'gold' : (it.kind === 'value' ? 'good' : 'coral')}" style="font-size:9.3px;">${tierBadge(it.kind)}</span>
                     ${gradeBadgeHtml(ys.rec?.grade)}
                   </div>
-                  <div class="sum-card-title" style="font-size:13px;font-weight:900;line-height:1.25;"><a href="${esc(yb.url)}" target="_blank" rel="noopener noreferrer">${esc(it.raw.name)}</a></div>
+                  <div class="sum-card-title" style="font-size:13px;font-weight:900;line-height:1.25;"><a href="${esc(yb.url)}" target="_blank" rel="noopener noreferrer">${esc(koStay(it.raw.name))}</a></div>
                   <div style="font-size:10.3px;color:var(--muted);margin-top:1px;">📍 ${esc(it.area)}</div>
                 </div>
                 <a class="place-price ${px.cls}" href="${esc(yb.url)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;text-align:right;">${px.html}</a>
@@ -15318,7 +15332,7 @@
             <div style="flex:1;min-width:0;">
               <div class="place-top">
                 <div style="min-width:0;">
-                  <div class="place-name">${badgeHtml}<a href="${esc(taU || bkU)}" target="_blank" rel="noopener noreferrer">${esc(h.name)}</a></div>
+                  <div class="place-name">${badgeHtml}<a href="${esc(taU || bkU)}" target="_blank" rel="noopener noreferrer">${esc(koStay(h.name))}</a></div>
                   <div class="meta-row" style="margin-top:4px;">
                     <span class="badge gold">★ ${Number(h.rating).toFixed(1)}</span>
                     <span class="badge">후기 ${Number(h.reviews).toLocaleString()}</span>
@@ -15697,7 +15711,7 @@
               <div class="place-top">
                 <div style="min-width:0;">
                   <div class="place-name">
-                    <span class="badge ${isLux ? 'gold' : 'brand'}" style="margin-right:5px;">${isLux ? '💎 고오오급' : '✨ 이색 숙소'}</span><a href="${esc(yb.url)}" target="_blank" rel="noopener noreferrer">${esc(st.name)}</a>
+                    <span class="badge ${isLux ? 'gold' : 'brand'}" style="margin-right:5px;">${isLux ? '💎 고오오급' : '✨ 이색 숙소'}</span><a href="${esc(yb.url)}" target="_blank" rel="noopener noreferrer">${esc(koStay(st.name))}</a>
                   </div>
                   <div class="place-loc">📍 ${esc(st.area || key)}</div>
                   <div class="meta-row" style="margin-top:4px;">
@@ -15799,7 +15813,7 @@
                   <div style="flex:1;min-width:0;">
                     <div class="place-top">
                       <div style="min-width:0;">
-                        <div class="place-name">${idx < 3 && S.staySort === 'value' ? `<span class="badge good" style="margin-right:5px;">💰 가성비 ${idx + 1}</span>` : ''}<a href="${esc(yb.url)}" target="_blank" rel="noopener noreferrer">${esc(st.name)}</a></div>
+                        <div class="place-name">${idx < 3 && S.staySort === 'value' ? `<span class="badge good" style="margin-right:5px;">💰 가성비 ${idx + 1}</span>` : ''}<a href="${esc(yb.url)}" target="_blank" rel="noopener noreferrer">${esc(koStay(st.name))}</a></div>
                         <div class="place-loc">📍 ${esc(st.loc || key)}</div>
                         <div class="meta-row" style="margin-top:4px;">
                           ${gradeBadgeHtml(ys.rec?.grade)}
@@ -16634,7 +16648,7 @@
     openModal(`♥ 찜 (${cnt})`, cnt ? `
       <div style="display:flex;flex-wrap:wrap;gap:8px;">
         ${S.savedCities.map((c) => `<button class="btn sm soft" type="button" data-open-saved="${c.type}:${esc(c.id)}">♥ ${esc(c.name)}</button>`).join('')}
-        ${S.savedPlaces.map((p) => `<a class="btn sm" href="${esc(p.url || '#')}" target="_blank" rel="noopener noreferrer">★ ${esc(p.name)} (${esc(p.city)})</a>`).join('')}
+        ${S.savedPlaces.map((p) => `<a class="btn sm" href="${esc(p.url || '#')}" target="_blank" rel="noopener noreferrer">★ ${esc(koStay(p.name))} (${esc(p.city)})</a>`).join('')}
       </div>
     ` : '<div style="font-size:13px;color:var(--muted);">아직 찜한 곳이 없습니다.</div>');
     $('#modalBody').querySelectorAll('[data-open-saved]').forEach((b) => {
@@ -18940,8 +18954,8 @@
       const perPaxEst = rcp.truePerPax;
       const grandEst = perPaxEst * pax;
       const stayTxt = dr.splitUsed
-        ? `🧳 <strong>2곳 이동:</strong> ${esc(dr.stays[0].name)}(${dr.stays[0].nights}박) → ${esc(dr.stays[1].name)}(${dr.stays[1].nights}박)`
-        : `🏨 <strong>1곳 연박:</strong> ${esc(dr.stays[0].name)}(${dr.nights}박)`;
+        ? `🧳 <strong>2곳 이동:</strong> ${esc(koStay(dr.stays[0].name))}(${dr.stays[0].nights}박) → ${esc(koStay(dr.stays[1].name))}(${dr.stays[1].nights}박)`
+        : `🏨 <strong>1곳 연박:</strong> ${esc(koStay(dr.stays[0].name))}(${dr.nights}박)`;
       const tierLbl = { none: '미포함', save: '절약', normal: '보통', rich: '여유' }[foodTier];
       const hasUnmatched = dr.stays.some((s) => s.zoneMatched === false);
       const rentalEstTag = dr.rentalInfo && dr.rentalInfo.isEst ? ' · 렌터카 일할추정' : '';
@@ -19955,7 +19969,7 @@
           return `
             <button type="button" data-pickstay="${i}" style="text-align:left;padding:10px 11px;border-radius:12px;border:1.5px solid ${isCur ? 'var(--brand)' : 'var(--line)'};background:${isCur ? 'var(--brand-soft)' : 'var(--surface)'};color:var(--ink);cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;">
               <div style="min-width:0;">
-                <div style="font-size:13px;font-weight:900;line-height:1.25;">${esc(c.name)}</div>
+                <div style="font-size:13px;font-weight:900;line-height:1.25;">${esc(koStay(c.name))}</div>
                 <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:3px;">
                   ${isCur ? '<span class="badge brand" style="font-size:9.5px;">현재</span>' : ''}
                   ${meta.splitUsed ? `<span class="badge ${c.matched ? 'good' : 'warn'}" style="font-size:9.5px;">${c.matched ? '✓ 권역 일치' : '타 권역'}</span>` : ''}
@@ -23088,7 +23102,7 @@
           ${arb.picks.map((p) => `
             <div class="arb-row">
               <div style="min-width:0;flex:1;">
-                <div class="arb-nm">${esc(p.raw.name)}</div>
+                <div class="arb-nm">${esc(koStay(p.raw.name))}</div>
                 <div class="arb-sub">★${p.rating} (${p.reviews}) · 중심 ${p.distKm.toFixed(1)}km (전철 +${p.extraOneWayMin}분) · <strong>${fmtWon(p.pn)}/박</strong></div>
               </div>
               <div style="text-align:right;flex:none;">
@@ -23951,7 +23965,7 @@
             ${p.bookRef ? `<span class="badge">🔖 ${esc(p.bookRef)}</span>` : ''}
             ${p.parsedCost > 0 ? `<span class="badge good">💰 ${fmtWon(p.parsedCost)}</span>` : ''}
             ${p.freeCancelDate ? `<span class="badge warn">📌 무료취소 ~${fmtDateShort(p.freeCancelDate)}</span>` : ''}
-            ${p.detectedHotel ? `<span class="badge">🏨 ${esc(p.detectedHotel.name)}</span>` : ''}
+            ${p.detectedHotel ? `<span class="badge">🏨 ${esc(koStay(p.detectedHotel.name))}</span>` : ''}
           </div>
           ${p.stops.length ? `
             <div class="rv-stops">

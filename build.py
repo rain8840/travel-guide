@@ -89,6 +89,8 @@ def build():
     yeogi_path = DATA_DIR / "yeogi_live.json"
     yeogi_live = json.loads(yeogi_path.read_text(encoding="utf-8")) if yeogi_path.exists() else {"meta": {}, "by_id": {}}
 
+    stay_ko_path = DATA_DIR / "stay_ko.json"
+    seed["stay_ko"] = json.loads(stay_ko_path.read_text(encoding="utf-8")) if stay_ko_path.exists() else {}
     seed["climate"] = climate_raw["cities"]
     seed["climate_meta"] = climate_raw["meta"]
     seed["ovs_food"] = ovs_food_raw["cities"]
@@ -191,6 +193,8 @@ def build():
                         if not name or len(name) > 60:  # 설명문이 이름에 섞인 항목 제외
                             continue
                         row = [cid, name, str(f.get("a") or "")[:28], str(f.get("t") or "M"), str(f.get("d") or "")[:90]]
+                        if f.get("en"):  # 원래 이름으로도 찾게 한다
+                            row.append(str(f["en"])[:60])
                         food_idx.append(row)
             except Exception:
                 pass

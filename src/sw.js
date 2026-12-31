@@ -1,5 +1,5 @@
-const CACHE_NAME = 'travel-guide-v78';
-const DATA_CACHE = 'travel-guide-data-1'; // 도시 자료: 앱만 바뀔 때는 지우지 않는다
+const CACHE_NAME = 'travel-guide-v79';
+const DATA_CACHE = 'travel-guide-data-2'; // 도시 자료: 앱만 바뀔 때는 지우지 않는다. 자료를 크게 고치면 숫자를 올린다
 const DOC = './index.html'; // 어느 주소로 열어도 같은 앱 → 한 벌만 저장한다
 const SLOW_MS = 4000;
 const ASSETS = ['./manifest.webmanifest', './icon-192.png', './icon-512.png', './icon.svg'];
@@ -16,6 +16,7 @@ self.addEventListener('activate', (e) => {
     for (const k of await caches.keys()) {
       if (k === CACHE_NAME || k === DATA_CACHE) continue;
       const c = await caches.open(k);
+      if (k.startsWith('travel-guide-data-')) await moveData(c);
       const doc = (await c.match(DOC)) || (await c.match('./'));
       if (doc && doc.ok && !(await now.match(DOC))) await now.put(DOC, doc);
       await caches.delete(k);
@@ -23,6 +24,16 @@ self.addEventListener('activate', (e) => {
     await self.clients.claim();
   })());
 });
+
+// 저장해 둔 도시 자료는 새것으로 다시 받는다 (못 받으면 쓰던 것을 그대로 옮긴다)
+async function moveData(from) {
+  const to = await caches.open(DATA_CACHE);
+  await Promise.all((await from.keys()).map(async (r) => {
+    const res = await fetch(new Request(r.url, { cache: 'no-cache' })).catch(() => null);
+    const use = res && res.ok ? res : await from.match(r);
+    if (use) await to.put(r.url, use);
+  }));
+}
 
 // 바뀌지 않았으면 다시 받지 않고(304), 신호가 약하면 저장된 앱을 먼저 연다
 async function openDoc(e) {
