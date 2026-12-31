@@ -7487,8 +7487,12 @@
     const today = getTodayKstStr();
     const seed = [...today].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 9973, 7);
     const daysOff = (a, b) => Math.abs(Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86400000));
-    const dealOf = (ap) => (ttangPool || []).filter((t) => t.arr === ap && daysOff(t.d1, d1) <= 2 && Math.abs((t.n || nights) - nights) <= 1).sort((a, b) => a.p - b.p)[0] || null;
-    const deals = new Map();
+    const deals = new Map(); // 공항별 가장 싼 땡처리 (장소마다 다시 추리지 않게 한 번에 모은다)
+    (ttangPool || []).forEach((t) => {
+      if (daysOff(t.d1, d1) > 2 || Math.abs((t.n || nights) - nights) > 1) return;
+      const low = deals.get(t.arr);
+      if (!low || t.p < low.p) deals.set(t.arr, t);
+    });
     const peaks = new Map();
     const out = [];
     for (const [key, m] of Object.entries(REC)) {
@@ -7524,7 +7528,6 @@
       }
       const cc = cl ? OVS_INFO[code].cc : (w && w.cc) || 'KR';
       if (tp === 'ovs' && !peaks.has(cc)) peaks.set(cc, getLocalPeakNotes(cc, d1, nights).length);
-      if (ap && !deals.has(ap)) deals.set(ap, dealOf(ap));
       const deal = tp === 'ovs' ? ((c && c.usedTtang) || deals.get(ap) || null) : null;
       const name = w ? w.name : (cl ? cl.name : code);
       const fest = tp === 'dom' && !name.includes('(') ? getDomesticFestivals(name, d1.slice(0, 7)).find((f) => f.s <= addDays(d1, n) && f.e >= d1) : null;
@@ -8103,14 +8106,9 @@
   /* =========================================================================
      8. TAB 2: DEALS & COMPARE VIEW (Skyscanner Everywhere style)
      ========================================================================= */
+  // 한국은 서머타임이 없어 9시간만 더하면 된다 (홈을 그릴 때 수천 번 불려서 시간대 변환을 쓰면 느리다)
   function getTodayKstStr() {
-    try {
-      const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
-      const m = Object.fromEntries(parts.map((p) => [p.type, p.value]));
-      return `${m.year}-${m.month}-${m.day}`;
-    } catch (_) {
-      return new Date().toISOString().slice(0, 10);
-    }
+    return new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   }
   function zoneClock(tz, at = Date.now()) {
     const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(at).map((x) => [x.type, x.value]));
@@ -14402,7 +14400,7 @@
       </div>
       <div class="card" style="display:flex;flex-direction:column;gap:8px;font-size:12px;line-height:1.5;color:var(--ink-2);">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v15.8</span></div>
+          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v15.9</span></div>
           <div style="display:flex;gap:5px;">
             <button class="mini-btn" id="btnThemeToggle" type="button">${S.themeMode === 'dark' ? '☀️ 밝게' : '🌙 어둡게'}</button>
             <button class="mini-btn" id="btnForceReload" type="button">🔄 최신 버전</button>
