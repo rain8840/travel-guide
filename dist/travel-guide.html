@@ -9950,7 +9950,8 @@
   // 지운 기록에 남기는 표시 → 그것을 적은 휴대폰이 빠진 줄 알고 다시 보내지 않게 한다
   const roleMark = (title) => `x:r${tinySig(bareText(title))}`;
   const undoMark = (key) => `~:${tinySig(key)}`;
-  const chatMark = (uid, text) => `x:c${tinySig((uid || '') + bareText(text))}`;
+  // 방에서 받은 내 표시(me)가 있으면 그걸로 남겨야 폰마다 같은 값이 된다
+  const chatMark = (uid, text) => `x:c${tinySig(((uid === MY_UID && S.crewRoom && S.crewRoom.me) || uid || '') + bareText(text))}`;
   const goneSince = (r, key, at) => (Number((r.settledTransfers || {})[key]) || 0) > (Number(at) || 0) - _clockGap;
   function goneMarkOf(b, r) {
     const pick = (list, id, f = (x) => delMark(x.id)) => { const x = (list || []).find((q) => q.id === id); return x ? f(x) : ''; };
@@ -9996,7 +9997,10 @@
       const x = (r.shopList || []).find((q) => q.id === b.itemId);
       b._want = !(x && x.done);
     } else if (b.action === 'reset_split') b._ids = [...(r.expenses || []), ...(r.deposits || [])].map((x) => x.id);
-    else if (b.action === 'chat') b._ids = sameChats(r, b);
+    else if (b.action === 'chat') {
+      b._ids = sameChats(r, b);
+      b.cid = `ch_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`; // 다시 보내도 한 번만 올라가게 하는 번호
+    }
     const id = rule[0](b);
     if (SHARED[b.action]) {
       const old = keepBox().find((k) => k.id === id);
@@ -10068,7 +10072,9 @@
   // 한 휴대폰에서 보내는 것은 한 줄로 세워 서로 덮어쓰지 않게 한다. 성공하면 true
   let _crewLine = Promise.resolve();
   let _crewPostAt = 0;
+  const _inLine = new WeakSet(); // 이미 줄에 서 있는 것 → 새로고침이 겹쳐도 두 번 보내지 않는다
   function postCrewAction(rid, body, k = null) {
+    if (k) _inLine.add(k);
     const run = async () => {
       const wait = POST_GAP_MS - (Date.now() - _crewPostAt);
       if (wait > 0) await new Promise((r) => setTimeout(r, wait));
@@ -10101,7 +10107,7 @@
       persist();
       return false;
     };
-    const p = _crewLine.then(run, run);
+    const p = _crewLine.then(run, run).finally(() => { if (k) _inLine.delete(k); });
     _crewLine = p.catch(() => false);
     return p;
   }
@@ -10119,7 +10125,7 @@
     try {
       for (const k of [...keepBox()]) {
         const wait = k.sent ? Math.min(180000, 9000 * 2 ** Math.min(k.n, 5) * (0.6 + Math.random())) : Math.min(60000, 4000 * 2 ** Math.min(k.fail, 4));
-        if (!(k.miss || !k.sent) || (!(linked && !k.sent) && Date.now() - k.tried < wait) || !keepBox().includes(k)) continue;
+        if (_inLine.has(k) || !(k.miss || !k.sent) || (!(linked && !k.sent) && Date.now() - k.tried < wait) || !keepBox().includes(k)) continue;
         did = true;
         if (!(await postCrewAction(rm.id, k.b, k))) break;
       }
@@ -10147,7 +10153,7 @@
     if (!rid) return null;
     _crewSyncedAt = Date.now();
     try {
-      const resp = await fetch(`${getCrewApiBase()}/room/${encodeURIComponent(rid)}`, { cache: 'no-store' });
+      const resp = await fetch(`${getCrewApiBase()}/room/${encodeURIComponent(rid)}?u=${encodeURIComponent(MY_UID)}`, { cache: 'no-store' });
       const data = await resp.json().catch(() => null);
       if (resp.ok && data && data.ok && data.room) {
         const prevTs = S.crewRoom && S.crewRoom.id === rid ? S.crewRoom.updatedAt : 0;
@@ -14400,7 +14406,7 @@
       </div>
       <div class="card" style="display:flex;flex-direction:column;gap:8px;font-size:12px;line-height:1.5;color:var(--ink-2);">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v15.9</span></div>
+          <div><strong>여행 길잡이</strong> <span id="appVerTap" style="color:var(--muted);font-weight:700;cursor:pointer;user-select:none;" title="버전">v16.0</span></div>
           <div style="display:flex;gap:5px;">
             <button class="mini-btn" id="btnThemeToggle" type="button">${S.themeMode === 'dark' ? '☀️ 밝게' : '🌙 어둡게'}</button>
             <button class="mini-btn" id="btnForceReload" type="button">🔄 최신 버전</button>
